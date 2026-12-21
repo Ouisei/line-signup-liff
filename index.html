@@ -118,8 +118,28 @@ const STATUS_CN = {
   RESERVED:'管理员预留', CONFIRMED:'已确认参加',
   PENDING_CONTACT:'无法联系待确认', WAITLIST:'候补', CANCELLED:'已取消'
 };
+const LIFF_ID = '2013327202-nWirKp67';
+let CURRENT_NAME = '';
+let AUTH_MODE = 'manual';
 
 /* ============ 工具 ============ */
+async function liffAutoLogin() {
+  if (!LIFF_ID || !window.liff) {
+    return { mode: 'fallback', userId: '', displayName: '' };
+  }
+  await liff.init({ liffId: LIFF_ID });
+  if (!liff.isLoggedIn()) {
+    liff.login({ redirectUri: window.location.href });
+    return { mode: 'redirecting' };
+  }
+  const profile = await liff.getProfile();
+  return {
+    mode: 'liff',
+    userId: profile.userId,
+    displayName: profile.displayName || '',
+    idToken: liff.getIDToken() || ''
+  };
+}
 function parse(s){
   if(!s) return new Date(NaN);
   const t = String(s).trim().replace(' ', 'T');
