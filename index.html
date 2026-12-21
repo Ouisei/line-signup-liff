@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>报名 Bot · 前端</title>
+<style>
+  :root{
+    --bg:#f5f6f8;--card:#fff;--line:#e3e6ea;--text:#1f2329;--muted:#6b7280;
+    --primary:#2563eb;--ok:#10b981;--warn:#f59e0b;--danger:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;position:sticky;top:0;z-index:10}
+  header h1{margin:0 0 8px;font-size:18px;display:flex;align-items:center;gap:8px}
+  .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:8px}
+  .role button{padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer}
+  .role button.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .user-input input{width:90px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
+  .time-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+  .time-bar b{color:var(--text)}
+  .link{color:var(--primary);cursor:pointer;text-decoration:underline}
+  main{max-width:840px;margin:20px auto;padding:0 16px 60px}
+  h2{font-size:16px;margin:20px 0 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+  .card-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+  .card h3{margin:0 0 6px;font-size:15px}
+  .meta{font-size:13px;color:var(--muted);margin-bottom:4px}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;margin-left:6px}
+  .b-reserved{background:#ede9fe;color:#6d28d9}
+  .b-confirmed{background:#d1fae5;color:#047857}
+  .b-pending{background:#fef3c7;color:#b45309}
+  .b-waitlist{background:#e0e7ff;color:#3730a3}
+  .b-cancelled{background:#f3f4f6;color:#6b7280}
+  .b-black{background:#fee2e2;color:#b91c1c}
+  .actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .join-action{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+  button.btn{padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:13px}
+  button.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+  button.btn.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+  button.btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.btn.warn{background:var(--warn);color:#fff;border-color:var(--warn)}
+  button.btn:hover{opacity:.9}
+  button.btn:disabled{opacity:.5;cursor:not-allowed}
+  .form-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .form-row input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+  .form-row input[type=number]{width:90px}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2329;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:100}
+  .toast.error{background:var(--danger)}
+  .empty{color:var(--muted);text-align:center;padding:30px 0}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500}
+  .participants{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+  .p-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;gap:8px}
+  .p-actions{display:flex;gap:6px}
+  .hint{font-size:12px;color:var(--muted)}
+  .confirmed-list{font-size:13px;color:var(--text);margin-top:6px;padding:8px 10px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0}
+  .loading{position:fixed;top:0;left:0;right:0;height:3px;background:var(--primary);animation:load 1.2s infinite ease-in-out;z-index:200}
+  @keyframes load{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+  .setup{max-width:560px;margin:60px auto;padding:24px;background:#fff;border:1px solid var(--line);border-radius:12px}
+  .setup h2{margin-top:0}
+  .setup input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:13px;margin:8px 0 16px}
+  .setup code{background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:12px}
+
+  /* 新增：名额满时变红 */
+  .meta b.full {
+    color: var(--danger);
+    font-weight: 700;
+  }
+  /* 新增：名额右侧候补数量徽章 */
+  .wait-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    background: #e0e7ff;
+    color: #3730a3;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏸 报名 Bot <span class="link" style="font-size:12px;font-weight:400;" onclick="openSettings()">设置</span></h1>
+  <div class="bar">
+    <div class="role" id="roleSwitch">
+      <button data-role="user" class="active">用户视图</button>
+      <button data-role="admin">管理员视图 🔒</button>
+    </div>
+    <div class="user-input">当前用户 <input id="currentUser" value="U1" onchange="onUserChange()"></div>
+  </div>
+  <div class="time-bar">
+    <span>服务器时间：<b id="nowLabel">—</b></span>
+    <span class="link" onclick="refresh()">刷新</span>
+  </div>
+</header>
+<main id="app"><p class="empty">加载中…</p></main>
+<script>
+/* ============ 配置 ============ */
+const ADMIN_PASSWORD = 'admin';
+const API_KEY = 'signup_bot_api_url';
+const USER_KEY = 'signup_bot_current_user';
+
+let API_URL = localStorage.getItem(API_KEY) || '';
+let ROLE = 'user';
+let CURRENT_USER = localStorage.getItem(USER_KEY) || 'U1';
+let EXPANDED = new Set();
+let EDITING = new Set();
+let DB = { acts:[], regs:[], bl:[], now:'' };
+let FORM_DRAFT = { title:'', location:'', start:'2026-01-10 19:00', capacity:24 };
+
+const SEATED = ['RESERVED','CONFIRMED','PENDING_CONTACT'];
+const ACTIVE = [...SEATED,'WAITLIST'];
+const STATUS_CN = {
+  RESERVED:'管理员预留', CONFIRMED:'已确认参加',
+  PENDING_CONTACT:'无法联系待确认', WAITLIST:'候补', CANCELLED:'已取消'
+};
+
+/* ============ 工具 ============ */
+function parse(s){
+  if(!s) return new Date(NaN);
+  const t = String(s).trim().replace(' ', 'T');
+  return new Date(t.length === 16 ? t + ':00' : t);
+}
+function fmt(d){
+  const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function nowDate(){ return DB.now ? parse(DB.now) : new Date(); }
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ============ API ============ */
+async function api(action, payload = {}) {
+  if (!API_URL) throw new Error('未配置 API URL');
+  showLoading(true);
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, ...payload })
+    });
+    const data = await res.json();
+    return data;
+  } catch (err) {
+    console.error('[api error]', action, err);
+    return { ok:false, msg:'网络错误：' + err.message };
+  } finally {
+    showLoading(false);
+  }
+}
+
+function showLoading(on){
+  let el = document.getElementById('loadingBar');
+  if (on && !el) {
+    el = document.createElement('div');
+    el.id = 'loadingBar';
+    el.className = 'loading';
+    document.body.appendChild(el);
+  } else if (!on && el) {
+    el.remove();
+  }
+}
+
+async function loadState() {
+  const res = await api('state');
+  if (res.ok) DB = res.data;
+  else toast(res.msg || '加载失败', true);
+  return DB;
+}
+
+async function refresh() {
+  await loadState();
+  render();
+}
+
+/* ============ 数据派生 ============ */
+function occupied(actId){
+  return DB.regs.filter(r => r.activityId === actId && SEATED.includes(r.status)).length;
+}
+function waitlistCount(actId){
+  return DB.regs.filter(r => r.activityId === actId && r.status === 'WAITLIST').length;
+}
+function waitlistPosition(actId, seq){
+  if (seq == null) return 0;
+  return DB.regs.filter(r => r.activityId === actId && r.status === 'WAITLIST' && r.queueSeq <= seq).length;
+}
+function blacklistActive(uid){
+  const b = DB.bl.find(x => x.userId === uid);
+  return b && nowDate() < parse(b.until);
+}
+
+/* ============ 业务操作 ============ */
+async function doSignup(actId, kind='NORMAL') {
+  const r = await api('signup', { actId, uid: CURRENT_USER, kind });
+  toast(r.msg, !r.ok);
+  if (r.ok) await refresh();
+}
+async function doCancel(actId, uid) {
+  const r = await api('cancel', { actId, uid });
+  toast(r.msg, !r.ok);
+  if (r.ok) await refresh();
+}
+async function doConfirm(actId, uid) {
+  const r = await api('confirm', { actId, uid });
+  toast(r.msg, !r.ok);
+  if (r.ok) await refresh();
+}
+async function doReserve(actId) {
+  const el = document.getElementById('reserve_' + actId);
+  if (!el) { toast('输入框丢失', true); return; }
+  const r = await api('reserve', { actId, uid: el.value.trim() });
+  toast(r.msg, !r.ok);
+  if (r.ok) await refresh();
+}
+async function doRemoveBlack(uid) {
+  const r = await api('removeBlacklist', { uid });
+  toast(r.msg, !r.ok);
+  if (r.ok) await refresh();
+}
+async function doDelete(id) {
+  if (!confirm('确定删除这个活动？')) return;
+  const r = await api('deleteActivity', { id });
+  toast(r.msg, !r.ok);
+  if (r.ok) await refresh();
+}
+async function doCreate() {
+  const title = (document.getElementById('newTitle')?.value || '').trim();
+  const loc   = (document.getElementById('newLocation')?.value || '').trim();
+  const start = (document.getElementById('newStart')?.value || '').trim();
+  const cap   = (document.getElementById('newCap')?.value || '').trim();
+  FORM_DRAFT = { title, location: loc, start, capacity: cap };
+  const r = await api('createActivity', { title, location: loc, start, capacity: cap });
+  toast(r.msg, !r.ok);
+  if (r.ok) {
+    FORM_DRAFT = { title:'', location:'', start:'2026-01-10 19:00', capacity:24 };
+    await refresh();
+  } else {
+    render();
+  }
+}
+async function doEdit(id) {
+  const title = (document.getElementById('edit_title_' + id)?.value || '').trim();
+  const loc   = (document.getElementById('edit_loc_' + id)?.value || '').trim();
+  const start = (document.getElementById('edit_start_' + id)?.value || '').trim();
+  const cap   = (document.getElementById('edit_cap_' + id)?.value || '').trim();
+  const r = await api('updateActivity', { id, title, location: loc, start, capacity: cap });
+  toast(r.msg, !r.ok);
+  if (r.ok) { EDITING.delete(id); await refresh(); }
+}
+
+/* ============ 交互 ============ */
+let toastTimer = null;
+function toast(msg, isError) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const el = document.createElement('div');
+  el.className = 'toast' + (isError ? ' error' : '');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), 3200);
+  console.log('[toast]', isError ? '❌' : '✅', msg);
+}
+function onUserChange() {
+  CURRENT_USER = document.getElementById('currentUser').value.trim() || 'U1';
+  localStorage.setItem(USER_KEY, CURRENT_USER);
+  render();
+}
+function setRole(r) {
+  if (r === 'admin' && sessionStorage.getItem('adminAuth') !== '1') {
+    const pwd = prompt('请输入管理员密码（演示：admin）');
+    if (pwd === null) return;
+    if (pwd !== ADMIN_PASSWORD) { toast('密码错误', true); return; }
+    sessionStorage.setItem('adminAuth', '1');
+  }
+  ROLE = r;
+  document.querySelectorAll('#roleSwitch button').forEach(b =>
+    b.classList.toggle('active', b.dataset.role === r));
+  render();
+}
+function toggleExpand(id) {
+  if (EXPANDED.has(id)) EXPANDED.delete(id); else EXPANDED.add(id);
+  render();
+}
+function toggleEdit(id) {
+  if (EDITING.has(id)) EDITING.delete(id); else EDITING.add(id);
+  render();
+}
+function doJoin(id) {
+  const cb = document.getElementById('unreachable_' + id);
+  const kind = cb && cb.checked ? 'UNREACHABLE' : 'NORMAL';
+  doSignup(id, kind);
+}
+function bindDraftInputs() {
+  const map = { newTitle:'title', newLocation:'location', newStart:'start', newCap:'capacity' };
+  Object.keys(map).forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => { FORM_DRAFT[map[id]] = el.value; });
+  });
+}
+
+/* ============ 设置 ============ */
+function openSettings() {
+  const url = prompt('请输入 Apps Script Web App URL：\n（部署 → 网页应用 → 任何人可访问，复制 URL）', API_URL || '');
+  if (url === null) return;
+  const trimmed = url.trim();
+  if (!trimmed) { toast('URL 不能为空', true); return; }
+  localStorage.setItem(API_KEY, trimmed);
+  API_URL = trimmed;
+  toast('已保存，正在加载…');
+  refresh();
+}
+
+/* ============ 渲染 ============ */
+function statusBadge(status, pos) {
+  if (!status) return '';
+  if (status === 'WAITLIST') return `<span class="badge b-waitlist">候补第${pos}位</span>`;
+  const cls = {
+    RESERVED:'b-reserved', CONFIRMED:'b-confirmed',
+    PENDING_CONTACT:'b-pending', CANCELLED:'b-cancelled'
+  }[status] || '';
+  return `<span class="badge ${cls}">${STATUS_CN[status]}</span>`;
+}
+
+/* 新增：名额 + 满员红字 + 右侧候补数 */
+function quotaHtml(act) {
+  const occ = occupied(act.id);
+  const wl = waitlistCount(act.id);
+  const full = occ >= act.capacity;
+  return `名额 <b class="${full ? 'full' : ''}">${occ}/${act.capacity}</b>${full ? `<span class="wait-badge">候补 ${wl} 人</span>` : ''}`;
+}
+
+function renderUser() {
+  const uid = CURRENT_USER;
+  if (!DB.acts.length) return '<p class="empty">还没有活动，请联系管理员创建。</p>';
+  let html = '<h2>活动列表</h2>';
+  DB.acts.forEach(act => {
+    const reg = DB.regs.find(r => r.activityId === act.id && r.userId === uid);
+    const status = reg ? reg.status : null;
+    const active = status && ACTIVE.includes(status);
+    const pos = status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq) : 0;
+
+    const confirmedUsers = DB.regs
+      .filter(r => r.activityId === act.id && r.status === 'CONFIRMED')
+      .sort((a,b) => (a.createdAt||'').localeCompare(b.createdAt||''))
+      .map(r => r.userId);
+
+    let actionHtml = '';
+    if (!active) {
+      actionHtml = `<div class="join-action">
+        <button class="btn primary" onclick="doJoin(${act.id})">参加</button>
+        <label style="font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
+          <input type="checkbox" id="unreachable_${act.id}"> 无法联系
+        </label>
+      </div>`;
+    } else {
+      const btns = [];
+      if (status === 'PENDING_CONTACT')
+        btns.push(`<button class="btn ok" onclick="doConfirm(${act.id},'${uid}')">确认参加</button>`);
+      btns.push(`<button class="btn danger" onclick="doCancel(${act.id},'${uid}')">取消</button>`);
+      actionHtml = `<div class="actions">
+        <div style="font-size:12px;color:var(--muted);">我的状态</div>
+        <div>${statusBadge(status, pos)}</div>
+        ${btns.join('')}
+      </div>`;
+    }
+
+    const confirmedHtml = confirmedUsers.length
+      ? `<div class="confirmed-list"><b>已确认参加者（${confirmedUsers.length}）：</b>${confirmedUsers.map(u => escapeHtml(u)).join('、')}</div>`
+      : '';
+
+    html += `<div class="card"><div class="card-head"><div style="flex:1;">
+      <h3>${escapeHtml(act.title)}</h3>
+      <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${act.startTime} · ⏰ 截止 ${act.deadline}</div>
+      <div class="meta">${quotaHtml(act)}</div>
+      ${confirmedHtml}
+    </div>${actionHtml}</div></div>`;
+  });
+  return html;
+}
+
+function renderAdmin() {
+  let html = `<div class="card"><h3>➕ 创建活动</h3>
+    <div class="form-row">
+      <input id="newTitle" placeholder="活动标题" value="${escapeHtml(FORM_DRAFT.title)}" style="flex:1;min-width:140px;">
+      <input id="newLocation" placeholder="地点" value="${escapeHtml(FORM_DRAFT.location)}" style="flex:1;min-width:140px;">
+    </div>
+    <div class="form-row">
+      <input id="newStart" type="text" placeholder="2026-01-10 19:00" value="${escapeHtml(FORM_DRAFT.start)}" style="flex:1;min-width:180px;">
+      <input id="newCap" type="number" min="1" value="${escapeHtml(FORM_DRAFT.capacity)}" placeholder="人数上限" style="width:100px;">
+      <button id="btnCreate" class="btn primary" type="button">创建</button>
+    </div>
+    <p class="hint">时间格式：YYYY-MM-DD HH:mm。截止时间自动按活动当天 18:30 计算。</p></div>`;
+
+  if (!DB.acts.length) {
+    html += '<p class="empty">还没有活动。</p>';
+  } else {
+    html += '<h2>活动列表</h2>';
+    DB.acts.forEach(act => {
+      const expanded = EXPANDED.has(act.id);
+      const editing = EDITING.has(act.id);
+      html += `<div class="card"><div class="card-head"><div style="flex:1;">
+        <h3>${escapeHtml(act.title)}</h3>
+        <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${act.startTime} · ⏰ 截止 ${act.deadline}</div>
+        <div class="meta">${quotaHtml(act)}</div>
+      </div><div class="actions">
+        <button class="btn" onclick="toggleEdit(${act.id})">${editing ? '取消编辑' : '编辑'}</button>
+        <button class="btn" onclick="toggleExpand(${act.id})">${expanded ? '收起' : '查看/操作'}</button>
+        <button class="btn danger" onclick="doDelete(${act.id})">删除</button>
+      </div></div>`;
+
+      if (editing) {
+        html += `<div style="margin-top:8px;padding:12px;background:#f9fafb;border-radius:8px;">
+          <div class="form-row" style="margin-top:0;">
+            <input id="edit_title_${act.id}" value="${escapeHtml(act.title)}" placeholder="标题" style="flex:1;min-width:140px;">
+            <input id="edit_loc_${act.id}" value="${escapeHtml(act.location)}" placeholder="地点" style="flex:1;min-width:140px;">
+          </div>
+          <div class="form-row">
+            <input id="edit_start_${act.id}" value="${act.startTime}" placeholder="时间" style="flex:1;min-width:180px;">
+            <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}" style="width:100px;">
+            <button class="btn primary" onclick="doEdit(${act.id})">保存</button>
+          </div>
+        </div>`;
+      }
+
+      if (expanded) {
+        html += '<div class="participants">';
+        const regs = DB.regs.filter(r => r.activityId === act.id && ACTIVE.includes(r.status))
+          .sort((a,b) => {
+            const order = { RESERVED:0, CONFIRMED:1, PENDING_CONTACT:2, WAITLIST:3 };
+            const oa = order[a.status] - order[b.status];
+            if (oa !== 0) return oa;
+            if (a.status === 'WAITLIST') return (a.queueSeq||0) - (b.queueSeq||0);
+            return (a.createdAt||'').localeCompare(b.createdAt||'');
+          });
+        if (!regs.length) html += '<p class="hint">还没有人报名。</p>';
+        else regs.forEach(r => {
+          const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
+          const inBL = blacklistActive(r.userId);
+          html += `<div class="p-row"><div class="who">
+            <b>${escapeHtml(r.userId)}</b> ${statusBadge(r.status, pos)}
+            ${inBL ? '<span class="badge b-black">黑名单期内</span>' : ''}
+          </div><div class="p-actions">
+            <button class="btn danger" onclick="doCancel(${act.id},'${r.userId}')">取消</button>
+          </div></div>`;
+        });
+        html += `<div class="form-row" style="margin-top:12px;">
+          <input id="reserve_${act.id}" placeholder="用户名（如 U0）" style="flex:1;">
+          <button class="btn primary" onclick="doReserve(${act.id})">预留名额</button>
+        </div></div>`;
+      }
+      html += '</div>';
+    });
+  }
+
+  html += '<h2>黑名单</h2>';
+  if (!DB.bl.length) {
+    html += '<p class="empty">当前没有黑名单用户。</p>';
+  } else {
+    html += '<div class="card"><table><thead><tr><th>用户</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+    DB.bl.forEach(b => {
+      const active = nowDate() < parse(b.until);
+      html += `<tr><td><b>${escapeHtml(b.userId)}</b></td><td>${b.until}</td>
+        <td>${active ? '<span class="badge b-black">生效中</span>' : '<span class="badge b-cancelled">已过期</span>'}</td>
+        <td><button class="btn" onclick="doRemoveBlack('${b.userId}')">移除</button></td></tr>`;
+    });
+    html += '</tbody></table></div>';
+  }
+  return html;
+}
+
+function renderSetup() {
+  return `<div class="setup">
+    <h2>⚙️ 首次配置</h2>
+    <p class="hint">请填写 Apps Script Web App URL（部署 → 网页应用 → 任何人可访问）。</p>
+    <input id="setupUrl" placeholder="https://script.google.com/macros/s/XXXX/exec" value="">
+    <button class="btn primary" onclick="saveSetup()">保存并加载</button>
+    <p class="hint" style="margin-top:12px;">
+      还没部署？先在 Apps Script 里运行 <code>initSheets()</code> 和 <code>createTriggers()</code>，再部署 Web App。
+    </p>
+  </div>`;
+}
+function saveSetup() {
+  const v = (document.getElementById('setupUrl')?.value || '').trim();
+  if (!v) { toast('URL 不能为空', true); return; }
+  localStorage.setItem(API_KEY, v);
+  API_URL = v;
+  initApp();
+}
+
+function render() {
+  document.getElementById('nowLabel').textContent = DB.now || '—';
+  document.getElementById('currentUser').value = CURRENT_USER;
+  const app = document.getElementById('app');
+  if (!API_URL) { app.innerHTML = renderSetup(); return; }
+  app.innerHTML = ROLE === 'user' ? renderUser() : renderAdmin();
+  if (ROLE === 'admin') {
+    const btn = document.getElementById('btnCreate');
+    if (btn) btn.addEventListener('click', doCreate);
+    bindDraftInputs();
+  }
+}
+
+/* ============ 初始化 ============ */
+async function initApp() {
+  if (!API_URL) { render(); return; }
+  await loadState();
+  render();
+}
+
+document.querySelectorAll('#roleSwitch button').forEach(b => {
+  b.addEventListener('click', () => setRole(b.dataset.role));
+});
+
+initApp();
+</script>
+</body>
+</html>
