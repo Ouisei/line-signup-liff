@@ -460,7 +460,7 @@ function renderAdmin() {
           const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
           const inBL = blacklistActive(r.userId);
           html += `<div class="p-row"><div class="who">
-            <b>${escapeHtml(r.userId)}</b> ${statusBadge(r.status, pos)}
+            <b>${escapeHtml(r.userName || r.userId)}</b>
             ${inBL ? '<span class="badge b-black">黑名单期内</span>' : ''}
           </div><div class="p-actions">
             <button class="btn danger" onclick="doCancel(${act.id},'${escapeHtml(r.userId)}')">取消</button>
