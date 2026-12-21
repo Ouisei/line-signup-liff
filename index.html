@@ -17,7 +17,8 @@
   .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:8px}
   .role button{padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer}
   .role button.active{background:var(--primary);color:#fff;border-color:var(--primary)}
-  .user-input input{width:90px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
+  .user-input input{width:140px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
+  .user-input input:disabled{background:#f3f4f6;color:#374151}
   .time-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
   .time-bar b{color:var(--text)}
   .link{color:var(--primary);cursor:pointer;text-decoration:underline}
@@ -63,23 +64,8 @@
   .setup h2{margin-top:0}
   .setup input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:13px;margin:8px 0 16px}
   .setup code{background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:12px}
-
-  /* 新增：名额满时变红 */
-  .meta b.full {
-    color: var(--danger);
-    font-weight: 700;
-  }
-  /* 新增：名额右侧候补数量徽章 */
-  .wait-badge {
-    display: inline-block;
-    margin-left: 8px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 500;
-    background: #e0e7ff;
-    color: #3730a3;
-  }
+  .meta b.full{color:var(--danger);font-weight:700}
+  .wait-badge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;background:#e0e7ff;color:#3730a3}
 </style>
 </head>
 <body>
@@ -103,10 +89,13 @@
 const ADMIN_PASSWORD = 'admin';
 const API_KEY = 'signup_bot_api_url';
 const USER_KEY = 'signup_bot_current_user';
+const LIFF_ID = '2013327202-nWirKp67';
 
 let API_URL = localStorage.getItem(API_KEY) || '';
 let ROLE = 'user';
 let CURRENT_USER = localStorage.getItem(USER_KEY) || 'U1';
+let CURRENT_NAME = '';
+let AUTH_MODE = 'manual';
 let EXPANDED = new Set();
 let EDITING = new Set();
 let DB = { acts:[], regs:[], bl:[], now:'' };
@@ -118,36 +107,34 @@ const STATUS_CN = {
   RESERVED:'管理员预留', CONFIRMED:'已确认参加',
   PENDING_CONTACT:'无法联系待确认', WAITLIST:'候补', CANCELLED:'已取消'
 };
-const LIFF_ID = '2013327202-nWirKp67';
-let CURRENT_NAME = '';
-let AUTH_MODE = 'manual';
 
 /* ============ 工具 ============ */
 async function liffAutoLogin() {
   if (!LIFF_ID || !window.liff) {
     return { mode: 'fallback', userId: '', displayName: '' };
   }
-  await liff.init({ liffId: LIFF_ID });
-  if (!liff.isLoggedIn()) {
-    liff.login({ redirectUri: window.location.href });
-    return { mode: 'redirecting' };
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) {
+      liff.login({ redirectUri: window.location.href });
+      return { mode: 'redirecting' };
+    }
+    const profile = await liff.getProfile();
+    return {
+      mode: 'liff',
+      userId: profile.userId,
+      displayName: profile.displayName || '',
+      idToken: liff.getIDToken() || ''
+    };
+  } catch (err) {
+    console.warn('[liff fallback]', err);
+    return { mode: 'fallback', userId: '', displayName: '' };
   }
-  const profile = await liff.getProfile();
-  return {
-    mode: 'liff',
-    userId: profile.userId,
-    displayName: profile.displayName || '',
-    idToken: liff.getIDToken() || ''
-  };
 }
 function parse(s){
   if(!s) return new Date(NaN);
   const t = String(s).trim().replace(' ', 'T');
   return new Date(t.length === 16 ? t + ':00' : t);
-}
-function fmt(d){
-  const p = n => String(n).padStart(2,'0');
-  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 function nowDate(){ return DB.now ? parse(DB.now) : new Date(); }
 function escapeHtml(s){
@@ -164,8 +151,7 @@ async function api(action, payload = {}) {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action, ...payload })
     });
-    const data = await res.json();
-    return data;
+    return await res.json();
   } catch (err) {
     console.error('[api error]', action, err);
     return { ok:false, msg:'网络错误：' + err.message };
@@ -173,7 +159,6 @@ async function api(action, payload = {}) {
     showLoading(false);
   }
 }
-
 function showLoading(on){
   let el = document.getElementById('loadingBar');
   if (on && !el) {
@@ -185,14 +170,12 @@ function showLoading(on){
     el.remove();
   }
 }
-
 async function loadState() {
   const res = await api('state');
   if (res.ok) DB = res.data;
   else toast(res.msg || '加载失败', true);
   return DB;
 }
-
 async function refresh() {
   await loadState();
   render();
@@ -272,6 +255,16 @@ async function doEdit(id) {
   toast(r.msg, !r.ok);
   if (r.ok) { EDITING.delete(id); await refresh(); }
 }
+async function copyOpenChatSummary(actId) {
+  const r = await api('openchatSummary', { actId });
+  if (!r.ok || !r.data?.text) { toast(r.msg || '生成摘要失败', true); return; }
+  try {
+    await navigator.clipboard.writeText(r.data.text);
+    toast('已复制 OpenChat 摘要');
+  } catch {
+    prompt('请手动复制以下摘要：', r.data.text);
+  }
+}
 
 /* ============ 交互 ============ */
 let toastTimer = null;
@@ -283,9 +276,9 @@ function toast(msg, isError) {
   document.body.appendChild(el);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.remove(), 3200);
-  console.log('[toast]', isError ? '❌' : '✅', msg);
 }
 function onUserChange() {
+  if (AUTH_MODE === 'liff') return;
   CURRENT_USER = document.getElementById('currentUser').value.trim() || 'U1';
   localStorage.setItem(USER_KEY, CURRENT_USER);
   render();
@@ -346,15 +339,12 @@ function statusBadge(status, pos) {
   }[status] || '';
   return `<span class="badge ${cls}">${STATUS_CN[status]}</span>`;
 }
-
-/* 新增：名额 + 满员红字 + 右侧候补数 */
 function quotaHtml(act) {
   const occ = occupied(act.id);
   const wl = waitlistCount(act.id);
   const full = occ >= act.capacity;
   return `名额 <b class="${full ? 'full' : ''}">${occ}/${act.capacity}</b>${full ? `<span class="wait-badge">候补 ${wl} 人</span>` : ''}`;
 }
-
 function renderUser() {
   const uid = CURRENT_USER;
   if (!DB.acts.length) return '<p class="empty">还没有活动，请联系管理员创建。</p>';
@@ -377,12 +367,14 @@ function renderUser() {
         <label style="font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
           <input type="checkbox" id="unreachable_${act.id}"> 无法联系
         </label>
+        <button class="btn" onclick="copyOpenChatSummary(${act.id})">复制摘要</button>
       </div>`;
     } else {
       const btns = [];
       if (status === 'PENDING_CONTACT')
-        btns.push(`<button class="btn ok" onclick="doConfirm(${act.id},'${uid}')">确认参加</button>`);
-      btns.push(`<button class="btn danger" onclick="doCancel(${act.id},'${uid}')">取消</button>`);
+        btns.push(`<button class="btn ok" onclick="doConfirm(${act.id},'${escapeHtml(uid)}')">确认参加</button>`);
+      btns.push(`<button class="btn danger" onclick="doCancel(${act.id},'${escapeHtml(uid)}')">取消</button>`);
+      btns.push(`<button class="btn" onclick="copyOpenChatSummary(${act.id})">复制摘要</button>`);
       actionHtml = `<div class="actions">
         <div style="font-size:12px;color:var(--muted);">我的状态</div>
         <div>${statusBadge(status, pos)}</div>
@@ -396,14 +388,13 @@ function renderUser() {
 
     html += `<div class="card"><div class="card-head"><div style="flex:1;">
       <h3>${escapeHtml(act.title)}</h3>
-      <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${act.startTime} · ⏰ 截止 ${act.deadline}</div>
+      <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${escapeHtml(act.startTime)} · ⏰ 截止 ${escapeHtml(act.deadline)}</div>
       <div class="meta">${quotaHtml(act)}</div>
       ${confirmedHtml}
     </div>${actionHtml}</div></div>`;
   });
   return html;
 }
-
 function renderAdmin() {
   let html = `<div class="card"><h3>➕ 创建活动</h3>
     <div class="form-row">
@@ -426,11 +417,12 @@ function renderAdmin() {
       const editing = EDITING.has(act.id);
       html += `<div class="card"><div class="card-head"><div style="flex:1;">
         <h3>${escapeHtml(act.title)}</h3>
-        <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${act.startTime} · ⏰ 截止 ${act.deadline}</div>
+        <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${escapeHtml(act.startTime)} · ⏰ 截止 ${escapeHtml(act.deadline)}</div>
         <div class="meta">${quotaHtml(act)}</div>
       </div><div class="actions">
         <button class="btn" onclick="toggleEdit(${act.id})">${editing ? '取消编辑' : '编辑'}</button>
         <button class="btn" onclick="toggleExpand(${act.id})">${expanded ? '收起' : '查看/操作'}</button>
+        <button class="btn" onclick="copyOpenChatSummary(${act.id})">复制摘要</button>
         <button class="btn danger" onclick="doDelete(${act.id})">删除</button>
       </div></div>`;
 
@@ -441,7 +433,7 @@ function renderAdmin() {
             <input id="edit_loc_${act.id}" value="${escapeHtml(act.location)}" placeholder="地点" style="flex:1;min-width:140px;">
           </div>
           <div class="form-row">
-            <input id="edit_start_${act.id}" value="${act.startTime}" placeholder="时间" style="flex:1;min-width:180px;">
+            <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime)}" placeholder="时间" style="flex:1;min-width:180px;">
             <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}" style="width:100px;">
             <button class="btn primary" onclick="doEdit(${act.id})">保存</button>
           </div>
@@ -466,7 +458,7 @@ function renderAdmin() {
             <b>${escapeHtml(r.userId)}</b> ${statusBadge(r.status, pos)}
             ${inBL ? '<span class="badge b-black">黑名单期内</span>' : ''}
           </div><div class="p-actions">
-            <button class="btn danger" onclick="doCancel(${act.id},'${r.userId}')">取消</button>
+            <button class="btn danger" onclick="doCancel(${act.id},'${escapeHtml(r.userId)}')">取消</button>
           </div></div>`;
         });
         html += `<div class="form-row" style="margin-top:12px;">
@@ -485,24 +477,20 @@ function renderAdmin() {
     html += '<div class="card"><table><thead><tr><th>用户</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead><tbody>';
     DB.bl.forEach(b => {
       const active = nowDate() < parse(b.until);
-      html += `<tr><td><b>${escapeHtml(b.userId)}</b></td><td>${b.until}</td>
+      html += `<tr><td><b>${escapeHtml(b.userId)}</b></td><td>${escapeHtml(b.until)}</td>
         <td>${active ? '<span class="badge b-black">生效中</span>' : '<span class="badge b-cancelled">已过期</span>'}</td>
-        <td><button class="btn" onclick="doRemoveBlack('${b.userId}')">移除</button></td></tr>`;
+        <td><button class="btn" onclick="doRemoveBlack('${escapeHtml(b.userId)}')">移除</button></td></tr>`;
     });
     html += '</tbody></table></div>';
   }
   return html;
 }
-
 function renderSetup() {
   return `<div class="setup">
     <h2>⚙️ 首次配置</h2>
     <p class="hint">请填写 Apps Script Web App URL（部署 → 网页应用 → 任何人可访问）。</p>
     <input id="setupUrl" placeholder="https://script.google.com/macros/s/XXXX/exec" value="">
     <button class="btn primary" onclick="saveSetup()">保存并加载</button>
-    <p class="hint" style="margin-top:12px;">
-      还没部署？先在 Apps Script 里运行 <code>initSheets()</code> 和 <code>createTriggers()</code>，再部署 Web App。
-    </p>
   </div>`;
 }
 function saveSetup() {
@@ -512,32 +500,6 @@ function saveSetup() {
   API_URL = v;
   initApp();
 }
-
-/* ============ 工具（替换原 liffAutoLogin） ============ */
-async function liffAutoLogin() {
-  if (!LIFF_ID || !window.liff) {
-    return { mode: 'fallback', userId: '', displayName: '' };
-  }
-  try {
-    await liff.init({ liffId: LIFF_ID });
-    if (!liff.isLoggedIn()) {
-      liff.login({ redirectUri: window.location.href });
-      return { mode: 'redirecting' };
-    }
-    const profile = await liff.getProfile();
-    return {
-      mode: 'liff',
-      userId: profile.userId,
-      displayName: profile.displayName || '',
-      idToken: liff.getIDToken() || ''
-    };
-  } catch (err) {
-    console.warn('[liff fallback]', err);
-    return { mode: 'fallback', userId: '', displayName: '' };
-  }
-}
-
-/* ============ 渲染（替换原 render） ============ */
 function render() {
   document.getElementById('nowLabel').textContent = DB.now || '—';
 
@@ -562,7 +524,7 @@ function render() {
   }
 }
 
-/* ============ 初始化（替换原 initApp） ============ */
+/* ============ 初始化 ============ */
 async function initApp() {
   const app = document.getElementById('app');
   const auth = await liffAutoLogin();
@@ -586,6 +548,12 @@ async function initApp() {
   await loadState();
   render();
 }
+
+document.querySelectorAll('#roleSwitch button').forEach(b => {
+  b.addEventListener('click', () => setRole(b.dataset.role));
+});
+
+initApp();
 </script>
 </body>
 </html>
