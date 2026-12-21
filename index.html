@@ -513,9 +513,45 @@ function saveSetup() {
   initApp();
 }
 
+/* ============ 工具（替换原 liffAutoLogin） ============ */
+async function liffAutoLogin() {
+  if (!LIFF_ID || !window.liff) {
+    return { mode: 'fallback', userId: '', displayName: '' };
+  }
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) {
+      liff.login({ redirectUri: window.location.href });
+      return { mode: 'redirecting' };
+    }
+    const profile = await liff.getProfile();
+    return {
+      mode: 'liff',
+      userId: profile.userId,
+      displayName: profile.displayName || '',
+      idToken: liff.getIDToken() || ''
+    };
+  } catch (err) {
+    console.warn('[liff fallback]', err);
+    return { mode: 'fallback', userId: '', displayName: '' };
+  }
+}
+
+/* ============ 渲染（替换原 render） ============ */
 function render() {
   document.getElementById('nowLabel').textContent = DB.now || '—';
-  document.getElementById('currentUser').value = CURRENT_USER;
+
+  const userInput = document.getElementById('currentUser');
+  if (AUTH_MODE === 'liff') {
+    userInput.value = CURRENT_NAME || CURRENT_USER;
+    userInput.disabled = true;
+    userInput.title = `LINE ID: ${CURRENT_USER}`;
+  } else {
+    userInput.value = CURRENT_USER;
+    userInput.disabled = false;
+    userInput.title = '手动调试模式';
+  }
+
   const app = document.getElementById('app');
   if (!API_URL) { app.innerHTML = renderSetup(); return; }
   app.innerHTML = ROLE === 'user' ? renderUser() : renderAdmin();
@@ -526,18 +562,30 @@ function render() {
   }
 }
 
-/* ============ 初始化 ============ */
+/* ============ 初始化（替换原 initApp） ============ */
 async function initApp() {
+  const app = document.getElementById('app');
+  const auth = await liffAutoLogin();
+
+  if (auth.mode === 'redirecting') {
+    app.innerHTML = '<p class="empty">正在跳转到 LINE 登录…</p>';
+    return;
+  }
+
+  if (auth.mode === 'liff') {
+    AUTH_MODE = 'liff';
+    CURRENT_USER = auth.userId;
+    CURRENT_NAME = auth.displayName;
+    localStorage.setItem(USER_KEY, CURRENT_USER);
+  } else {
+    AUTH_MODE = 'manual';
+    CURRENT_USER = localStorage.getItem(USER_KEY) || 'U1';
+  }
+
   if (!API_URL) { render(); return; }
   await loadState();
   render();
 }
-
-document.querySelectorAll('#roleSwitch button').forEach(b => {
-  b.addEventListener('click', () => setRole(b.dataset.role));
-});
-
-initApp();
 </script>
 </body>
 </html>
