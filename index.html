@@ -202,7 +202,7 @@ async function doSignup(actId, kind='NORMAL') {
   const r = await api('signup', {
     actId,
     uid: CURRENT_USER,
-    name: CURRENT_NAME || CURRENT_USER, // 新增：把 LINE 昵称传给后端
+    name: CURRENT_NAME || CURRENT_USER,
     kind
   });
   toast(r.msg, !r.ok);
@@ -363,7 +363,7 @@ function renderUser() {
     const confirmedUsers = DB.regs
       .filter(r => r.activityId === act.id && r.status === 'CONFIRMED')
       .sort((a,b) => (a.createdAt||'').localeCompare(b.createdAt||''))
-      .map(r => r.userId);
+      .map(r => r.userName || r.userId);
 
     let actionHtml = '';
     if (!active) {
@@ -377,8 +377,8 @@ function renderUser() {
     } else {
       const btns = [];
       if (status === 'PENDING_CONTACT')
-        btns.push(`<button class="btn ok" onclick="doConfirm(${act.id},'${escapeHtml(uid)}')">确认参加</button>`);
-      btns.push(`<button class="btn danger" onclick="doCancel(${act.id},'${escapeHtml(uid)}')">取消</button>`);
+        btns.push(`<button class="btn ok" data-action="confirm" data-act="${act.id}" data-uid="${escapeHtml(uid)}">确认参加</button>`);
+      btns.push(`<button class="btn danger" data-action="cancel" data-act="${act.id}" data-uid="${escapeHtml(uid)}">取消</button>`);
       btns.push(`<button class="btn" onclick="copyOpenChatSummary(${act.id})">复制摘要</button>`);
       actionHtml = `<div class="actions">
         <div style="font-size:12px;color:var(--muted);">我的状态</div>
@@ -460,10 +460,10 @@ function renderAdmin() {
           const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
           const inBL = blacklistActive(r.userId);
           html += `<div class="p-row"><div class="who">
-            <b>${escapeHtml(r.userName || r.userId)}</b>
+            <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b> ${statusBadge(r.status, pos)}
             ${inBL ? '<span class="badge b-black">黑名单期内</span>' : ''}
           </div><div class="p-actions">
-            <button class="btn danger" onclick="doCancel(${act.id},'${escapeHtml(r.userId)}')">取消</button>
+            <button class="btn danger" data-action="cancel" data-act="${act.id}" data-uid="${escapeHtml(r.userId)}">取消</button>
           </div></div>`;
         });
         html += `<div class="form-row" style="margin-top:12px;">
@@ -484,7 +484,7 @@ function renderAdmin() {
       const active = nowDate() < parse(b.until);
       html += `<tr><td><b>${escapeHtml(b.userId)}</b></td><td>${escapeHtml(b.until)}</td>
         <td>${active ? '<span class="badge b-black">生效中</span>' : '<span class="badge b-cancelled">已过期</span>'}</td>
-        <td><button class="btn" onclick="doRemoveBlack('${escapeHtml(b.userId)}')">移除</button></td></tr>`;
+        <td><button class="btn" data-action="removeBlack" data-uid="${escapeHtml(b.userId)}">移除</button></td></tr>`;
     });
     html += '</tbody></table></div>';
   }
@@ -529,7 +529,18 @@ function render() {
   }
 }
 
-/* ============ 初始化 ============ */
+/* ============ 初始化与事件委托 ============ */
+document.getElementById('app').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const action = btn.dataset.action;
+  const uid = btn.dataset.uid || '';
+  const actId = Number(btn.dataset.act || 0);
+  if (action === 'cancel') await doCancel(actId, uid);
+  else if (action === 'confirm') await doConfirm(actId, uid);
+  else if (action === 'removeBlack') await doRemoveBlack(uid);
+});
+
 async function initApp() {
   const app = document.getElementById('app');
   const auth = await liffAutoLogin();
