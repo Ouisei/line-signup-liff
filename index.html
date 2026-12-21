@@ -199,7 +199,12 @@ function blacklistActive(uid){
 
 /* ============ 业务操作 ============ */
 async function doSignup(actId, kind='NORMAL') {
-  const r = await api('signup', { actId, uid: CURRENT_USER, kind });
+  const r = await api('signup', {
+    actId,
+    uid: CURRENT_USER,
+    name: CURRENT_NAME || CURRENT_USER, // 新增：把 LINE 昵称传给后端
+    kind
+  });
   toast(r.msg, !r.ok);
   if (r.ok) await refresh();
 }
