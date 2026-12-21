@@ -140,6 +140,11 @@ function nowDate(){ return DB.now ? parse(DB.now) : new Date(); }
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+function displayUserName(uid) {
+  if (!uid) return '';
+  const hit = [...DB.regs].reverse().find(r => r.userId === uid && r.userName);
+  return hit ? hit.userName : uid;
+}
 
 /* ============ API ============ */
 async function api(action, payload = {}) {
@@ -482,9 +487,13 @@ function renderAdmin() {
     html += '<div class="card"><table><thead><tr><th>用户</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead><tbody>';
     DB.bl.forEach(b => {
       const active = nowDate() < parse(b.until);
-      html += `<tr><td><b>${escapeHtml(b.userId)}</b></td><td>${escapeHtml(b.until)}</td>
+      const label = displayUserName(b.userId);
+      html += `<tr>
+        <td><b title="${escapeHtml(b.userId)}">${escapeHtml(label)}</b></td>
+        <td>${escapeHtml(b.until)}</td>
         <td>${active ? '<span class="badge b-black">生效中</span>' : '<span class="badge b-cancelled">已过期</span>'}</td>
-        <td><button class="btn" data-action="removeBlack" data-uid="${escapeHtml(b.userId)}">移除</button></td></tr>`;
+        <td><button class="btn" data-action="removeBlack" data-uid="${escapeHtml(b.userId)}">移除</button></td>
+      </tr>`;
     });
     html += '</tbody></table></div>';
   }
