@@ -17,11 +17,8 @@
   .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:8px}
   .role button{padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer}
   .role button.active{background:var(--primary);color:#fff;border-color:var(--primary)}
-  .user-input{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
   .user-input input{width:140px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
   .user-input input:disabled{background:#f3f4f6;color:#374151}
-  .test-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fffbeb;border:1px dashed #f59e0b;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}
-  .test-bar select,.test-bar input{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:13px}
   .time-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
   .time-bar b{color:var(--text)}
   .link{color:var(--primary);cursor:pointer;text-decoration:underline}
@@ -74,25 +71,12 @@
 <body>
 <header>
   <h1>🏸 报名 Bot <span class="link" style="font-size:12px;font-weight:400;" onclick="openSettings()">设置</span></h1>
-  <div id="testBar" class="test-bar" style="display:none;">
-    <b>🧪 测试用户</b>
-    <select id="testUserSelect"></select>
-    <button class="btn" type="button" onclick="switchTestUser()">切换</button>
-    <input id="newTestName" placeholder="新增昵称（如 U4）" style="width:130px;">
-    <button class="btn primary" type="button" onclick="addTestUser()">+ 新增</button>
-    <button class="btn" type="button" onclick="resetToRealUser()">切回本人</button>
-  </div>
   <div class="bar">
     <div class="role" id="roleSwitch">
       <button data-role="user" class="active">用户视图</button>
       <button data-role="admin">管理员视图 🔒</button>
     </div>
-    <div class="user-input">
-      <span>当前用户</span>
-      <input id="currentUser" value="U1" onchange="onUserChange()">
-      <span>群昵称</span>
-      <input id="currentNick" placeholder="对外显示昵称" onchange="onNickChange()" style="width:130px;">
-    </div>
+    <div class="user-input">当前用户 <input id="currentUser" value="U1" onchange="onUserChange()"></div>
   </div>
   <div class="time-bar">
     <span>服务器时间：<b id="nowLabel">—</b></span>
@@ -105,17 +89,12 @@
 const ADMIN_PASSWORD = 'admin';
 const API_KEY = 'signup_bot_api_url';
 const USER_KEY = 'signup_bot_current_user';
-const TEST_USERS_KEY = 'signup_bot_test_users_v1';
-const ACTIVE_TEST_KEY = 'signup_bot_active_test_v1';
-const NICK_MAP_KEY = 'signup_bot_nick_map_v1';
 const LIFF_ID = '2013327202-nWirKp67';
-const TEST_MODE = true; // 正式对外前改为 false
 
 let API_URL = localStorage.getItem(API_KEY) || '';
 let ROLE = 'user';
 let CURRENT_USER = localStorage.getItem(USER_KEY) || 'U1';
 let CURRENT_NAME = '';
-let REAL_USER = { userId:'', displayName:'' };
 let AUTH_MODE = 'manual';
 let EXPANDED = new Set();
 let EDITING = new Set();
@@ -129,98 +108,6 @@ const STATUS_CN = {
   PENDING_CONTACT:'无法联系待确认', WAITLIST:'候补', CANCELLED:'已取消'
 };
 
-/* ============ 测试用户管理 ============ */
-function getTestUsers() {
-  try {
-    const raw = localStorage.getItem(TEST_USERS_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (_) {}
-  const defaults = [
-    { uid: 'test_u1', name: '测试球友1' },
-    { uid: 'test_u2', name: '测试球友2' },
-    { uid: 'test_u3', name: '测试球友3' }
-  ];
-  localStorage.setItem(TEST_USERS_KEY, JSON.stringify(defaults));
-  return defaults;
-}
-function getActiveTestUser() {
-  try {
-    const raw = localStorage.getItem(ACTIVE_TEST_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (_) { return null; }
-}
-function getSavedNick(uid) {
-  try {
-    const map = JSON.parse(localStorage.getItem(NICK_MAP_KEY) || '{}');
-    return map[uid] || '';
-  } catch (_) { return ''; }
-}
-function saveNick(uid, nick) {
-  try {
-    const map = JSON.parse(localStorage.getItem(NICK_MAP_KEY) || '{}');
-    if (nick) map[uid] = nick;
-    else delete map[uid];
-    localStorage.setItem(NICK_MAP_KEY, JSON.stringify(map));
-  } catch (_) {}
-}
-function renderTestBar() {
-  const bar = document.getElementById('testBar');
-  if (!TEST_MODE) { bar.style.display = 'none'; return; }
-  bar.style.display = 'flex';
-  const users = getTestUsers();
-  const active = getActiveTestUser();
-  const sel = document.getElementById('testUserSelect');
-  sel.innerHTML = users.map(u =>
-    `<option value="${escapeHtml(u.uid)}" ${active && active.uid === u.uid ? 'selected' : ''}>${escapeHtml(u.name)} (${escapeHtml(u.uid)})</option>`
-  ).join('');
-}
-function addTestUser() {
-  const input = document.getElementById('newTestName');
-  const name = (input.value || '').trim();
-  if (!name) { toast('请输入测试昵称', true); return; }
-  const users = getTestUsers();
-  const user = { uid: 'test_' + Date.now().toString(36), name };
-  users.push(user);
-  localStorage.setItem(TEST_USERS_KEY, JSON.stringify(users));
-  localStorage.setItem(ACTIVE_TEST_KEY, JSON.stringify(user));
-  input.value = '';
-  applyIdentityState();
-  render();
-  toast('已新增并切换到 ' + name);
-}
-function switchTestUser() {
-  const uid = document.getElementById('testUserSelect').value;
-  const user = getTestUsers().find(u => u.uid === uid);
-  if (!user) return;
-  localStorage.setItem(ACTIVE_TEST_KEY, JSON.stringify(user));
-  applyIdentityState();
-  render();
-  toast('已切换到 ' + user.name);
-}
-function resetToRealUser() {
-  localStorage.removeItem(ACTIVE_TEST_KEY);
-  applyIdentityState();
-  render();
-  toast('已切回本人身份');
-}
-function applyIdentityState() {
-  const activeTest = TEST_MODE ? getActiveTestUser() : null;
-  if (activeTest) {
-    AUTH_MODE = 'test';
-    CURRENT_USER = activeTest.uid;
-    CURRENT_NAME = getSavedNick(activeTest.uid) || activeTest.name;
-  } else if (REAL_USER.userId) {
-    AUTH_MODE = 'liff';
-    CURRENT_USER = REAL_USER.userId;
-    CURRENT_NAME = getSavedNick(REAL_USER.userId) || REAL_USER.displayName || REAL_USER.userId;
-  } else {
-    AUTH_MODE = 'manual';
-    CURRENT_USER = localStorage.getItem(USER_KEY) || 'U1';
-    CURRENT_NAME = getSavedNick(CURRENT_USER) || CURRENT_USER;
-  }
-  renderTestBar();
-}
-
 /* ============ 工具 ============ */
 async function liffAutoLogin() {
   if (!LIFF_ID || !window.liff) {
@@ -229,9 +116,6 @@ async function liffAutoLogin() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) {
-      if (TEST_MODE && getActiveTestUser()) {
-        return { mode: 'fallback', userId: '', displayName: '' };
-      }
       liff.login({ redirectUri: window.location.href });
       return { mode: 'redirecting' };
     }
@@ -255,6 +139,11 @@ function parse(s){
 function nowDate(){ return DB.now ? parse(DB.now) : new Date(); }
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function displayUserName(uid) {
+  if (!uid) return '';
+  const hit = [...DB.regs].reverse().find(r => r.userId === uid && r.userName);
+  return hit ? hit.userName : uid;
 }
 
 /* ============ API ============ */
@@ -315,15 +204,10 @@ function blacklistActive(uid){
 
 /* ============ 业务操作 ============ */
 async function doSignup(actId, kind='NORMAL') {
-  const nickInput = (document.getElementById('currentNick')?.value || '').trim();
-  const displayName = nickInput || CURRENT_NAME || CURRENT_USER;
-  saveNick(CURRENT_USER, displayName);
-  CURRENT_NAME = displayName;
-
   const r = await api('signup', {
     actId,
     uid: CURRENT_USER,
-    name: displayName,
+    name: CURRENT_NAME || CURRENT_USER,
     kind
   });
   toast(r.msg, !r.ok);
@@ -407,32 +291,7 @@ function onUserChange() {
   if (AUTH_MODE === 'liff') return;
   CURRENT_USER = document.getElementById('currentUser').value.trim() || 'U1';
   localStorage.setItem(USER_KEY, CURRENT_USER);
-  if (AUTH_MODE === 'test') {
-    const active = getActiveTestUser();
-    if (active) {
-      active.uid = CURRENT_USER;
-      localStorage.setItem(ACTIVE_TEST_KEY, JSON.stringify(active));
-    }
-  }
-  CURRENT_NAME = getSavedNick(CURRENT_USER) || CURRENT_USER;
   render();
-}
-function onNickChange() {
-  const nick = (document.getElementById('currentNick').value || '').trim();
-  CURRENT_NAME = nick || CURRENT_USER;
-  saveNick(CURRENT_USER, nick);
-  if (AUTH_MODE === 'test') {
-    const users = getTestUsers();
-    const u = users.find(x => x.uid === CURRENT_USER);
-    if (u && nick) u.name = nick;
-    localStorage.setItem(TEST_USERS_KEY, JSON.stringify(users));
-    const active = getActiveTestUser();
-    if (active && active.uid === CURRENT_USER && nick) {
-      active.name = nick;
-      localStorage.setItem(ACTIVE_TEST_KEY, JSON.stringify(active));
-    }
-    renderTestBar();
-  }
 }
 function setRole(r) {
   if (r === 'admin' && sessionStorage.getItem('adminAuth') !== '1') {
@@ -628,9 +487,13 @@ function renderAdmin() {
     html += '<div class="card"><table><thead><tr><th>用户</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead><tbody>';
     DB.bl.forEach(b => {
       const active = nowDate() < parse(b.until);
-      html += `<tr><td><b>${escapeHtml(b.userId)}</b></td><td>${escapeHtml(b.until)}</td>
+      const label = displayUserName(b.userId);
+      html += `<tr>
+        <td><b title="${escapeHtml(b.userId)}">${escapeHtml(label)}</b></td>
+        <td>${escapeHtml(b.until)}</td>
         <td>${active ? '<span class="badge b-black">生效中</span>' : '<span class="badge b-cancelled">已过期</span>'}</td>
-        <td><button class="btn" data-action="removeBlack" data-uid="${escapeHtml(b.userId)}">移除</button></td></tr>`;
+        <td><button class="btn" data-action="removeBlack" data-uid="${escapeHtml(b.userId)}">移除</button></td>
+      </tr>`;
     });
     html += '</tbody></table></div>';
   }
@@ -655,22 +518,14 @@ function render() {
   document.getElementById('nowLabel').textContent = DB.now || '—';
 
   const userInput = document.getElementById('currentUser');
-  const nickInput = document.getElementById('currentNick');
   if (AUTH_MODE === 'liff') {
-    userInput.value = CURRENT_USER;
+    userInput.value = CURRENT_NAME || CURRENT_USER;
     userInput.disabled = true;
     userInput.title = `LINE ID: ${CURRENT_USER}`;
-    nickInput.value = CURRENT_NAME || REAL_USER.displayName || '';
-  } else if (AUTH_MODE === 'test') {
-    userInput.value = CURRENT_USER;
-    userInput.disabled = false;
-    userInput.title = '测试用户模拟模式';
-    nickInput.value = CURRENT_NAME || '';
   } else {
     userInput.value = CURRENT_USER;
     userInput.disabled = false;
     userInput.title = '手动调试模式';
-    nickInput.value = CURRENT_NAME || '';
   }
 
   const app = document.getElementById('app');
@@ -705,9 +560,14 @@ async function initApp() {
   }
 
   if (auth.mode === 'liff') {
-    REAL_USER = { userId: auth.userId, displayName: auth.displayName || '' };
+    AUTH_MODE = 'liff';
+    CURRENT_USER = auth.userId;
+    CURRENT_NAME = auth.displayName;
+    localStorage.setItem(USER_KEY, CURRENT_USER);
+  } else {
+    AUTH_MODE = 'manual';
+    CURRENT_USER = localStorage.getItem(USER_KEY) || 'U1';
   }
-  applyIdentityState();
 
   if (!API_URL) { render(); return; }
   await loadState();
