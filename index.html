@@ -78,13 +78,24 @@ async function renderUser() {
       return label;
     }).join('、');
 
+    const isExpanded = EXPANDED_PARTICIPANTS.has(act.id);
+    const participantsListHtml = participantRows.map(r => {
+      const label = escapeHtml(r.userName || r.userId);
+      const tag = r.status === 'PENDING_CONTACT'
+        ? '（待确认）'
+        : r.status === 'RESERVED'
+          ? '（预留）'
+          : '';
+      return `<div style="line-height:1.6;">${label}${tag}</div>`;
+    }).join('');
+
     const participantsHtml = participantRows.length
       ? `<div style="margin-top:8px;">
            <button type="button" class="btn" data-toggle-participants="${act.id}">
-             ${isExpanded ? `收起参加者一览（${participantRows.length}） ▲` : `展开参加者一览（${participantRows.length}） ▼`}
+             参加者一览（${participantRows.length}） ${isExpanded ? '▲' : '▼'}
            </button>
-           <div class="confirmed-list" style="display:${isExpanded ? 'block' : 'none'};margin-top:6px;">
-             <b>参加者一览（${participantRows.length}）：</b>${participantsListText}
+           <div class="confirmed-list" style="display:${isExpanded ? 'flex' : 'none'};flex-direction:column;gap:2px;margin-top:6px;">
+             ${participantsListHtml}
            </div>
          </div>`
       : '';
