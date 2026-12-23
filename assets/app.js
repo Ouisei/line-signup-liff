@@ -4,6 +4,7 @@ import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklis
 import { liffAutoLogin, ensureAdminAuth } from './auth.js';
 import { api, loadState, copyOpenChatSummary } from './api.js';
 
+export const ACTIVE = CONFIG.ACTIVE;
 export async function initPage(pageName, onReady) {
   const auth = await liffAutoLogin();
   if (auth.mode === 'redirecting') {

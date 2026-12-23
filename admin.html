@@ -80,7 +80,7 @@ async function renderAdmin() {
       if (expanded) {
         html += '<div class="participants">';
         const regs = state.db.regs
-          .filter(r => r.activityId === act.id && ACTIVE.includes(r.status))
+          .filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
           .sort((a, b) => {
             const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };
             const oa = order[a.status] - order[b.status];

@@ -28,7 +28,7 @@ async function renderUser() {
   state.db.acts.forEach(act => {
     const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid);
     const status = reg ? reg.status : null;
-    const active = status && ACTIVE.includes(status);
+    const active = status && CONFIG.ACTIVE.includes(status);
     const pos = status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq) : 0;
     const confirmedUsers = state.db.regs
       .filter(r => r.activityId === act.id && r.status === 'CONFIRMED')
