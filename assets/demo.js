@@ -39,14 +39,110 @@ export function setDemoEnabled(enabled) {
   }
 }
 
+function getDeadlineDate(act) {
+  if (act?.deadline) {
+    const d = parse(act.deadline);
+    if (!isNaN(d)) return d;
+  }
+  const startRaw = act?.start || act?.startTime || '';
+  const datePart = String(startRaw).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return null;
+  const d = parse(`${datePart} 18:30:00`);
+  return isNaN(d) ? null : d;
+}
+
+function nextWaitlistSeq(db, actId) {
+  return db.regs
+    .filter(r => r.activityId === actId && r.status === 'WAITLIST')
+    .reduce((m, r) => Math.max(m, Number(r.queueSeq) || 0), 0) + 1;
+}
+
+function reindexWaitlist(db, actId) {
+  const list = db.regs
+    .filter(r => r.activityId === actId && r.status === 'WAITLIST')
+    .sort((a, b) => (Number(a.queueSeq) || 0) - (Number(b.queueSeq) || 0));
+  list.forEach((r, idx) => {
+    r.queueSeq = idx + 1;
+  });
+}
+
+function promoteWaitlist(db, act, nowStr) {
+  const cap = Number(act?.capacity || 0);
+  while (
+    db.regs.filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status)).length < cap
+  ) {
+    const next = db.regs
+      .filter(r => r.activityId === act.id && r.status === 'WAITLIST')
+      .sort((a, b) => (Number(a.queueSeq) || 0) - (Number(b.queueSeq) || 0))[0];
+    if (!next) break;
+    next.status = 'CONFIRMED';
+    next.queueSeq = null;
+    next.promotedAt = nowStr;
+  }
+  reindexWaitlist(db, act.id);
+}
+
+/**
+ * 过 18:30 截止时间后，将 PENDING_CONTACT 降级到候补队尾并触发递补。
+ * 默认不加入黑名单。
+ */
+export function runDemoTick(db) {
+  if (!db || !Array.isArray(db.acts) || !Array.isArray(db.regs)) return false;
+  const now = parse(db.now);
+  if (isNaN(now)) return false;
+  const nowStr = db.now || formatDateTime(now);
+
+  let changed = false;
+  for (const act of db.acts) {
+    const deadline = getDeadlineDate(act);
+    if (!deadline || now <= deadline) continue;
+
+    const pending = db.regs
+      .filter(r => r.activityId === act.id && r.status === 'PENDING_CONTACT')
+      .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+
+    for (const reg of pending) {
+      reg.status = 'WAITLIST';
+      reg.queueSeq = nextWaitlistSeq(db, act.id);
+      reg.demotedAt = nowStr;
+      changed = true;
+    }
+
+    const beforeSeated = db.regs
+      .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
+      .map(r => `${r.userId}:${r.status}`)
+      .join('|');
+    promoteWaitlist(db, act, nowStr);
+    const afterSeated = db.regs
+      .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
+      .map(r => `${r.userId}:${r.status}`)
+      .join('|');
+    if (beforeSeated !== afterSeated) changed = true;
+  }
+  return changed;
+}
+
 export function loadDemoDb() {
+  let db = null;
   try {
     const raw = localStorage.getItem(DEMO_DB_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) db = JSON.parse(raw);
   } catch {}
-  const empty = createEmptyDb();
-  saveDemoDb(empty);
-  return empty;
+
+  if (!db || !Array.isArray(db.acts)) {
+    const empty = createEmptyDb();
+    saveDemoDb(empty);
+    return empty;
+  }
+
+  if (!Array.isArray(db.regs)) db.regs = [];
+  if (!Array.isArray(db.bl)) db.bl = [];
+  if (!db.now) db.now = formatDateTime();
+
+  if (runDemoTick(db)) {
+    saveDemoDb(db);
+  }
+  return db;
 }
 
 export function saveDemoDb(db) {
@@ -136,6 +232,7 @@ export function advanceDemoTime({ addMinutes = 0, addHours = 0, addDays = 0, exa
     );
   }
   db.now = formatDateTime(next);
+  runDemoTick(db);
   saveDemoDb(db);
   state.db = clone(db);
   const nowEl = document.getElementById('nowLabel');
@@ -160,9 +257,6 @@ export async function demoApi(action, payload = {}) {
     const status = kind === 'UNREACHABLE'
       ? 'PENDING_CONTACT'
       : (seated < act.capacity ? 'CONFIRMED' : 'WAITLIST');
-    const maxSeq = db.regs
-      .filter(r => r.activityId === actId && r.status === 'WAITLIST')
-      .reduce((m, r) => Math.max(m, r.queueSeq || 0), 0);
 
     db.regs = db.regs.filter(r => !(r.activityId === actId && r.userId === uid));
     db.regs.push({
@@ -170,9 +264,10 @@ export async function demoApi(action, payload = {}) {
       userId: uid,
       userName: name || uid,
       status,
-      queueSeq: status === 'WAITLIST' ? maxSeq + 1 : null,
+      queueSeq: status === 'WAITLIST' ? nextWaitlistSeq(db, actId) : null,
       createdAt: db.now
     });
+    reindexWaitlist(db, actId);
     saveDemoDb(db);
     return { ok: true, msg: `[Demo] 已提交（${status}）` };
   }
@@ -185,20 +280,27 @@ export async function demoApi(action, payload = {}) {
   }
 
   if (action === 'cancel') {
+    const act = db.acts.find(a => a.id === payload.actId);
     const reg = db.regs.find(r => r.activityId === payload.actId && r.userId === payload.uid);
-    if (reg) reg.status = 'CANCELLED';
+    if (reg) {
+      reg.status = 'CANCELLED';
+      reg.queueSeq = null;
+    }
+    if (act) promoteWaitlist(db, act, db.now);
     saveDemoDb(db);
     return { ok: true, msg: '[Demo] 已取消' };
   }
 
   if (action === 'createActivity') {
     const nextId = db.acts.reduce((m, a) => Math.max(m, a.id), 0) + 1;
+    const datePart = String(payload.start || '').slice(0, 10);
     db.acts.unshift({
       id: nextId,
       title: payload.title,
       location: payload.location,
       start: payload.start,
       startTime: payload.start,
+      deadline: /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? `${datePart} 18:30:00` : '',
       capacity: Number(payload.capacity) || 10,
       note: payload.note || ''
     });
@@ -215,6 +317,9 @@ export async function demoApi(action, payload = {}) {
     act.startTime = payload.start ?? act.startTime;
     act.capacity = Number(payload.capacity) || act.capacity;
     if (payload.note !== undefined) act.note = payload.note;
+    const datePart = String(act.start || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) act.deadline = `${datePart} 18:30:00`;
+    promoteWaitlist(db, act, db.now);
     saveDemoDb(db);
     return { ok: true, msg: '[Demo] 已保存修改' };
   }
@@ -241,9 +346,7 @@ export async function demoApi(action, payload = {}) {
     }
 
     const status = overCap ? 'WAITLIST' : 'RESERVED';
-    const maxSeq = db.regs
-      .filter(r => r.activityId === payload.actId && r.status === 'WAITLIST')
-      .reduce((m, r) => Math.max(m, r.queueSeq || 0), 0);
+    const nextSeq = status === 'WAITLIST' ? nextWaitlistSeq(db, payload.actId) : null;
 
     db.regs = db.regs.filter(r => !(r.activityId === payload.actId && r.userId === uid));
     db.regs.push({
@@ -251,14 +354,15 @@ export async function demoApi(action, payload = {}) {
       userId: uid,
       userName: uid,
       status,
-      queueSeq: status === 'WAITLIST' ? maxSeq + 1 : null,
+      queueSeq: nextSeq,
       createdAt: db.now
     });
+    reindexWaitlist(db, payload.actId);
     saveDemoDb(db);
     return {
       ok: true,
       msg: status === 'WAITLIST'
-        ? `[Demo] 名额已满，已将 ${uid} 加入候补 #${maxSeq + 1}`
+        ? `[Demo] 名额已满，已将 ${uid} 加入候补 #${nextSeq}`
         : `[Demo] 已为 ${uid} 预留名额`
     };
   }
