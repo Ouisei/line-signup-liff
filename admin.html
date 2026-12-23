@@ -12,14 +12,19 @@
 <main id="app"><p class="empty">加载中…</p></main>
 <script type="module">
 import {
-  CONFIG, state, ACTIVE, escapeHtml, displayUserName, formatOpenChatTitle,
+  CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
   waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
-  api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage
+  api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
 } from './assets/app.js';
+import { renderHeader } from './assets/ui.js';
+import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js';
+import {
+  isDemoEnabled, setDemoEnabled, resetDemoDb,
+  getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime
+} from './assets/demo.js';
 
 const EXPANDED = new Set();
 const EDITING = new Set();
-const NOTES_CACHE_KEY = 'OPENCHAT_ACT_NOTES_V1';
 
 const SPECIAL_DAY_PRESETS = {
   halloween: '🎃 万圣节特别场：欢迎穿戴万圣节元素参加，注意场地安全与防滑，取消请于当天 18:30 前操作。',
@@ -48,30 +53,20 @@ let FORM_DRAFT = {
   note: DEFAULT_NOTE_PRESET
 };
 
-function readNotesCache() {
+async function runLocked(btn, fn) {
+  if (btn) btn.disabled = true;
   try {
-    return JSON.parse(localStorage.getItem(NOTES_CACHE_KEY) || '{}');
-  } catch {
-    return {};
+    await fn();
+  } finally {
+    if (btn) btn.disabled = false;
   }
-}
-
-function writeNoteCache(actId, title, note) {
-  try {
-    const cache = readNotesCache();
-    if (actId != null) cache[`id_${actId}`] = note;
-    if (title) cache[`title_${title}`] = note;
-    localStorage.setItem(NOTES_CACHE_KEY, JSON.stringify(cache));
-  } catch {}
-}
-
-function getActNote(act, cache) {
-  return act.note || act.description || cache[`id_${act.id}`] || cache[`title_${act.title}`] || '';
 }
 
 async function renderAdmin() {
   const app = document.getElementById('app');
   const cache = readNotesCache();
+  const demoOn = isDemoEnabled();
+  const demoUsers = getGeneratedDemoUsers();
 
   let html = `<div class="card">
     <h3>⚙️ Apps Script Web App URL（设置）</h3>
@@ -80,6 +75,37 @@ async function renderAdmin() {
       <input id="adminApiUrlInput" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;">
       <button class="btn primary" id="btnSaveAdminApi" type="button">保存设置</button>
     </div>
+  </div>`;
+
+  html += `<div class="card">
+    <h3>🧪 Demo 模式控制台（仅管理员）</h3>
+    <p class="hint">状态：<b>${demoOn ? '已开启（本地模拟，不请求 GAS）' : '已关闭'}</b></p>
+    <div class="form-row">
+      <button class="btn ${demoOn ? 'danger' : 'primary'}" id="btnToggleDemo" type="button">
+        ${demoOn ? '关闭 Demo' : '开启 Demo'}
+      </button>
+      ${demoOn ? `
+        <button class="btn" id="btnAddHours" type="button">+4 小时</button>
+        <button class="btn" id="btnAdd1Day" type="button">+1 天</button>
+        <button class="btn" id="btnAdd1Week" type="button">+7 天</button>
+        <button class="btn" id="btnResetDemo" type="button">重置 Demo 数据</button>
+      ` : ''}
+    </div>
+    ${demoOn ? `
+      <div class="form-row" style="align-items:center;">
+        <input id="demoJumpTime" placeholder="指定时间 如 2026-12-23 18:35:00" style="flex:1;min-width:220px;">
+        <button class="btn" id="btnJumpTime" type="button">跳转时间</button>
+      </div>
+      <div style="margin-top:10px;">
+        <div class="hint" style="margin-bottom:6px;">Demo 生成的用户（可一键删除）：</div>
+        ${demoUsers.length ? demoUsers.map(uid => `
+          <div class="p-row">
+            <span><b>${escapeHtml(uid)}</b>${state.currentUser === uid ? ' <span class="badge b-confirmed">当前使用中</span>' : ''}</span>
+            <button class="btn danger btn-del-demo-user" data-uid="${escapeHtml(uid)}" type="button">删除</button>
+          </div>
+        `).join('') : '<p class="hint">暂无生成的 Demo 用户。</p>'}
+      </div>
+    ` : ''}
   </div>`;
 
   html += `<div class="card"><h3>➕ 创建活动</h3>
@@ -119,8 +145,8 @@ async function renderAdmin() {
     state.db.acts.forEach(act => {
       const expanded = EXPANDED.has(act.id);
       const editing = EDITING.has(act.id);
-      const noteText = getActNote(act, cache);
-      const datePart = (act.start || act.startTime || '').slice(0, 10);
+      const noteText = getActivityNote(act, cache);
+      const datePart = getActivityDatePart(act);
 
       html += `<div class="card"><div class="card-head"><div style="flex:1;">
         <h3>${escapeHtml(act.title)}</h3>
@@ -128,10 +154,10 @@ async function renderAdmin() {
         <div class="meta">${quotaHtml(act)}</div>
         ${noteText ? `<div class="meta" style="white-space:pre-wrap;">说明：${escapeHtml(noteText)}</div>` : ''}
       </div><div class="actions">
-        <button class="btn" data-edit="${act.id}">${editing ? '取消编辑' : '编辑'}</button>
-        <button class="btn" data-expand="${act.id}">${expanded ? '收起' : '查看/操作'}</button>
-        <button class="btn" data-copy="${act.id}">复制摘要</button>
-        <button class="btn danger" data-delete="${act.id}">删除</button>
+        <button class="btn" data-edit="${act.id}" type="button">${editing ? '取消编辑' : '编辑'}</button>
+        <button class="btn" data-expand="${act.id}" type="button">${expanded ? '收起' : '查看/操作'}</button>
+        <button class="btn" data-copy="${act.id}" type="button">复制摘要</button>
+        <button class="btn danger" data-delete="${act.id}" type="button">删除</button>
       </div></div>`;
 
       if (editing) {
@@ -141,12 +167,12 @@ async function renderAdmin() {
             <input id="edit_loc_${act.id}" value="${escapeHtml(act.location)}" style="flex:1;min-width:140px;">
           </div>
           <div class="form-row">
-            <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime)}" style="flex:1;min-width:180px;">
+            <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime || act.start || '')}" style="flex:1;min-width:180px;">
             <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}" style="width:100px;">
           </div>
           <div class="form-row">
             <textarea id="edit_note_${act.id}" rows="2" style="width:100%;resize:vertical;">${escapeHtml(noteText)}</textarea>
-            <button class="btn primary" data-save="${act.id}">保存</button>
+            <button class="btn primary" data-save="${act.id}" type="button">保存</button>
           </div>
         </div>`;
       }
@@ -172,13 +198,13 @@ async function renderAdmin() {
               <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b> ${statusBadge(r.status, pos)}
               ${inBL ? '<span class="badge b-black">黑名单期内</span>' : ''}
             </div><div class="p-actions">
-              <button class="btn danger" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}">取消</button>
+              <button class="btn danger" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}" type="button">取消</button>
             </div></div>`;
           });
         }
         html += `<div class="form-row" style="margin-top:12px;">
           <input id="reserve_${act.id}" placeholder="用户名（如 U0）" style="flex:1;">
-          <button class="btn primary" data-reserve="${act.id}">预留名额</button>
+          <button class="btn primary" data-reserve="${act.id}" type="button">预留名额</button>
         </div></div>`;
       }
       html += '</div>';
@@ -196,7 +222,7 @@ async function renderAdmin() {
         <td><b title="${escapeHtml(b.userId)}">${escapeHtml(displayUserName(b.userId))}</b></td>
         <td>${escapeHtml(b.until)}</td>
         <td>${active ? '<span class="badge b-black">生效中</span>' : '<span class="badge b-cancelled">已过期</span>'}</td>
-        <td><button class="btn" data-rmbl="${escapeHtml(b.userId)}">移除</button></td>
+        <td><button class="btn" data-rmbl="${escapeHtml(b.userId)}" type="button">移除</button></td>
       </tr>`;
     });
     html += '</tbody></table></div>';
@@ -204,14 +230,71 @@ async function renderAdmin() {
 
   app.innerHTML = html;
 
-  document.getElementById('btnSaveAdminApi')?.addEventListener('click', async () => {
-    const v = (document.getElementById('adminApiUrlInput')?.value || '').trim();
-    if (!v) { toast('URL 不能为空', true); return; }
-    localStorage.setItem(CONFIG.API_KEY, v);
-    state.apiUrl = v;
-    toast('已保存 API 设置');
-    await loadState();
+  document.getElementById('btnSaveAdminApi')?.addEventListener('click', async (e) => {
+    await runLocked(e.currentTarget, async () => {
+      const v = (document.getElementById('adminApiUrlInput')?.value || '').trim();
+      if (!v) { toast('URL 不能为空', true); return; }
+      localStorage.setItem(CONFIG.API_KEY, v);
+      state.apiUrl = v;
+      toast('已保存 API 设置');
+      await loadState();
+      await renderAdmin();
+    });
+  });
+
+  document.getElementById('btnToggleDemo')?.addEventListener('click', async (e) => {
+    await runLocked(e.currentTarget, async () => {
+      setDemoEnabled(!isDemoEnabled());
+      syncDemoTransport();
+      renderHeader('admin', { showUserBar: false });
+      toast(isDemoEnabled() ? '已开启 Demo 模式' : '已关闭 Demo 模式');
+      await loadState();
+      await renderAdmin();
+    });
+  });
+
+  document.getElementById('btnAddHours')?.addEventListener('click', async () => {
+    const r = advanceDemoTime({ addHours: 4 });
+    toast(r.msg, !r.ok);
     await renderAdmin();
+  });
+
+  document.getElementById('btnAdd1Day')?.addEventListener('click', async () => {
+    const r = advanceDemoTime({ addDays: 1 });
+    toast(r.msg, !r.ok);
+    await renderAdmin();
+  });
+
+  document.getElementById('btnAdd1Week')?.addEventListener('click', async () => {
+    const r = advanceDemoTime({ addDays: 7 });
+    toast(r.msg, !r.ok);
+    await renderAdmin();
+  });
+
+  document.getElementById('btnJumpTime')?.addEventListener('click', async () => {
+    const exactStr = (document.getElementById('demoJumpTime')?.value || '').trim();
+    const r = advanceDemoTime({ exactStr });
+    toast(r.msg, !r.ok);
+    await renderAdmin();
+  });
+
+  document.getElementById('btnResetDemo')?.addEventListener('click', async (e) => {
+    await runLocked(e.currentTarget, async () => {
+      resetDemoDb();
+      toast('已重置 Demo 数据');
+      await renderAdmin();
+    });
+  });
+
+  app.querySelectorAll('.btn-del-demo-user').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      await runLocked(btn, async () => {
+        const r = deleteDemoUser(btn.dataset.uid);
+        toast(r.msg, !r.ok);
+        await loadState();
+        await renderAdmin();
+      });
+    });
   });
 
   const map = {
@@ -250,35 +333,24 @@ async function renderAdmin() {
     noteEl.addEventListener('input', () => { FORM_DRAFT.note = noteEl.value; });
   }
 
-  const btnCreate = document.getElementById('btnCreate');
-  btnCreate?.addEventListener('click', async () => {
-    const loc = (document.getElementById('newLocation')?.value || '').trim();
-    const capMin = (document.getElementById('newCapMin')?.value || '').trim();
-    const capMax = (document.getElementById('newCapMax')?.value || '').trim();
-    const dateStr = (document.getElementById('newDate')?.value || '').trim();
-    const startTime = (document.getElementById('newStart')?.value || '19:00').trim();
-    const endTime = (document.getElementById('newEnd')?.value || '21:00').trim();
-    const note = (document.getElementById('newNote')?.value || '').trim();
+  document.getElementById('btnCreate')?.addEventListener('click', async (e) => {
+    await runLocked(e.currentTarget, async () => {
+      const loc = (document.getElementById('newLocation')?.value || '').trim();
+      const capMin = (document.getElementById('newCapMin')?.value || '').trim();
+      const capMax = (document.getElementById('newCapMax')?.value || '').trim();
+      const dateStr = (document.getElementById('newDate')?.value || '').trim();
+      const startTime = (document.getElementById('newStart')?.value || '19:00').trim();
+      const endTime = (document.getElementById('newEnd')?.value || '21:00').trim();
+      const note = (document.getElementById('newNote')?.value || '').trim();
 
-    if (!loc || !dateStr) {
-      toast('请填写活动地点和日期', true);
-      return;
-    }
-    if (capMin && capMax && Number(capMin) > Number(capMax)) {
-      toast('最少人数不能大于最多人数', true);
-      return;
-    }
+      if (!loc || !dateStr) { toast('请填写活动地点和日期', true); return; }
+      if (capMin && capMax && Number(capMin) > Number(capMax)) { toast('最少人数不能大于最多人数', true); return; }
 
-    const start = `${dateStr} ${startTime}`;
-    const capacity = Number(capMax || capMin || 0);
-    if (!capacity) {
-      toast('请填写人数上限', true);
-      return;
-    }
+      const start = `${dateStr} ${startTime}`;
+      const capacity = Number(capMax || capMin || 0);
+      if (!capacity) { toast('请填写人数上限', true); return; }
 
-    const title = formatOpenChatTitle(dateStr, startTime, endTime, loc, capMin, capMax);
-    btnCreate.disabled = true;
-    try {
+      const title = formatOpenChatTitle(dateStr, startTime, endTime, loc, capMin, capMax);
       const r = await api('createActivity', {
         title,
         location: loc,
@@ -295,9 +367,7 @@ async function renderAdmin() {
         if (created) writeNoteCache(created.id, title, note);
         await renderAdmin();
       }
-    } finally {
-      btnCreate.disabled = false;
-    }
+    });
   });
 
   app.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => {
@@ -311,48 +381,58 @@ async function renderAdmin() {
     renderAdmin();
   }));
   app.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyOpenChatSummary(Number(b.dataset.copy))));
-  app.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', async () => {
+  app.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', async (e) => {
     if (!confirm('确定删除这个活动？')) return;
-    const r = await api('deleteActivity', { id: Number(b.dataset.delete) });
-    toast(r.msg, !r.ok);
-    if (r.ok) { await loadState(); await renderAdmin(); }
-  }));
-  app.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', async () => {
-    const id = Number(b.dataset.save);
-    const title = document.getElementById('edit_title_' + id).value.trim();
-    const note = (document.getElementById('edit_note_' + id)?.value || '').trim();
-    const r = await api('updateActivity', {
-      id,
-      title,
-      location: document.getElementById('edit_loc_' + id).value.trim(),
-      start: document.getElementById('edit_start_' + id).value.trim(),
-      capacity: document.getElementById('edit_cap_' + id).value.trim(),
-      note
+    await runLocked(e.currentTarget, async () => {
+      const r = await api('deleteActivity', { id: Number(b.dataset.delete) });
+      toast(r.msg, !r.ok);
+      if (r.ok) { await loadState(); await renderAdmin(); }
     });
-    toast(r.msg, !r.ok);
-    if (r.ok) {
-      writeNoteCache(id, title, note);
-      EDITING.delete(id);
-      await loadState();
-      await renderAdmin();
-    }
   }));
-  app.querySelectorAll('[data-cancel-act]').forEach(b => b.addEventListener('click', async () => {
-    const r = await api('cancel', { actId: Number(b.dataset.cancelAct), uid: b.dataset.uid });
-    toast(r.msg, !r.ok);
-    if (r.ok) { await loadState(); await renderAdmin(); }
+  app.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', async (e) => {
+    await runLocked(e.currentTarget, async () => {
+      const id = Number(b.dataset.save);
+      const title = document.getElementById('edit_title_' + id).value.trim();
+      const note = (document.getElementById('edit_note_' + id)?.value || '').trim();
+      const r = await api('updateActivity', {
+        id,
+        title,
+        location: document.getElementById('edit_loc_' + id).value.trim(),
+        start: document.getElementById('edit_start_' + id).value.trim(),
+        capacity: document.getElementById('edit_cap_' + id).value.trim(),
+        note
+      });
+      toast(r.msg, !r.ok);
+      if (r.ok) {
+        writeNoteCache(id, title, note);
+        EDITING.delete(id);
+        await loadState();
+        await renderAdmin();
+      }
+    });
   }));
-  app.querySelectorAll('[data-reserve]').forEach(b => b.addEventListener('click', async () => {
-    const actId = Number(b.dataset.reserve);
-    const uid = document.getElementById('reserve_' + actId).value.trim();
-    const r = await api('reserve', { actId, uid });
-    toast(r.msg, !r.ok);
-    if (r.ok) { await loadState(); await renderAdmin(); }
+  app.querySelectorAll('[data-cancel-act]').forEach(b => b.addEventListener('click', async (e) => {
+    await runLocked(e.currentTarget, async () => {
+      const r = await api('cancel', { actId: Number(b.dataset.cancelAct), uid: b.dataset.uid });
+      toast(r.msg, !r.ok);
+      if (r.ok) { await loadState(); await renderAdmin(); }
+    });
   }));
-  app.querySelectorAll('[data-rmbl]').forEach(b => b.addEventListener('click', async () => {
-    const r = await api('removeBlacklist', { uid: b.dataset.rmbl });
-    toast(r.msg, !r.ok);
-    if (r.ok) { await loadState(); await renderAdmin(); }
+  app.querySelectorAll('[data-reserve]').forEach(b => b.addEventListener('click', async (e) => {
+    await runLocked(e.currentTarget, async () => {
+      const actId = Number(b.dataset.reserve);
+      const uid = document.getElementById('reserve_' + actId).value.trim();
+      const r = await api('reserve', { actId, uid });
+      toast(r.msg, !r.ok);
+      if (r.ok) { await loadState(); await renderAdmin(); }
+    });
+  }));
+  app.querySelectorAll('[data-rmbl]').forEach(b => b.addEventListener('click', async (e) => {
+    await runLocked(e.currentTarget, async () => {
+      const r = await api('removeBlacklist', { uid: b.dataset.rmbl });
+      toast(r.msg, !r.ok);
+      if (r.ok) { await loadState(); await renderAdmin(); }
+    });
   }));
 }
 
@@ -362,7 +442,7 @@ initPage('admin', async () => {
     return;
   }
   await renderAdmin();
-});
+}, { showUserBar: false });
 </script>
 </body>
 </html>
