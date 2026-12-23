@@ -61,11 +61,7 @@ export function quotaHtml(act) {
 }
 
 export function renderHeader(activePage) {
-  const host =
-    document.getElementById('siteHeader') ||
-    document.getElementById('header') ||
-    document.querySelector('[data-header]');
-  if (!host) return;
+  const host = document.getElementById('siteHeader');
   host.innerHTML = `
     <h1>🏸 报名 Bot</h1>
     <nav>
