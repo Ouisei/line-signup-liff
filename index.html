@@ -12,24 +12,12 @@
 <main id="app"><p class="empty">加载中…</p></main>
 <script type="module">
 import {
-  CONFIG, state, ACTIVE, escapeHtml, waitlistPosition,
+  CONFIG, state, escapeHtml, getActivityDatePart, waitlistPosition,
   statusBadge, quotaHtml, api, toast, loadState, initPage
 } from './assets/app.js';
+import { readNotesCache, getActivityNote } from './assets/notes.js';
 
 const EXPANDED_NOTES = new Set();
-const NOTES_CACHE_KEY = 'OPENCHAT_ACT_NOTES_V1';
-
-function readNotesCache() {
-  try {
-    return JSON.parse(localStorage.getItem(NOTES_CACHE_KEY) || '{}');
-  } catch {
-    return {};
-  }
-}
-
-function getActNote(act, cache) {
-  return act.note || act.description || cache[`id_${act.id}`] || cache[`title_${act.title}`] || '';
-}
 
 async function renderUser() {
   const uid = state.currentUser;
@@ -46,15 +34,20 @@ async function renderUser() {
     const status = reg ? reg.status : null;
     const active = status && CONFIG.ACTIVE.includes(status);
     const pos = status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq) : 0;
-    const confirmedUsers = state.db.regs
-      .filter(r => r.activityId === act.id && r.status === 'CONFIRMED')
-      .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
-      .map(r => r.userName || r.userId);
+
+    const participantRows = state.db.regs
+      .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
+      .sort((a, b) => {
+        const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2 };
+        const oa = (order[a.status] ?? 9) - (order[b.status] ?? 9);
+        if (oa !== 0) return oa;
+        return (a.createdAt || '').localeCompare(b.createdAt || '');
+      });
 
     let actionHtml = '';
     if (!active) {
       actionHtml = `<div class="join-action">
-        <button class="btn primary" data-join="${act.id}">参加</button>
+        <button class="btn primary" data-join="${act.id}" type="button">参加</button>
         <label style="font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
           <input type="checkbox" id="unreachable_${act.id}"> 无法联系
         </label>
@@ -62,9 +55,9 @@ async function renderUser() {
     } else {
       const btns = [];
       if (status === 'PENDING_CONTACT') {
-        btns.push(`<button class="btn ok" data-action="confirm" data-act="${act.id}">确认参加</button>`);
+        btns.push(`<button class="btn ok" data-action="confirm" data-act="${act.id}" type="button">确认参加</button>`);
       }
-      btns.push(`<button class="btn danger" data-action="cancel" data-act="${act.id}">取消</button>`);
+      btns.push(`<button class="btn danger" data-action="cancel" data-act="${act.id}" type="button">取消</button>`);
       actionHtml = `<div class="actions">
         <div style="font-size:12px;color:var(--muted);">我的状态</div>
         <div>${statusBadge(status, pos)}</div>
@@ -72,11 +65,16 @@ async function renderUser() {
       </div>`;
     }
 
-    const confirmedHtml = confirmedUsers.length
-      ? `<div class="confirmed-list"><b>已确认参加者（${confirmedUsers.length}）：</b>${confirmedUsers.map(u => escapeHtml(u)).join('、')}</div>`
+    const participantsHtml = participantRows.length
+      ? `<div class="confirmed-list"><b>参加者一览（${participantRows.length}）：</b>${participantRows.map(r => {
+          const label = escapeHtml(r.userName || r.userId);
+          if (r.status === 'PENDING_CONTACT') return `${label}（待确认）`;
+          if (r.status === 'RESERVED') return `${label}（预留）`;
+          return label;
+        }).join('、')}</div>`
       : '';
 
-    const noteText = getActNote(act, cache);
+    const noteText = getActivityNote(act, cache);
     const isExpanded = EXPANDED_NOTES.has(act.id);
     const noteHtml = noteText
       ? `<div style="margin-top:8px;">
@@ -87,13 +85,13 @@ async function renderUser() {
          </div>`
       : '';
 
-    const datePart = (act.start || act.startTime || '').slice(0, 10);
+    const datePart = getActivityDatePart(act);
 
     html += `<div class="card"><div class="card-head"><div style="flex:1;">
       <h3>${escapeHtml(act.title)}</h3>
       <div class="meta"><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span></div>
       <div class="meta">${quotaHtml(act)}</div>
-      ${confirmedHtml}
+      ${participantsHtml}
       ${noteHtml}
     </div>${actionHtml}</div></div>`;
   });
@@ -110,24 +108,34 @@ async function renderUser() {
 
   app.querySelectorAll('[data-join]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const actId = Number(btn.dataset.join);
-      const kind = document.getElementById('unreachable_' + actId)?.checked ? 'UNREACHABLE' : 'NORMAL';
-      const r = await api('signup', {
-        actId,
-        uid: state.currentUser,
-        name: state.currentName || state.currentUser,
-        kind
-      });
-      toast(r.msg, !r.ok);
-      if (r.ok) { await loadState(); await renderUser(); }
+      btn.disabled = true;
+      try {
+        const actId = Number(btn.dataset.join);
+        const kind = document.getElementById('unreachable_' + actId)?.checked ? 'UNREACHABLE' : 'NORMAL';
+        const r = await api('signup', {
+          actId,
+          uid: state.currentUser,
+          name: state.currentName || state.currentUser,
+          kind
+        });
+        toast(r.msg, !r.ok);
+        if (r.ok) { await loadState(); await renderUser(); }
+      } finally {
+        btn.disabled = false;
+      }
     });
   });
 
   app.querySelectorAll('[data-action]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const r = await api(btn.dataset.action, { actId: Number(btn.dataset.act), uid: state.currentUser });
-      toast(r.msg, !r.ok);
-      if (r.ok) { await loadState(); await renderUser(); }
+      btn.disabled = true;
+      try {
+        const r = await api(btn.dataset.action, { actId: Number(btn.dataset.act), uid: state.currentUser });
+        toast(r.msg, !r.ok);
+        if (r.ok) { await loadState(); await renderUser(); }
+      } finally {
+        btn.disabled = false;
+      }
     });
   });
 }

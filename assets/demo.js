@@ -228,17 +228,39 @@ export async function demoApi(action, payload = {}) {
 
   if (action === 'reserve') {
     const uid = payload.uid || 'U0';
+    const act = db.acts.find(a => a.id === payload.actId);
+    if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
+
+    const seated = db.regs.filter(
+      r => r.activityId === payload.actId && CONFIG.SEATED.includes(r.status)
+    ).length;
+    const overCap = seated >= Number(act.capacity || 0);
+
+    if (overCap && !payload.toWaitlist) {
+      return { ok: false, needConfirm: true, msg: '[Demo] 名额已满，需确认后加入候补' };
+    }
+
+    const status = overCap ? 'WAITLIST' : 'RESERVED';
+    const maxSeq = db.regs
+      .filter(r => r.activityId === payload.actId && r.status === 'WAITLIST')
+      .reduce((m, r) => Math.max(m, r.queueSeq || 0), 0);
+
     db.regs = db.regs.filter(r => !(r.activityId === payload.actId && r.userId === uid));
     db.regs.push({
       activityId: payload.actId,
       userId: uid,
       userName: uid,
-      status: 'RESERVED',
-      queueSeq: null,
+      status,
+      queueSeq: status === 'WAITLIST' ? maxSeq + 1 : null,
       createdAt: db.now
     });
     saveDemoDb(db);
-    return { ok: true, msg: `[Demo] 已为 ${uid} 预留名额` };
+    return {
+      ok: true,
+      msg: status === 'WAITLIST'
+        ? `[Demo] 名额已满，已将 ${uid} 加入候补 #${maxSeq + 1}`
+        : `[Demo] 已为 ${uid} 预留名额`
+    };
   }
 
   if (action === 'removeBlacklist') {

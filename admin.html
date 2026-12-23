@@ -13,7 +13,7 @@
 <script type="module">
 import {
   CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
-  waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
+  occupied, waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
 } from './assets/app.js';
 import { renderHeader } from './assets/ui.js';
@@ -421,8 +421,19 @@ async function renderAdmin() {
   app.querySelectorAll('[data-reserve]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
       const actId = Number(b.dataset.reserve);
-      const uid = document.getElementById('reserve_' + actId).value.trim();
-      const r = await api('reserve', { actId, uid });
+      const act = state.db.acts.find(a => a.id === actId);
+      const uid = (document.getElementById('reserve_' + actId)?.value || '').trim();
+      if (!uid) { toast('请输入用户名', true); return; }
+
+      const isFull = act && occupied(actId) >= Number(act.capacity || 0);
+      let toWaitlist = false;
+      if (isFull) {
+        const ok = confirm('当前名额已满，继续添加预留将加入候补队列，是否确认？');
+        if (!ok) return;
+        toWaitlist = true;
+      }
+
+      const r = await api('reserve', { actId, uid, toWaitlist });
       toast(r.msg, !r.ok);
       if (r.ok) { await loadState(); await renderAdmin(); }
     });
