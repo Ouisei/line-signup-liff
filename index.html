@@ -13,8 +13,23 @@
 <script type="module">
 import {
   CONFIG, state, ACTIVE, escapeHtml, waitlistPosition,
-  statusBadge, quotaHtml, api, toast, loadState, copyOpenChatSummary, initPage
+  statusBadge, quotaHtml, api, toast, loadState, initPage
 } from './assets/app.js';
+
+const EXPANDED_NOTES = new Set();
+const NOTES_CACHE_KEY = 'OPENCHAT_ACT_NOTES_V1';
+
+function readNotesCache() {
+  try {
+    return JSON.parse(localStorage.getItem(NOTES_CACHE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function getActNote(act, cache) {
+  return act.note || act.description || cache[`id_${act.id}`] || cache[`title_${act.title}`] || '';
+}
 
 async function renderUser() {
   const uid = state.currentUser;
@@ -24,6 +39,7 @@ async function renderUser() {
     return;
   }
 
+  const cache = readNotesCache();
   let html = '<h2>活动列表</h2>';
   state.db.acts.forEach(act => {
     const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid);
@@ -42,7 +58,6 @@ async function renderUser() {
         <label style="font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
           <input type="checkbox" id="unreachable_${act.id}"> 无法联系
         </label>
-        <button class="btn" data-copy="${act.id}">复制摘要</button>
       </div>`;
     } else {
       const btns = [];
@@ -50,7 +65,6 @@ async function renderUser() {
         btns.push(`<button class="btn ok" data-action="confirm" data-act="${act.id}">确认参加</button>`);
       }
       btns.push(`<button class="btn danger" data-action="cancel" data-act="${act.id}">取消</button>`);
-      btns.push(`<button class="btn" data-copy="${act.id}">复制摘要</button>`);
       actionHtml = `<div class="actions">
         <div style="font-size:12px;color:var(--muted);">我的状态</div>
         <div>${statusBadge(status, pos)}</div>
@@ -62,14 +76,37 @@ async function renderUser() {
       ? `<div class="confirmed-list"><b>已确认参加者（${confirmedUsers.length}）：</b>${confirmedUsers.map(u => escapeHtml(u)).join('、')}</div>`
       : '';
 
+    const noteText = getActNote(act, cache);
+    const isExpanded = EXPANDED_NOTES.has(act.id);
+    const noteHtml = noteText
+      ? `<div style="margin-top:8px;">
+           <button type="button" class="btn" data-toggle-note="${act.id}">
+             ${isExpanded ? '收起说明 ▲' : '展开说明 ▼'}
+           </button>
+           <div style="display:${isExpanded ? 'block' : 'none'};margin-top:6px;padding:8px 10px;background:#f7f8fa;border-radius:8px;white-space:pre-wrap;font-size:13px;">${escapeHtml(noteText)}</div>
+         </div>`
+      : '';
+
+    const datePart = (act.start || act.startTime || '').slice(0, 10);
+
     html += `<div class="card"><div class="card-head"><div style="flex:1;">
       <h3>${escapeHtml(act.title)}</h3>
-      <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${escapeHtml(act.startTime)} · <br><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${(act.start || '').slice(0, 10)} 18:30</span></div>
+      <div class="meta"><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span></div>
       <div class="meta">${quotaHtml(act)}</div>
       ${confirmedHtml}
+      ${noteHtml}
     </div>${actionHtml}</div></div>`;
   });
   app.innerHTML = html;
+
+  app.querySelectorAll('[data-toggle-note]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const actId = Number(btn.dataset.toggleNote);
+      if (EXPANDED_NOTES.has(actId)) EXPANDED_NOTES.delete(actId);
+      else EXPANDED_NOTES.add(actId);
+      renderUser();
+    });
+  });
 
   app.querySelectorAll('[data-join]').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -92,10 +129,6 @@ async function renderUser() {
       toast(r.msg, !r.ok);
       if (r.ok) { await loadState(); await renderUser(); }
     });
-  });
-
-  app.querySelectorAll('[data-copy]').forEach(btn => {
-    btn.addEventListener('click', () => copyOpenChatSummary(Number(btn.dataset.copy)));
   });
 }
 

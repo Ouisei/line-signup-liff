@@ -19,6 +19,15 @@ import {
 
 const EXPANDED = new Set();
 const EDITING = new Set();
+const NOTES_CACHE_KEY = 'OPENCHAT_ACT_NOTES_V1';
+
+const SPECIAL_DAY_PRESETS = {
+  halloween: '🎃 万圣节特别场：欢迎穿戴万圣节元素参加，注意场地安全与防滑，取消请于当天 18:30 前操作。',
+  christmas: '🎄 圣诞节特别场：现场有小礼物/互动环节，欢迎自带圣诞小饰品，取消请于当天 18:30 前操作。',
+  basketball_birthday: '🏀 篮球生日场：今天是篮球纪念日/生日局，欢迎大家一起来打球庆祝，取消请于当天 18:30 前操作。'
+};
+
+const DEFAULT_NOTE_PRESET = '请提前10分钟到场热身，如需取消报名请于活动当天 18:30 前操作。';
 
 function todayLocalStr() {
   const d = new Date();
@@ -34,11 +43,35 @@ let FORM_DRAFT = {
   capMax: '',
   date: todayLocalStr(),
   startTime: '19:00',
-  endTime: '21:00'
+  endTime: '21:00',
+  specialDay: '',
+  note: DEFAULT_NOTE_PRESET
 };
+
+function readNotesCache() {
+  try {
+    return JSON.parse(localStorage.getItem(NOTES_CACHE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function writeNoteCache(actId, title, note) {
+  try {
+    const cache = readNotesCache();
+    if (actId != null) cache[`id_${actId}`] = note;
+    if (title) cache[`title_${title}`] = note;
+    localStorage.setItem(NOTES_CACHE_KEY, JSON.stringify(cache));
+  } catch {}
+}
+
+function getActNote(act, cache) {
+  return act.note || act.description || cache[`id_${act.id}`] || cache[`title_${act.title}`] || '';
+}
 
 async function renderAdmin() {
   const app = document.getElementById('app');
+  const cache = readNotesCache();
 
   let html = `<div class="card"><h3>➕ 创建活动</h3>
     <div class="form-row">
@@ -59,6 +92,15 @@ async function renderAdmin() {
       <span class="hint">〜</span>
       <input id="newEnd" type="time" value="${escapeHtml(FORM_DRAFT.endTime)}" style="width:110px;">
       <button id="btnCreate" class="btn primary" type="button">创建</button>
+    </div>
+    <div class="form-row" style="flex-wrap:wrap;gap:10px;align-items:center;">
+      <span class="hint">特殊日子：</span>
+      <label><input type="checkbox" class="special-day-cb" value="halloween"> 万圣节</label>
+      <label><input type="checkbox" class="special-day-cb" value="christmas"> 圣诞节</label>
+      <label><input type="checkbox" class="special-day-cb" value="basketball_birthday"> 篮球生日</label>
+    </div>
+    <div class="form-row">
+      <textarea id="newNote" rows="3" placeholder="活动说明 / 备注文案" style="width:100%;resize:vertical;">${escapeHtml(FORM_DRAFT.note)}</textarea>
     </div></div>`;
 
   if (!state.db.acts.length) {
@@ -68,10 +110,14 @@ async function renderAdmin() {
     state.db.acts.forEach(act => {
       const expanded = EXPANDED.has(act.id);
       const editing = EDITING.has(act.id);
+      const noteText = getActNote(act, cache);
+      const datePart = (act.start || act.startTime || '').slice(0, 10);
+
       html += `<div class="card"><div class="card-head"><div style="flex:1;">
         <h3>${escapeHtml(act.title)}</h3>
-        <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${escapeHtml(act.startTime)} · <br><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${(act.start || '').slice(0, 10)} 18:30</span></div>
+        <div class="meta"><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span></div>
         <div class="meta">${quotaHtml(act)}</div>
+        ${noteText ? `<div class="meta" style="white-space:pre-wrap;">说明：${escapeHtml(noteText)}</div>` : ''}
       </div><div class="actions">
         <button class="btn" data-edit="${act.id}">${editing ? '取消编辑' : '编辑'}</button>
         <button class="btn" data-expand="${act.id}">${expanded ? '收起' : '查看/操作'}</button>
@@ -88,6 +134,9 @@ async function renderAdmin() {
           <div class="form-row">
             <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime)}" style="flex:1;min-width:180px;">
             <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}" style="width:100px;">
+          </div>
+          <div class="form-row">
+            <textarea id="edit_note_${act.id}" rows="2" style="width:100%;resize:vertical;">${escapeHtml(noteText)}</textarea>
             <button class="btn primary" data-save="${act.id}">保存</button>
           </div>
         </div>`;
@@ -159,13 +208,38 @@ async function renderAdmin() {
     if (el) el.addEventListener('input', () => { FORM_DRAFT[map[id]] = el.value; });
   });
 
-  document.getElementById('btnCreate')?.addEventListener('click', async () => {
+  app.querySelectorAll('.special-day-cb').forEach(cb => {
+    cb.checked = FORM_DRAFT.specialDay === cb.value;
+    cb.addEventListener('change', () => {
+      if (cb.checked) {
+        FORM_DRAFT.specialDay = cb.value;
+        app.querySelectorAll('.special-day-cb').forEach(other => {
+          if (other !== cb) other.checked = false;
+        });
+        FORM_DRAFT.note = SPECIAL_DAY_PRESETS[cb.value] || DEFAULT_NOTE_PRESET;
+      } else {
+        FORM_DRAFT.specialDay = '';
+        FORM_DRAFT.note = DEFAULT_NOTE_PRESET;
+      }
+      const noteEl = document.getElementById('newNote');
+      if (noteEl) noteEl.value = FORM_DRAFT.note;
+    });
+  });
+
+  const noteEl = document.getElementById('newNote');
+  if (noteEl) {
+    noteEl.addEventListener('input', () => { FORM_DRAFT.note = noteEl.value; });
+  }
+
+  const btnCreate = document.getElementById('btnCreate');
+  btnCreate?.addEventListener('click', async () => {
     const loc = (document.getElementById('newLocation')?.value || '').trim();
     const capMin = (document.getElementById('newCapMin')?.value || '').trim();
     const capMax = (document.getElementById('newCapMax')?.value || '').trim();
     const dateStr = (document.getElementById('newDate')?.value || '').trim();
     const startTime = (document.getElementById('newStart')?.value || '19:00').trim();
     const endTime = (document.getElementById('newEnd')?.value || '21:00').trim();
+    const note = (document.getElementById('newNote')?.value || '').trim();
 
     if (!loc || !dateStr) {
       toast('请填写活动地点和日期', true);
@@ -184,16 +258,26 @@ async function renderAdmin() {
     }
 
     const title = formatOpenChatTitle(dateStr, startTime, endTime, loc, capMin, capMax);
-    const r = await api('createActivity', {
-      title,
-      location: loc,
-      start,
-      capacity
-    });
-    toast(r.msg, !r.ok);
-    if (r.ok) {
-      await loadState();
-      await renderAdmin();
+    btnCreate.disabled = true;
+    try {
+      const r = await api('createActivity', {
+        title,
+        location: loc,
+        start,
+        capacity,
+        note,
+        specialDay: FORM_DRAFT.specialDay
+      });
+      toast(r.msg, !r.ok);
+      if (r.ok) {
+        writeNoteCache(r.id ?? r.actId ?? null, title, note);
+        await loadState();
+        const created = state.db.acts.find(a => a.title === title && a.start === start);
+        if (created) writeNoteCache(created.id, title, note);
+        await renderAdmin();
+      }
+    } finally {
+      btnCreate.disabled = false;
     }
   });
 
@@ -216,15 +300,23 @@ async function renderAdmin() {
   }));
   app.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', async () => {
     const id = Number(b.dataset.save);
+    const title = document.getElementById('edit_title_' + id).value.trim();
+    const note = (document.getElementById('edit_note_' + id)?.value || '').trim();
     const r = await api('updateActivity', {
       id,
-      title: document.getElementById('edit_title_' + id).value.trim(),
+      title,
       location: document.getElementById('edit_loc_' + id).value.trim(),
       start: document.getElementById('edit_start_' + id).value.trim(),
-      capacity: document.getElementById('edit_cap_' + id).value.trim()
+      capacity: document.getElementById('edit_cap_' + id).value.trim(),
+      note
     });
     toast(r.msg, !r.ok);
-    if (r.ok) { EDITING.delete(id); await loadState(); await renderAdmin(); }
+    if (r.ok) {
+      writeNoteCache(id, title, note);
+      EDITING.delete(id);
+      await loadState();
+      await renderAdmin();
+    }
   }));
   app.querySelectorAll('[data-cancel-act]').forEach(b => b.addEventListener('click', async () => {
     const r = await api('cancel', { actId: Number(b.dataset.cancelAct), uid: b.dataset.uid });
