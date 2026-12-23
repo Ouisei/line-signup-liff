@@ -70,7 +70,7 @@ async function renderAdmin() {
       const editing = EDITING.has(act.id);
       html += `<div class="card"><div class="card-head"><div style="flex:1;">
         <h3>${escapeHtml(act.title)}</h3>
-        <div class="meta"> <br><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${(act.startTime || '').slice(0, 10)} 18:30</span></div>
+        <div class="meta"> <span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${(act.startTime || '').slice(0, 10)} 18:30</span></div>
         <div class="meta">${quotaHtml(act)}</div>
       </div><div class="actions">
         <button class="btn" data-edit="${act.id}">${editing ? '取消编辑' : '编辑'}</button>
