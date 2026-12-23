@@ -5,49 +5,21 @@ export const DEMO_ENABLED_KEY = 'signup_bot_demo_enabled_v1';
 export const DEMO_DB_KEY = 'signup_bot_demo_db_v2';
 export const DEMO_USERS_KEY = 'signup_bot_demo_users_v1';
 
-const DEFAULT_DEMO_USERS = ['U1', 'U2', 'U3', 'U4'];
-
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function formatDateTime(d) {
+export function formatDateTime(d = new Date()) {
   const pad = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
-export function createSeedDb() {
+export function createEmptyDb() {
   return {
-    now: '2026-12-23 15:00:00',
-    acts: [
-      {
-        id: 101,
-        title: '12/23(水) 19:00〜21:00 蕨市立東中学校 定員24名',
-        location: '蕨市立東中学校',
-        start: '2026-12-23 19:00',
-        startTime: '2026-12-23 19:00',
-        capacity: 24,
-        note: '请提前10分钟到场热身；取消报名请于活动当天 18:30 前操作。'
-      },
-      {
-        id: 102,
-        title: '12/25(金) 19:00〜21:00 市民体育館 定員2名',
-        location: '市民体育館',
-        start: '2026-12-25 19:00',
-        startTime: '2026-12-25 19:00',
-        capacity: 2,
-        note: '🎄 圣诞节特别场：现场有小礼物/互动环节，欢迎自带圣诞小饰品。'
-      }
-    ],
-    regs: [
-      { activityId: 101, userId: 'U2', userName: '佐藤', status: 'CONFIRMED', queueSeq: null, createdAt: '2026-12-20 10:00:00' },
-      { activityId: 102, userId: 'U2', userName: '佐藤', status: 'CONFIRMED', queueSeq: null, createdAt: '2026-12-20 11:00:00' },
-      { activityId: 102, userId: 'U3', userName: '铃木', status: 'PENDING_CONTACT', queueSeq: null, createdAt: '2026-12-20 12:00:00' },
-      { activityId: 102, userId: 'U4', userName: '高桥', status: 'WAITLIST', queueSeq: 1, createdAt: '2026-12-20 13:00:00' }
-    ],
-    bl: [
-      { userId: 'U9', until: '2026-12-31 23:59:59' }
-    ]
+    now: formatDateTime(),
+    acts: [],
+    regs: [],
+    bl: []
   };
 }
 
@@ -72,9 +44,9 @@ export function loadDemoDb() {
     const raw = localStorage.getItem(DEMO_DB_KEY);
     if (raw) return JSON.parse(raw);
   } catch {}
-  const seed = createSeedDb();
-  saveDemoDb(seed);
-  return seed;
+  const empty = createEmptyDb();
+  saveDemoDb(empty);
+  return empty;
 }
 
 export function saveDemoDb(db) {
@@ -82,10 +54,10 @@ export function saveDemoDb(db) {
 }
 
 export function resetDemoDb() {
-  const seed = createSeedDb();
-  saveDemoDb(seed);
+  const empty = createEmptyDb();
+  saveDemoDb(empty);
   saveDemoUsers([]);
-  state.db = clone(seed);
+  state.db = clone(empty);
   return state.db;
 }
 
@@ -107,7 +79,7 @@ export function createOrSwitchDemoUser(rawId) {
   if (!uid) return { ok: false, msg: '请输入用户 ID' };
 
   const users = getGeneratedDemoUsers();
-  if (!DEFAULT_DEMO_USERS.includes(uid) && !users.includes(uid)) {
+  if (!users.includes(uid)) {
     users.push(uid);
     saveDemoUsers(users);
   }
@@ -140,10 +112,11 @@ export function deleteDemoUser(uid) {
   saveDemoDb(db);
 
   if (state.currentUser === target) {
-    const fallback = users[0] || 'U1';
+    const fallback = users[0] || '';
     state.currentUser = fallback;
     state.currentName = fallback;
-    localStorage.setItem(CONFIG.USER_KEY, fallback);
+    if (fallback) localStorage.setItem(CONFIG.USER_KEY, fallback);
+    else localStorage.removeItem(CONFIG.USER_KEY);
     document.dispatchEvent(new CustomEvent('bot:userchange'));
   }
   return { ok: true, msg: `已删除演示用户 ${target}` };
@@ -172,7 +145,7 @@ export function advanceDemoTime({ addMinutes = 0, addHours = 0, addDays = 0, exa
 
 export async function demoApi(action, payload = {}) {
   const db = loadDemoDb();
-  if (!db.now) db.now = formatDateTime(new Date());
+  if (!db.now) db.now = formatDateTime();
 
   if (action === 'state') {
     state.db = clone(db);
@@ -219,7 +192,7 @@ export async function demoApi(action, payload = {}) {
   }
 
   if (action === 'createActivity') {
-    const nextId = db.acts.reduce((m, a) => Math.max(m, a.id), 100) + 1;
+    const nextId = db.acts.reduce((m, a) => Math.max(m, a.id), 0) + 1;
     db.acts.unshift({
       id: nextId,
       title: payload.title,
