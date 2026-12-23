@@ -11,7 +11,7 @@ export function nowDate() {
 }
 
 export function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
 }
@@ -20,6 +20,11 @@ export function displayUserName(uid) {
   if (!uid) return '';
   const hit = [...state.db.regs].reverse().find(r => r.userId === uid && r.userName);
   return hit ? hit.userName : uid;
+}
+
+export function getActivityDatePart(act) {
+  const raw = act?.startTime || act?.start || '';
+  return String(raw).slice(0, 10);
 }
 
 export function formatOpenChatTitle(dateStr, startHHMM, endHHMM, location, capMin, capMax) {
@@ -34,12 +39,11 @@ export function formatOpenChatTitle(dateStr, startHHMM, endHHMM, location, capMi
   const sTime = (startHHMM || '19:00').trim();
   const eTime = (endHHMM || '21:00').trim();
 
-  let capText = '';
   const minN = capMin ? Number(capMin) : 0;
   const maxN = capMax ? Number(capMax) : 0;
+  let capText = '';
   if (minN && maxN && minN !== maxN) capText = ` 定員${minN}〜${maxN}名`;
-  else if (maxN) capText = ` 定員${maxN}名`;
-  else if (minN) capText = ` 定員${minN}名`;
+  else if (maxN || minN) capText = ` 定員${maxN || minN}名`;
 
   return `${mm}/${dd}(${wd}) ${sTime}〜${eTime}${loc ? ' ' + loc : ''}${capText}`;
 }

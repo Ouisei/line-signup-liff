@@ -1,4 +1,4 @@
-import { CONFIG, state } from './config.js';
+import { CONFIG } from './config.js';
 import { toast } from './ui.js';
 
 export async function liffAutoLogin() {
@@ -15,14 +15,14 @@ export async function liffAutoLogin() {
       userId: profile.userId,
       displayName: profile.displayName || ''
     };
-  } catch (_) {
+  } catch {
     return { mode: 'fallback' };
   }
 }
 
 export function ensureAdminAuth() {
   if (sessionStorage.getItem(CONFIG.ADMIN_AUTH_KEY) === '1') return true;
-  const pwd = prompt('请输入管理员密码（演示：admin）');
+  const pwd = prompt('请输入管理员密码');
   if (pwd !== CONFIG.ADMIN_PASSWORD) {
     toast('密码错误或已取消', true);
     return false;
