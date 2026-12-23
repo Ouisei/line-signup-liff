@@ -64,7 +64,7 @@ async function renderUser() {
 
     html += `<div class="card"><div class="card-head"><div style="flex:1;">
       <h3>${escapeHtml(act.title)}</h3>
-      <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${escapeHtml(act.startTime)} · ⏰ 截止 ${escapeHtml(act.deadline)}</div>
+      <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${escapeHtml(act.startTime)} · <br><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${(act.start || '').slice(0, 10)} 18:30</span></div>
       <div class="meta">${quotaHtml(act)}</div>
       ${confirmedHtml}
     </div>${actionHtml}</div></div>`;
