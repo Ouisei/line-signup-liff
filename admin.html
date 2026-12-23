@@ -25,6 +25,7 @@ import {
 
 const EXPANDED = new Set();
 const EDITING = new Set();
+let PAST_EXPANDED = false;
 
 const SPECIAL_DAY_PRESETS = {
   halloween: '🎃 万圣节特别场：欢迎穿戴万圣节元素参加，注意场地安全与防滑，取消请于当天 18:30 前操作。',
@@ -60,6 +61,113 @@ async function runLocked(btn, fn) {
   } finally {
     if (btn) btn.disabled = false;
   }
+}
+
+function getActivityRange(act) {
+  const startRaw = act.startTime || act.start || '';
+  const start = parse(startRaw);
+  let end = parse(act.endTime || act.end || '');
+
+  if (isNaN(end) && !isNaN(start)) {
+    const title = String(act.title || '');
+    const m = title.match(/(\d{1,2}:\d{2})\s*[〜~-]\s*(\d{1,2}:\d{2})/);
+    if (m) {
+      const datePart = getActivityDatePart(act);
+      const candidate = parse(`${datePart} ${m[2]}`);
+      if (!isNaN(candidate)) {
+        end = candidate <= start ? new Date(candidate.getTime() + 86400000) : candidate;
+      }
+    }
+    if (isNaN(end)) {
+      end = new Date(start.getTime() + 2 * 3600 * 1000);
+    }
+  }
+  return { start, end };
+}
+
+function getActivityPhase(act) {
+  const now = nowDate();
+  const { start, end } = getActivityRange(act);
+  if (!isNaN(end) && now >= end) return 'ENDED';
+  if (!isNaN(start) && now >= start) return 'DEADLINE';
+  return 'OPEN';
+}
+
+function renderAdminActivityCard(act, cache, phase, isPast) {
+  const expanded = EXPANDED.has(act.id);
+  const editing = EDITING.has(act.id);
+  const noteText = getActivityNote(act, cache);
+  const datePart = getActivityDatePart(act);
+  const isEnded = phase === 'ENDED';
+
+  const phaseBadge = isEnded
+    ? ' <span class="badge b-cancelled">終了</span>'
+    : phase === 'DEADLINE'
+      ? ' <span class="badge b-pending">締切</span>'
+      : '';
+
+  let html = `<div class="card" style="${isPast ? 'opacity:0.9;' : ''}"><div class="card-head"><div style="flex:1;">
+    <h3>${escapeHtml(act.title)}${phaseBadge}</h3>
+    <div class="meta"><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span></div>
+    <div class="meta">${quotaHtml(act)}</div>
+    ${noteText ? `<div class="meta" style="white-space:pre-wrap;">说明：${escapeHtml(noteText)}</div>` : ''}
+  </div><div class="actions">
+    ${isEnded ? `<button class="btn" type="button" disabled style="background:#d1d5db;color:#4b5563;cursor:not-allowed;opacity:1;">終了</button>` : ''}
+    <button class="btn" data-edit="${act.id}" type="button">${editing ? '取消编辑' : '编辑'}</button>
+    <button class="btn" data-expand="${act.id}" type="button">${expanded ? '收起' : '查看/操作'}</button>
+    <button class="btn" data-copy="${act.id}" type="button">复制摘要</button>
+    <button class="btn danger" data-delete="${act.id}" type="button">删除</button>
+  </div></div>`;
+
+  if (editing) {
+    html += `<div style="margin-top:8px;padding:12px;background:#f9fafb;border-radius:8px;">
+      <div class="form-row" style="margin-top:0;">
+        <input id="edit_title_${act.id}" value="${escapeHtml(act.title)}" style="flex:1;min-width:140px;">
+        <input id="edit_loc_${act.id}" value="${escapeHtml(act.location)}" style="flex:1;min-width:140px;">
+      </div>
+      <div class="form-row">
+        <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime || act.start || '')}" style="flex:1;min-width:180px;">
+        <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}" style="width:100px;">
+      </div>
+      <div class="form-row">
+        <textarea id="edit_note_${act.id}" rows="2" style="width:100%;resize:vertical;">${escapeHtml(noteText)}</textarea>
+        <button class="btn primary" data-save="${act.id}" type="button">保存</button>
+      </div>
+    </div>`;
+  }
+
+  if (expanded) {
+    html += '<div class="participants">';
+    const regs = state.db.regs
+      .filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
+      .sort((a, b) => {
+        const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };
+        const oa = order[a.status] - order[b.status];
+        if (oa !== 0) return oa;
+        if (a.status === 'WAITLIST') return (a.queueSeq || 0) - (b.queueSeq || 0);
+        return (a.createdAt || '').localeCompare(b.createdAt || '');
+      });
+    if (!regs.length) {
+      html += '<p class="hint">还没有人报名。</p>';
+    } else {
+      regs.forEach(r => {
+        const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
+        const inBL = blacklistActive(r.userId);
+        html += `<div class="p-row"><div class="who">
+          <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b> ${statusBadge(r.status, pos)}
+          ${inBL ? '<span class="badge b-black">黑名单期内</span>' : ''}
+        </div><div class="p-actions">
+          <button class="btn danger" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}" type="button" ${isEnded ? 'disabled' : ''}>取消</button>
+        </div></div>`;
+      });
+    }
+    html += `<div class="form-row" style="margin-top:12px;">
+      <input id="reserve_${act.id}" placeholder="用户名（如 U0）" style="flex:1;" ${isEnded ? 'disabled' : ''}>
+      <button class="btn primary" data-reserve="${act.id}" type="button" ${isEnded ? 'disabled style="background:#d1d5db;color:#4b5563;cursor:not-allowed;opacity:1;"' : ''}>${isEnded ? '終了' : '预留名额'}</button>
+    </div></div>`;
+  }
+  html += '</div>';
+  return html;
 }
 
 async function renderAdmin() {
@@ -141,74 +249,33 @@ async function renderAdmin() {
   if (!state.db.acts.length) {
     html += '<p class="empty">还没有活动。</p>';
   } else {
-    html += '<h2>活动列表</h2>';
+    const upcoming = [];
+    const past = [];
     state.db.acts.forEach(act => {
-      const expanded = EXPANDED.has(act.id);
-      const editing = EDITING.has(act.id);
-      const noteText = getActivityNote(act, cache);
-      const datePart = getActivityDatePart(act);
-
-      html += `<div class="card"><div class="card-head"><div style="flex:1;">
-        <h3>${escapeHtml(act.title)}</h3>
-        <div class="meta"><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span></div>
-        <div class="meta">${quotaHtml(act)}</div>
-        ${noteText ? `<div class="meta" style="white-space:pre-wrap;">说明：${escapeHtml(noteText)}</div>` : ''}
-      </div><div class="actions">
-        <button class="btn" data-edit="${act.id}" type="button">${editing ? '取消编辑' : '编辑'}</button>
-        <button class="btn" data-expand="${act.id}" type="button">${expanded ? '收起' : '查看/操作'}</button>
-        <button class="btn" data-copy="${act.id}" type="button">复制摘要</button>
-        <button class="btn danger" data-delete="${act.id}" type="button">删除</button>
-      </div></div>`;
-
-      if (editing) {
-        html += `<div style="margin-top:8px;padding:12px;background:#f9fafb;border-radius:8px;">
-          <div class="form-row" style="margin-top:0;">
-            <input id="edit_title_${act.id}" value="${escapeHtml(act.title)}" style="flex:1;min-width:140px;">
-            <input id="edit_loc_${act.id}" value="${escapeHtml(act.location)}" style="flex:1;min-width:140px;">
-          </div>
-          <div class="form-row">
-            <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime || act.start || '')}" style="flex:1;min-width:180px;">
-            <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}" style="width:100px;">
-          </div>
-          <div class="form-row">
-            <textarea id="edit_note_${act.id}" rows="2" style="width:100%;resize:vertical;">${escapeHtml(noteText)}</textarea>
-            <button class="btn primary" data-save="${act.id}" type="button">保存</button>
-          </div>
-        </div>`;
-      }
-
-      if (expanded) {
-        html += '<div class="participants">';
-        const regs = state.db.regs
-          .filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
-          .sort((a, b) => {
-            const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };
-            const oa = order[a.status] - order[b.status];
-            if (oa !== 0) return oa;
-            if (a.status === 'WAITLIST') return (a.queueSeq || 0) - (b.queueSeq || 0);
-            return (a.createdAt || '').localeCompare(b.createdAt || '');
-          });
-        if (!regs.length) {
-          html += '<p class="hint">还没有人报名。</p>';
-        } else {
-          regs.forEach(r => {
-            const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
-            const inBL = blacklistActive(r.userId);
-            html += `<div class="p-row"><div class="who">
-              <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b> ${statusBadge(r.status, pos)}
-              ${inBL ? '<span class="badge b-black">黑名单期内</span>' : ''}
-            </div><div class="p-actions">
-              <button class="btn danger" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}" type="button">取消</button>
-            </div></div>`;
-          });
-        }
-        html += `<div class="form-row" style="margin-top:12px;">
-          <input id="reserve_${act.id}" placeholder="用户名（如 U0）" style="flex:1;">
-          <button class="btn primary" data-reserve="${act.id}" type="button">预留名额</button>
-        </div></div>`;
-      }
-      html += '</div>';
+      const phase = getActivityPhase(act);
+      if (phase === 'ENDED') past.push({ act, phase });
+      else upcoming.push({ act, phase });
     });
+
+    html += '<h2>活动列表</h2>';
+    if (!upcoming.length) {
+      html += '<p class="empty">当前没有进行中或即将开始的活动。</p>';
+    } else {
+      upcoming.forEach(({ act, phase }) => {
+        html += renderAdminActivityCard(act, cache, phase, false);
+      });
+    }
+
+    if (past.length) {
+      html += `<div style="margin-top:20px;">
+        <button type="button" class="btn" id="btnTogglePast">
+          过去活动（${past.length}） ${PAST_EXPANDED ? '▲' : '▼'}
+        </button>
+        <div id="pastActivitiesWrap" style="display:${PAST_EXPANDED ? 'block' : 'none'};margin-top:10px;">
+          ${past.map(({ act, phase }) => renderAdminActivityCard(act, cache, phase, true)).join('')}
+        </div>
+      </div>`;
+    }
   }
 
   html += '<h2>黑名单</h2>';
@@ -229,6 +296,11 @@ async function renderAdmin() {
   }
 
   app.innerHTML = html;
+
+  document.getElementById('btnTogglePast')?.addEventListener('click', () => {
+    PAST_EXPANDED = !PAST_EXPANDED;
+    renderAdmin();
+  });
 
   document.getElementById('btnSaveAdminApi')?.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
@@ -422,6 +494,10 @@ async function renderAdmin() {
     await runLocked(e.currentTarget, async () => {
       const actId = Number(b.dataset.reserve);
       const act = state.db.acts.find(a => a.id === actId);
+      if (act && getActivityPhase(act) === 'ENDED') {
+        toast('活动已结束，无法操作', true);
+        return;
+      }
       const uid = (document.getElementById('reserve_' + actId)?.value || '').trim();
       if (!uid) { toast('请输入用户名', true); return; }
 
