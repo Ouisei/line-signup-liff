@@ -5,6 +5,7 @@ import { liffAutoLogin, ensureAdminAuth } from './auth.js';
 import { api, loadState, copyOpenChatSummary } from './api.js';
 
 export const ACTIVE = CONFIG.ACTIVE;
+
 export async function initPage(pageName, onReady) {
   const auth = await liffAutoLogin();
   if (auth.mode === 'redirecting') {
@@ -20,7 +21,7 @@ export async function initPage(pageName, onReady) {
   renderHeader(pageName);
   if (!state.apiUrl && pageName !== 'settings') {
     document.getElementById('app').innerHTML =
-      '<div class="card"><h3>⚙️ 尚未配置 API URL</h3><p class="hint">请先前往 <a class="link" href="settings.html">设置页</a> 填写 Apps Script Web App URL。</p></div>';
+      '<div class="card"><h3>⚙️ 尚未配置 API URL</h3><p class="hint">请先前往 <a class="link" href="setting.html">设置页</a> 填写 Apps Script Web App URL。</p></div>';
     return;
   }
   if (state.apiUrl) await loadState();
