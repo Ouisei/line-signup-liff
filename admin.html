@@ -73,7 +73,16 @@ async function renderAdmin() {
   const app = document.getElementById('app');
   const cache = readNotesCache();
 
-  let html = `<div class="card"><h3>➕ 创建活动</h3>
+  let html = `<div class="card">
+    <h3>⚙️ Apps Script Web App URL（设置）</h3>
+    <p class="hint">部署 → 网页应用 → 任何人可访问，复制执行地址。</p>
+    <div class="form-row">
+      <input id="adminApiUrlInput" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;">
+      <button class="btn primary" id="btnSaveAdminApi" type="button">保存设置</button>
+    </div>
+  </div>`;
+
+  html += `<div class="card"><h3>➕ 创建活动</h3>
     <div class="form-row">
       <input id="newLocation" placeholder="活动地点" value="${escapeHtml(FORM_DRAFT.location)}" style="flex:1;min-width:200px;">
     </div>
@@ -194,6 +203,16 @@ async function renderAdmin() {
   }
 
   app.innerHTML = html;
+
+  document.getElementById('btnSaveAdminApi')?.addEventListener('click', async () => {
+    const v = (document.getElementById('adminApiUrlInput')?.value || '').trim();
+    if (!v) { toast('URL 不能为空', true); return; }
+    localStorage.setItem(CONFIG.API_KEY, v);
+    state.apiUrl = v;
+    toast('已保存 API 设置');
+    await loadState();
+    await renderAdmin();
+  });
 
   const map = {
     newLocation: 'location',

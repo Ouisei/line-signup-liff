@@ -133,7 +133,7 @@ async function renderUser() {
 }
 
 document.addEventListener('bot:userchange', renderUser);
-initPage('user', renderUser);
+initPage('user', renderUser, { showUserBar: false });
 </script>
 </body>
 </html>

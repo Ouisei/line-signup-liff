@@ -6,7 +6,7 @@ import { api, loadState, copyOpenChatSummary } from './api.js';
 
 export const ACTIVE = CONFIG.ACTIVE;
 
-export async function initPage(pageName, onReady) {
+export async function initPage(pageName, onReady, headerOptions = {}) {
   const auth = await liffAutoLogin();
   if (auth.mode === 'redirecting') {
     document.getElementById('app').innerHTML = '<p class="empty">正在跳转到 LINE 登录…</p>';
@@ -18,10 +18,10 @@ export async function initPage(pageName, onReady) {
     state.currentName = auth.displayName;
     localStorage.setItem(CONFIG.USER_KEY, state.currentUser);
   }
-  renderHeader(pageName);
-  if (!state.apiUrl && pageName !== 'settings') {
+  renderHeader(pageName, headerOptions);
+  if (!state.apiUrl && pageName !== 'admin') {
     document.getElementById('app').innerHTML =
-      '<div class="card"><h3>⚙️ 尚未配置 API URL</h3><p class="hint">请先前往 <a class="link" href="settings.html">设置页</a> 填写 Apps Script Web App URL。</p></div>';
+      '<div class="card"><h3>⚙️ 尚未配置 API URL</h3><p class="hint">请前往 <a class="link" href="admin.html">管理员后台</a> 配置 Apps Script Web App URL。</p></div>';
     return;
   }
   if (state.apiUrl) await loadState();

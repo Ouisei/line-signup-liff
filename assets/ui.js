@@ -60,25 +60,33 @@ export function quotaHtml(act) {
   return `名额 <b class="${full ? 'full' : ''}">${occ}/${act.capacity}</b>${full ? `<span class="wait-badge">候补 ${wl} 人</span>` : ''}`;
 }
 
-export function renderHeader(activePage) {
-  const host = document.getElementById('siteHeader');
+export function renderHeader(activePage, options = {}) {
+  const showUserBar = options.showUserBar !== false;
+  const host =
+    document.getElementById('siteHeader') ||
+    document.getElementById('header');
+  if (!host) return;
+
   host.innerHTML = `
     <h1>🏸 报名 Bot</h1>
     <nav>
       <a href="index.html" class="${activePage === 'user' ? 'active' : ''}">活动报名</a>
       <a href="admin.html" class="${activePage === 'admin' ? 'active' : ''}">管理员后台 🔒</a>
-      <a href="settings.html" class="${activePage === 'settings' ? 'active' : ''}">设置</a>
     </nav>
+    ${showUserBar ? `
     <div class="bar">
       <div class="user-input">当前用户 <input id="currentUser" value="${escapeHtml(state.currentUser)}"></div>
-    </div>
+    </div>` : ''}
     <div class="time-bar">
       <span>服务器时间：<b id="nowLabel">—</b></span>
       <span class="link" id="btnRefresh">刷新</span>
     </div>
   `;
 
+  if (!showUserBar) return;
+
   const input = document.getElementById('currentUser');
+  if (!input) return;
   if (state.authMode === 'liff') {
     input.value = state.currentName || state.currentUser;
     input.disabled = true;
