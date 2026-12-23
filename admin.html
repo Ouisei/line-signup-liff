@@ -19,11 +19,20 @@ import {
 
 const EXPANDED = new Set();
 const EDITING = new Set();
+
+function todayLocalStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 let FORM_DRAFT = {
-  location: '川口市立青木中学校',
-  capMin: '12',
-  capMax: '24',
-  date: '2026-12-23',
+  location: '',
+  capMin: '',
+  capMax: '',
+  date: todayLocalStr(),
   startTime: '19:00',
   endTime: '21:00'
 };
@@ -31,9 +40,9 @@ let FORM_DRAFT = {
 async function renderAdmin() {
   const app = document.getElementById('app');
 
-  let html = `<div class="card"><h3>➕ 创建活动（OpenChat 讨论串格式）</h3>
+  let html = `<div class="card"><h3>➕ 创建活动</h3>
     <div class="form-row">
-      <input id="newLocation" placeholder="活动地点（例：川口市立青木中学校）" value="${escapeHtml(FORM_DRAFT.location)}" style="flex:1;min-width:200px;">
+      <input id="newLocation" placeholder="活动地点" value="${escapeHtml(FORM_DRAFT.location)}" style="flex:1;min-width:200px;">
     </div>
     <div class="form-row" style="align-items:center;">
       <span class="hint">人数范围：</span>
@@ -42,14 +51,15 @@ async function renderAdmin() {
       <input id="newCapMax" type="number" min="1" placeholder="最多" value="${escapeHtml(FORM_DRAFT.capMax)}" style="width:80px;">
       <span class="hint">名</span>
     </div>
+    <div class="form-row">
+      <input id="newDate" type="date" value="${escapeHtml(FORM_DRAFT.date)}" style="flex:1;">
+    </div>
     <div class="form-row" style="align-items:center;">
-      <input id="newDate" type="date" value="${escapeHtml(FORM_DRAFT.date)}" style="flex:1;min-width:140px;">
       <input id="newStart" type="time" value="${escapeHtml(FORM_DRAFT.startTime)}" style="width:110px;">
       <span class="hint">〜</span>
       <input id="newEnd" type="time" value="${escapeHtml(FORM_DRAFT.endTime)}" style="width:110px;">
       <button id="btnCreate" class="btn primary" type="button">创建</button>
-    </div>
-    <p class="hint">标题将自动按 OpenChat 讨论串格式生成（例：12/23(水) 19:00〜21:00 地点 定員12〜24名）。</p></div>`;
+    </div></div>`;
 
   if (!state.db.acts.length) {
     html += '<p class="empty">还没有活动。</p>';
