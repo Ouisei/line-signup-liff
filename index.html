@@ -17,7 +17,7 @@ import {
 } from './assets/app.js';
 import { readNotesCache, getActivityNote } from './assets/notes.js';
 
-const EXPANDED_NOTES = new Set();
+const EXPANDED_PARTICIPANTS = new Set();
 
 async function renderUser() {
   const uid = state.currentUser;
@@ -65,23 +65,27 @@ async function renderUser() {
       </div>`;
     }
 
-    const participantsHtml = participantRows.length
-      ? `<div class="confirmed-list"><b>参加者一览（${participantRows.length}）：</b>${participantRows.map(r => {
-          const label = escapeHtml(r.userName || r.userId);
-          if (r.status === 'PENDING_CONTACT') return `${label}（待确认）`;
-          if (r.status === 'RESERVED') return `${label}（预留）`;
-          return label;
-        }).join('、')}</div>`
+    const noteText = getActivityNote(act, cache);
+    const noteHtml = noteText
+      ? `<div style="margin-top:8px;padding:8px 10px;background:#f7f8fa;border-radius:8px;white-space:pre-wrap;font-size:13px;">${escapeHtml(noteText)}</div>`
       : '';
 
-    const noteText = getActivityNote(act, cache);
-    const isExpanded = EXPANDED_NOTES.has(act.id);
-    const noteHtml = noteText
+    const isExpanded = EXPANDED_PARTICIPANTS.has(act.id);
+    const participantsListText = participantRows.map(r => {
+      const label = escapeHtml(r.userName || r.userId);
+      if (r.status === 'PENDING_CONTACT') return `${label}（待确认）`;
+      if (r.status === 'RESERVED') return `${label}（预留）`;
+      return label;
+    }).join('、');
+
+    const participantsHtml = participantRows.length
       ? `<div style="margin-top:8px;">
-           <button type="button" class="btn" data-toggle-note="${act.id}">
-             ${isExpanded ? '收起说明 ▲' : '展开说明 ▼'}
+           <button type="button" class="btn" data-toggle-participants="${act.id}">
+             ${isExpanded ? `收起参加者一览（${participantRows.length}） ▲` : `展开参加者一览（${participantRows.length}） ▼`}
            </button>
-           <div style="display:${isExpanded ? 'block' : 'none'};margin-top:6px;padding:8px 10px;background:#f7f8fa;border-radius:8px;white-space:pre-wrap;font-size:13px;">${escapeHtml(noteText)}</div>
+           <div class="confirmed-list" style="display:${isExpanded ? 'block' : 'none'};margin-top:6px;">
+             <b>参加者一览（${participantRows.length}）：</b>${participantsListText}
+           </div>
          </div>`
       : '';
 
@@ -91,17 +95,17 @@ async function renderUser() {
       <h3>${escapeHtml(act.title)}</h3>
       <div class="meta"><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span></div>
       <div class="meta">${quotaHtml(act)}</div>
-      ${participantsHtml}
       ${noteHtml}
+      ${participantsHtml}
     </div>${actionHtml}</div></div>`;
   });
   app.innerHTML = html;
 
-  app.querySelectorAll('[data-toggle-note]').forEach(btn => {
+  app.querySelectorAll('[data-toggle-participants]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const actId = Number(btn.dataset.toggleNote);
-      if (EXPANDED_NOTES.has(actId)) EXPANDED_NOTES.delete(actId);
-      else EXPANDED_NOTES.add(actId);
+      const actId = Number(btn.dataset.toggleParticipants);
+      if (EXPANDED_PARTICIPANTS.has(actId)) EXPANDED_PARTICIPANTS.delete(actId);
+      else EXPANDED_PARTICIPANTS.add(actId);
       renderUser();
     });
   });
