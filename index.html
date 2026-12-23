@@ -1,106 +1,164 @@
 <!doctype html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>活动报名 - 报名 Bot</title>
+  <link rel="stylesheet" href="./assets/style.css" />
 </head>
 <body>
-<header id="siteHeader"></header>
-<main id="app"><p class="empty">加载中…</p></main>
-<script type="module">
-import {
-  CONFIG, state, ACTIVE, escapeHtml, waitlistPosition,
-  statusBadge, quotaHtml, api, toast, loadState, copyOpenChatSummary, initPage
-} from './assets/app.js';
+  <div class="wrap">
+    <div id="header"></div>
+    <div id="app"><p class="empty">加载中…</p></div>
+  </div>
+  <div id="toast" class="toast"></div>
 
-async function renderUser() {
-  const uid = state.currentUser;
-  const app = document.getElementById('app');
-  if (!state.db.acts.length) {
-    app.innerHTML = '<p class="empty">还没有活动，请联系管理员创建。</p>';
-    return;
-  }
+  <script type="module">
+    import {
+      CONFIG, state, ACTIVE, escapeHtml, displayUserName, waitlistPosition,
+      statusBadge, quotaHtml, api, toast, loadState, initPage
+    } from './assets/app.js';
 
-  let html = '<h2>活动列表</h2>';
-  state.db.acts.forEach(act => {
-    const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid);
-    const status = reg ? reg.status : null;
-    const active = status && CONFIG.ACTIVE.includes(status);
-    const pos = status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq) : 0;
-    const confirmedUsers = state.db.regs
-      .filter(r => r.activityId === act.id && r.status === 'CONFIRMED')
-      .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
-      .map(r => r.userName || r.userId);
+    const NOTES_CACHE_KEY = 'ACTIVITY_NOTES_CACHE';
+    const expandedNotes = new Set();
 
-    let actionHtml = '';
-    if (!active) {
-      actionHtml = `<div class="join-action">
-        <button class="btn primary" data-join="${act.id}">参加</button>
-        <label style="font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
-          <input type="checkbox" id="unreachable_${act.id}"> 无法联系
-        </label>
-        <button class="btn" data-copy="${act.id}">复制摘要</button>
-      </div>`;
-    } else {
-      const btns = [];
-      if (status === 'PENDING_CONTACT') {
-        btns.push(`<button class="btn ok" data-action="confirm" data-act="${act.id}">确认参加</button>`);
+    function readNotesCache() {
+      try {
+        return JSON.parse(localStorage.getItem(NOTES_CACHE_KEY) || '{}');
+      } catch {
+        return {};
       }
-      btns.push(`<button class="btn danger" data-action="cancel" data-act="${act.id}">取消</button>`);
-      btns.push(`<button class="btn" data-copy="${act.id}">复制摘要</button>`);
-      actionHtml = `<div class="actions">
-        <div style="font-size:12px;color:var(--muted);">我的状态</div>
-        <div>${statusBadge(status, pos)}</div>
-        ${btns.join('')}
-      </div>`;
     }
 
-    const confirmedHtml = confirmedUsers.length
-      ? `<div class="confirmed-list"><b>已确认参加者（${confirmedUsers.length}）：</b>${confirmedUsers.map(u => escapeHtml(u)).join('、')}</div>`
-      : '';
+    function getActivityNote(act, cache) {
+      return (
+        act.note ||
+        act.description ||
+        cache[act.id] ||
+        cache[act.title] ||
+        ''
+      );
+    }
 
-    html += `<div class="card"><div class="card-head"><div style="flex:1;">
-      <h3>${escapeHtml(act.title)}</h3>
-      <div class="meta"> <span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${(act.startTime || '').slice(0, 10)} 18:30</span></div>
-      <div class="meta">${quotaHtml(act)}</div>
-      ${confirmedHtml}
-    </div>${actionHtml}</div></div>`;
-  });
-  app.innerHTML = html;
+    async function renderUser() {
+      const app = document.getElementById('app');
+      const activities = state.activities || [];
+      const nameMap = state.userNames || {};
+      const cache = readNotesCache();
 
-  app.querySelectorAll('[data-join]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const actId = Number(btn.dataset.join);
-      const kind = document.getElementById('unreachable_' + actId)?.checked ? 'UNREACHABLE' : 'NORMAL';
-      const r = await api('signup', {
-        actId,
-        uid: state.currentUser,
-        name: state.currentName || state.currentUser,
-        kind
+      if (!activities.length) {
+        app.innerHTML = '<p class="empty">当前没有可报名的活动。</p>';
+        return;
+      }
+
+      let html = '';
+      activities.forEach(act => {
+        const uid = state.currentUser;
+        const confirmed = act.confirmed || [];
+        const waitlist = act.waitlist || [];
+        const isConfirmed = uid && confirmed.includes(uid);
+        const isWaitlisted = uid && waitlist.includes(uid);
+        const pos = isWaitlisted ? waitlistPosition(act, uid) : 0;
+
+        const confirmedHtml = confirmed.length
+          ? `<div class="meta">已确认：${confirmed.map(u => escapeHtml(displayUserName(u, nameMap))).join('、')}</div>`
+          : '';
+
+        let actionHtml = '<div class="actions">';
+        if (!ACTIVE.includes(act.status)) {
+          actionHtml += `<span class="badge">${statusBadge(act.status)}</span>`;
+        } else if (isConfirmed) {
+          actionHtml += `<button class="btn danger btn-cancel" data-id="${escapeHtml(act.id)}" type="button">取消报名</button>`;
+        } else if (isWaitlisted) {
+          actionHtml += `<span class="hint">候补 #${pos}</span><button class="btn danger btn-cancel" data-id="${escapeHtml(act.id)}" type="button">取消候补</button>`;
+        } else {
+          const isFull = confirmed.length >= Number(act.capacity || 0);
+          actionHtml += `<button class="btn primary btn-join" data-id="${escapeHtml(act.id)}" type="button">${isFull ? '候补' : '参加'}</button>`;
+        }
+        actionHtml += `<label class="hint" style="display:flex;align-items:center;gap:4px;"><input type="checkbox" class="chk-unreachable" data-id="${escapeHtml(act.id)}"> 无法联系</label>`;
+        actionHtml += '</div>';
+
+        const noteText = getActivityNote(act, cache);
+        const noteKey = String(act.id || act.title);
+        const isExpanded = expandedNotes.has(noteKey);
+        const noteHtml = noteText
+          ? `<div style="margin-top:6px;">
+               <button type="button" class="btn small btn-toggle-note" data-note-key="${escapeHtml(noteKey)}">
+                 ${isExpanded ? '收起说明 ▲' : '展开说明 ▼'}
+               </button>
+               <div style="display:${isExpanded ? 'block' : 'none'};margin-top:6px;padding:8px 10px;background:#f7f8fa;border-radius:6px;white-space:pre-wrap;font-size:13px;">${escapeHtml(noteText)}</div>
+             </div>`
+          : '';
+
+        html += `<div class="card"><div class="card-head"><div style="flex:1;">
+          <h3>${escapeHtml(act.title)}</h3>
+          <div class="meta">📍 ${escapeHtml(act.location)} · 🕐 ${escapeHtml(act.startTime)}<br><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${(act.startTime || '').slice(0, 10)} 18:30</span></div>
+          <div class="meta">${quotaHtml(act)}</div>
+          ${confirmedHtml}
+          ${noteHtml}
+        </div>${actionHtml}</div></div>`;
       });
-      toast(r.msg, !r.ok);
-      if (r.ok) { await loadState(); await renderUser(); }
-    });
-  });
 
-  app.querySelectorAll('[data-action]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const r = await api(btn.dataset.action, { actId: Number(btn.dataset.act), uid: state.currentUser });
-      toast(r.msg, !r.ok);
-      if (r.ok) { await loadState(); await renderUser(); }
-    });
-  });
+      app.innerHTML = html;
 
-  app.querySelectorAll('[data-copy]').forEach(btn => {
-    btn.addEventListener('click', () => copyOpenChatSummary(Number(btn.dataset.copy)));
-  });
-}
+      if (!app.dataset.bound) {
+        app.dataset.bound = '1';
+        app.addEventListener('click', async (e) => {
+          const toggleBtn = e.target.closest('.btn-toggle-note');
+          if (toggleBtn) {
+            const key = toggleBtn.dataset.noteKey;
+            if (expandedNotes.has(key)) expandedNotes.delete(key);
+            else expandedNotes.add(key);
+            await renderUser();
+            return;
+          }
 
-document.addEventListener('bot:userchange', renderUser);
-initPage('user', renderUser);
-</script>
+          const joinBtn = e.target.closest('.btn-join');
+          if (joinBtn) {
+            const actId = joinBtn.dataset.id;
+            const unreachable = !!app.querySelector(`.chk-unreachable[data-id="${CSS.escape(actId)}"]`)?.checked;
+            joinBtn.disabled = true;
+            try {
+              const r = await api('joinActivity', {
+                activityId: actId,
+                userId: state.currentUser,
+                displayName: state.currentName,
+                unreachable
+              });
+              toast(r.msg, !r.ok);
+              if (r.ok) {
+                await loadState();
+                await renderUser();
+              }
+            } finally {
+              joinBtn.disabled = false;
+            }
+            return;
+          }
+
+          const cancelBtn = e.target.closest('.btn-cancel');
+          if (cancelBtn) {
+            const actId = cancelBtn.dataset.id;
+            cancelBtn.disabled = true;
+            try {
+              const r = await api('cancelActivity', {
+                activityId: actId,
+                userId: state.currentUser
+              });
+              toast(r.msg, !r.ok);
+              if (r.ok) {
+                await loadState();
+                await renderUser();
+              }
+            } finally {
+              cancelBtn.disabled = false;
+            }
+          }
+        });
+      }
+    }
+
+    initPage('index', renderUser);
+  </script>
 </body>
 </html>

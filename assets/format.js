@@ -1,25 +1,25 @@
-import { state } from './config.js';
-
-export function parse(s) {
-  if (!s) return new Date(NaN);
-  const t = String(s).trim().replace(' ', 'T');
-  return new Date(t.length === 16 ? t + ':00' : t);
+export function parse(str) {
+  if (!str) return new Date(NaN);
+  const normalized = String(str).trim().replace(/\//g, '-').replace(' ', 'T');
+  return new Date(normalized);
 }
 
 export function nowDate() {
-  return state.db.now ? parse(state.db.now) : new Date();
+  return new Date();
 }
 
-export function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
+export function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
-export function displayUserName(uid) {
-  if (!uid) return '';
-  const hit = [...state.db.regs].reverse().find(r => r.userId === uid && r.userName);
-  return hit ? hit.userName : uid;
+export function displayUserName(userId, nameMap) {
+  if (!userId) return '未知用户';
+  return (nameMap && nameMap[userId]) || userId;
 }
 
 export function formatOpenChatTitle(dateStr, startHHMM, endHHMM, location, capMin, capMax) {
