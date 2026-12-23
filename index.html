@@ -10,16 +10,20 @@
 <body>
 <header id="siteHeader"></header>
 <main id="app"><p class="empty">加载中…</p></main>
-<script src="assets/app.js"></script>
-<script>
+<script type="module">
+import {
+  state, ACTIVE, escapeHtml, waitlistPosition,
+  statusBadge, quotaHtml, api, toast, loadState, copyOpenChatSummary, initPage
+} from './assets/app.js';
+
 async function renderUser() {
-  const { state, ACTIVE, escapeHtml, waitlistPosition, statusBadge, quotaHtml, api, toast, loadState, copyOpenChatSummary } = BotApp;
   const uid = state.currentUser;
   const app = document.getElementById('app');
   if (!state.db.acts.length) {
     app.innerHTML = '<p class="empty">还没有活动，请联系管理员创建。</p>';
     return;
   }
+
   let html = '<h2>活动列表</h2>';
   state.db.acts.forEach(act => {
     const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid);
@@ -28,7 +32,7 @@ async function renderUser() {
     const pos = status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq) : 0;
     const confirmedUsers = state.db.regs
       .filter(r => r.activityId === act.id && r.status === 'CONFIRMED')
-      .sort((a,b) => (a.createdAt||'').localeCompare(b.createdAt||''))
+      .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
       .map(r => r.userName || r.userId);
 
     let actionHtml = '';
@@ -42,8 +46,9 @@ async function renderUser() {
       </div>`;
     } else {
       const btns = [];
-      if (status === 'PENDING_CONTACT')
+      if (status === 'PENDING_CONTACT') {
         btns.push(`<button class="btn ok" data-action="confirm" data-act="${act.id}">确认参加</button>`);
+      }
       btns.push(`<button class="btn danger" data-action="cancel" data-act="${act.id}">取消</button>`);
       btns.push(`<button class="btn" data-copy="${act.id}">复制摘要</button>`);
       actionHtml = `<div class="actions">
@@ -70,11 +75,17 @@ async function renderUser() {
     btn.addEventListener('click', async () => {
       const actId = Number(btn.dataset.join);
       const kind = document.getElementById('unreachable_' + actId)?.checked ? 'UNREACHABLE' : 'NORMAL';
-      const r = await api('signup', { actId, uid: state.currentUser, name: state.currentName || state.currentUser, kind });
+      const r = await api('signup', {
+        actId,
+        uid: state.currentUser,
+        name: state.currentName || state.currentUser,
+        kind
+      });
       toast(r.msg, !r.ok);
       if (r.ok) { await loadState(); await renderUser(); }
     });
   });
+
   app.querySelectorAll('[data-action]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const r = await api(btn.dataset.action, { actId: Number(btn.dataset.act), uid: state.currentUser });
@@ -82,13 +93,14 @@ async function renderUser() {
       if (r.ok) { await loadState(); await renderUser(); }
     });
   });
+
   app.querySelectorAll('[data-copy]').forEach(btn => {
     btn.addEventListener('click', () => copyOpenChatSummary(Number(btn.dataset.copy)));
   });
 }
 
 document.addEventListener('bot:userchange', renderUser);
-BotApp.initPage('user', renderUser);
+initPage('user', renderUser);
 </script>
 </body>
 </html>

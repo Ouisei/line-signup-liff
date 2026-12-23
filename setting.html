@@ -10,16 +10,16 @@
 <body>
 <header id="siteHeader"></header>
 <main id="app"></main>
-<script src="assets/app.js"></script>
-<script>
-BotApp.initPage('settings', async () => {
-  const { state, API_KEY, toast, loadState } = BotApp;
+<script type="module">
+import { CONFIG, state, escapeHtml, toast, loadState, initPage } from './assets/app.js';
+
+initPage('settings', async () => {
   document.getElementById('app').innerHTML = `
     <div class="card">
       <h3>⚙️ Apps Script Web App URL</h3>
       <p class="hint">部署 → 网页应用 → 任何人可访问，复制执行地址。</p>
       <div class="form-row">
-        <input id="apiUrlInput" value="${BotApp.escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;">
+        <input id="apiUrlInput" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;">
         <button class="btn primary" id="btnSaveApi">保存</button>
       </div>
     </div>
@@ -27,7 +27,7 @@ BotApp.initPage('settings', async () => {
   document.getElementById('btnSaveApi').addEventListener('click', async () => {
     const v = document.getElementById('apiUrlInput').value.trim();
     if (!v) { toast('URL 不能为空', true); return; }
-    localStorage.setItem(API_KEY, v);
+    localStorage.setItem(CONFIG.API_KEY, v);
     state.apiUrl = v;
     toast('已保存');
     await loadState();

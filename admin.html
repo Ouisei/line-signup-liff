@@ -10,8 +10,13 @@
 <body>
 <header id="siteHeader"></header>
 <main id="app"><p class="empty">加载中…</p></main>
-<script src="assets/app.js"></script>
-<script>
+<script type="module">
+import {
+  state, ACTIVE, escapeHtml, displayUserName, formatOpenChatTitle,
+  waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
+  api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage
+} from './assets/app.js';
+
 const EXPANDED = new Set();
 const EDITING = new Set();
 let FORM_DRAFT = {
@@ -23,11 +28,6 @@ let FORM_DRAFT = {
 };
 
 async function renderAdmin() {
-  const {
-    state, ACTIVE, escapeHtml, displayUserName, formatOpenChatTitle,
-    waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
-    api, toast, loadState, copyOpenChatSummary
-  } = BotApp;
   const app = document.getElementById('app');
 
   let html = `<div class="card"><h3>➕ 创建活动（OpenChat 讨论串格式）</h3>
@@ -79,18 +79,29 @@ async function renderAdmin() {
 
       if (expanded) {
         html += '<div class="participants">';
-        const regs = state.db.regs.filter(r => r.activityId === act.id && ACTIVE.includes(r.status));
-        if (!regs.length) html += '<p class="hint">还没有人报名。</p>';
-        else regs.forEach(r => {
-          const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
-          const inBL = blacklistActive(r.userId);
-          html += `<div class="p-row"><div class="who">
-            <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b> ${statusBadge(r.status, pos)}
-            ${inBL ? '<span class="badge b-black">黑名单期内</span>' : ''}
-          </div><div class="p-actions">
-            <button class="btn danger" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}">取消</button>
-          </div></div>`;
-        });
+        const regs = state.db.regs
+          .filter(r => r.activityId === act.id && ACTIVE.includes(r.status))
+          .sort((a, b) => {
+            const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };
+            const oa = order[a.status] - order[b.status];
+            if (oa !== 0) return oa;
+            if (a.status === 'WAITLIST') return (a.queueSeq || 0) - (b.queueSeq || 0);
+            return (a.createdAt || '').localeCompare(b.createdAt || '');
+          });
+        if (!regs.length) {
+          html += '<p class="hint">还没有人报名。</p>';
+        } else {
+          regs.forEach(r => {
+            const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
+            const inBL = blacklistActive(r.userId);
+            html += `<div class="p-row"><div class="who">
+              <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b> ${statusBadge(r.status, pos)}
+              ${inBL ? '<span class="badge b-black">黑名单期内</span>' : ''}
+            </div><div class="p-actions">
+              <button class="btn danger" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}">取消</button>
+            </div></div>`;
+          });
+        }
         html += `<div class="form-row" style="margin-top:12px;">
           <input id="reserve_${act.id}" placeholder="用户名（如 U0）" style="flex:1;">
           <button class="btn primary" data-reserve="${act.id}">预留名额</button>
@@ -119,7 +130,7 @@ async function renderAdmin() {
 
   app.innerHTML = html;
 
-  const map = { newTitle:'title', newLocation:'location', newStart:'start', newEnd:'endTime', newCap:'capacity' };
+  const map = { newTitle: 'title', newLocation: 'location', newStart: 'start', newEnd: 'endTime', newCap: 'capacity' };
   Object.keys(map).forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', () => { FORM_DRAFT[map[id]] = el.value; });
@@ -133,7 +144,11 @@ async function renderAdmin() {
     const title = (document.getElementById('newTitle')?.value || '').trim() || formatOpenChatTitle(start, end, loc, cap);
     const r = await api('createActivity', { title, location: loc, start, capacity: cap });
     toast(r.msg, !r.ok);
-    if (r.ok) { FORM_DRAFT.title = ''; await loadState(); await renderAdmin(); }
+    if (r.ok) {
+      FORM_DRAFT.title = '';
+      await loadState();
+      await renderAdmin();
+    }
   });
 
   app.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => {
@@ -184,8 +199,8 @@ async function renderAdmin() {
   }));
 }
 
-BotApp.initPage('admin', async () => {
-  if (!BotApp.ensureAdminAuth()) {
+initPage('admin', async () => {
+  if (!ensureAdminAuth()) {
     document.getElementById('app').innerHTML = '<p class="empty">未通过管理员验证。</p>';
     return;
   }
