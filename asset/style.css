@@ -1,0 +1,60 @@
+:root{
+  --bg:#f5f6f8;--card:#fff;--line:#e3e6ea;--text:#1f2329;--muted:#6b7280;
+  --primary:#2563eb;--ok:#10b981;--warn:#f59e0b;--danger:#ef4444;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;position:sticky;top:0;z-index:10}
+header h1{margin:0 0 8px;font-size:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+nav a{
+  text-decoration:none;color:var(--text);background:#fff;border:1px solid var(--line);
+  padding:6px 12px;border-radius:8px;font-size:13px;
+}
+nav a.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:8px}
+.user-input{display:flex;gap:6px;align-items:center;font-size:13px}
+.user-input input{width:160px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
+.user-input input:disabled{background:#f3f4f6;color:#374151}
+.time-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.time-bar b{color:var(--text)}
+.link{color:var(--primary);cursor:pointer;text-decoration:underline}
+main{max-width:840px;margin:20px auto;padding:0 16px 60px}
+h2{font-size:16px;margin:20px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.card-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.card h3{margin:0 0 6px;font-size:15px}
+.meta{font-size:13px;color:var(--muted);margin-bottom:4px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;margin-left:6px}
+.b-reserved{background:#ede9fe;color:#6d28d9}
+.b-confirmed{background:#d1fae5;color:#047857}
+.b-pending{background:#fef3c7;color:#b45309}
+.b-waitlist{background:#e0e7ff;color:#3730a3}
+.b-cancelled{background:#f3f4f6;color:#6b7280}
+.b-black{background:#fee2e2;color:#b91c1c}
+.actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.join-action{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+button.btn{padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:13px}
+button.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+button.btn.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+button.btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+button.btn:hover{opacity:.9}
+button.btn:disabled{opacity:.5;cursor:not-allowed}
+.form-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.form-row input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.form-row input[type=number]{width:90px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2329;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:100}
+.toast.error{background:var(--danger)}
+.empty{color:var(--muted);text-align:center;padding:30px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500}
+.participants{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+.p-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;gap:8px}
+.p-actions{display:flex;gap:6px}
+.hint{font-size:12px;color:var(--muted)}
+.confirmed-list{font-size:13px;color:var(--text);margin-top:6px;padding:8px 10px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0}
+.loading{position:fixed;top:0;left:0;right:0;height:3px;background:var(--primary);animation:load 1.2s infinite ease-in-out;z-index:200}
+@keyframes load{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.meta b.full{color:var(--danger);font-weight:700}
+.wait-badge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;background:#e0e7ff;color:#3730a3}
