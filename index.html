@@ -36,11 +36,12 @@ async function renderUser() {
     const pos = status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq) : 0;
 
     const participantRows = state.db.regs
-      .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
+      .filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
       .sort((a, b) => {
-        const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2 };
+        const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };
         const oa = (order[a.status] ?? 9) - (order[b.status] ?? 9);
         if (oa !== 0) return oa;
+        if (a.status === 'WAITLIST') return (a.queueSeq || 0) - (b.queueSeq || 0);
         return (a.createdAt || '').localeCompare(b.createdAt || '');
       });
 
@@ -73,11 +74,13 @@ async function renderUser() {
     const isParticipantsExpanded = EXPANDED_PARTICIPANTS.has(act.id);
     const participantsListHtml = participantRows.map(r => {
       const label = escapeHtml(r.userName || r.userId);
-      const tag = r.status === 'PENDING_CONTACT'
-        ? '（待确认）'
-        : r.status === 'RESERVED'
-          ? '（预留）'
-          : '';
+      let tag = '';
+      if (r.status === 'PENDING_CONTACT') tag = '（待确认）';
+      else if (r.status === 'RESERVED') tag = '（预留）';
+      else if (r.status === 'WAITLIST') {
+        const wlPos = waitlistPosition(act.id, r.queueSeq);
+        tag = wlPos ? `（候补第${wlPos}位）` : '（候补）';
+      }
       return `<div style="line-height:1.6;">${label}${tag}</div>`;
     }).join('');
 
