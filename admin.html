@@ -20,11 +20,12 @@ import {
 const EXPANDED = new Set();
 const EDITING = new Set();
 let FORM_DRAFT = {
-  title: '',
   location: '川口市立青木中学校',
-  start: '2026-12-23 19:00',
-  endTime: '21:00',
-  capacity: 24
+  capMin: '12',
+  capMax: '24',
+  date: '2026-12-23',
+  startTime: '19:00',
+  endTime: '21:00'
 };
 
 async function renderAdmin() {
@@ -32,18 +33,23 @@ async function renderAdmin() {
 
   let html = `<div class="card"><h3>➕ 创建活动（OpenChat 讨论串格式）</h3>
     <div class="form-row">
-      <input id="newLocation" placeholder="地点（例：川口市立青木中学校）" value="${escapeHtml(FORM_DRAFT.location)}" style="flex:1;min-width:200px;">
-      <input id="newCap" type="number" min="1" value="${escapeHtml(FORM_DRAFT.capacity)}" placeholder="定員" style="width:90px;">
+      <input id="newLocation" placeholder="活动地点（例：川口市立青木中学校）" value="${escapeHtml(FORM_DRAFT.location)}" style="flex:1;min-width:200px;">
     </div>
-    <div class="form-row">
-      <input id="newStart" type="text" placeholder="开始：2026-12-23 19:00" value="${escapeHtml(FORM_DRAFT.start)}" style="flex:1;min-width:160px;">
-      <input id="newEnd" type="text" placeholder="结束：21:00" value="${escapeHtml(FORM_DRAFT.endTime)}" style="width:100px;">
+    <div class="form-row" style="align-items:center;">
+      <span class="hint">人数范围：</span>
+      <input id="newCapMin" type="number" min="1" placeholder="最少" value="${escapeHtml(FORM_DRAFT.capMin)}" style="width:80px;">
+      <span class="hint">〜</span>
+      <input id="newCapMax" type="number" min="1" placeholder="最多" value="${escapeHtml(FORM_DRAFT.capMax)}" style="width:80px;">
+      <span class="hint">名</span>
     </div>
-    <div class="form-row">
-      <input id="newTitle" placeholder="活动标题（留空自动生成：12/23(水) 19:00〜21:00 地点 定員24名）" value="${escapeHtml(FORM_DRAFT.title)}" style="flex:1;min-width:240px;">
+    <div class="form-row" style="align-items:center;">
+      <input id="newDate" type="date" value="${escapeHtml(FORM_DRAFT.date)}" style="flex:1;min-width:140px;">
+      <input id="newStart" type="time" value="${escapeHtml(FORM_DRAFT.startTime)}" style="width:110px;">
+      <span class="hint">〜</span>
+      <input id="newEnd" type="time" value="${escapeHtml(FORM_DRAFT.endTime)}" style="width:110px;">
       <button id="btnCreate" class="btn primary" type="button">创建</button>
     </div>
-    <p class="hint">标题留空时会按 OpenChat 讨论串格式自动拼接。</p></div>`;
+    <p class="hint">标题将自动按 OpenChat 讨论串格式生成（例：12/23(水) 19:00〜21:00 地点 定員12〜24名）。</p></div>`;
 
   if (!state.db.acts.length) {
     html += '<p class="empty">还没有活动。</p>';
@@ -130,7 +136,14 @@ async function renderAdmin() {
 
   app.innerHTML = html;
 
-  const map = { newTitle: 'title', newLocation: 'location', newStart: 'start', newEnd: 'endTime', newCap: 'capacity' };
+  const map = {
+    newLocation: 'location',
+    newCapMin: 'capMin',
+    newCapMax: 'capMax',
+    newDate: 'date',
+    newStart: 'startTime',
+    newEnd: 'endTime'
+  };
   Object.keys(map).forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', () => { FORM_DRAFT[map[id]] = el.value; });
@@ -138,14 +151,37 @@ async function renderAdmin() {
 
   document.getElementById('btnCreate')?.addEventListener('click', async () => {
     const loc = (document.getElementById('newLocation')?.value || '').trim();
-    const start = (document.getElementById('newStart')?.value || '').trim();
-    const end = (document.getElementById('newEnd')?.value || '21:00').trim();
-    const cap = (document.getElementById('newCap')?.value || '').trim();
-    const title = (document.getElementById('newTitle')?.value || '').trim() || formatOpenChatTitle(start, end, loc, cap);
-    const r = await api('createActivity', { title, location: loc, start, capacity: cap });
+    const capMin = (document.getElementById('newCapMin')?.value || '').trim();
+    const capMax = (document.getElementById('newCapMax')?.value || '').trim();
+    const dateStr = (document.getElementById('newDate')?.value || '').trim();
+    const startTime = (document.getElementById('newStart')?.value || '19:00').trim();
+    const endTime = (document.getElementById('newEnd')?.value || '21:00').trim();
+
+    if (!loc || !dateStr) {
+      toast('请填写活动地点和日期', true);
+      return;
+    }
+    if (capMin && capMax && Number(capMin) > Number(capMax)) {
+      toast('最少人数不能大于最多人数', true);
+      return;
+    }
+
+    const start = `${dateStr} ${startTime}`;
+    const capacity = Number(capMax || capMin || 0);
+    if (!capacity) {
+      toast('请填写人数上限', true);
+      return;
+    }
+
+    const title = formatOpenChatTitle(dateStr, startTime, endTime, loc, capMin, capMax);
+    const r = await api('createActivity', {
+      title,
+      location: loc,
+      start,
+      capacity
+    });
     toast(r.msg, !r.ok);
     if (r.ok) {
-      FORM_DRAFT.title = '';
       await loadState();
       await renderAdmin();
     }
