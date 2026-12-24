@@ -24,7 +24,7 @@
 
 <script type="module">
 import {
-  CONFIG, state, escapeHtml, getActivityDatePart, waitlistPosition,
+  CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, loadState, initPage
 } from './assets/app.js';
 import { readNotesCache, getActivityNote } from './assets/notes.js';
@@ -32,6 +32,37 @@ import { readNotesCache, getActivityNote } from './assets/notes.js';
 const EXPANDED_PARTICIPANTS = new Set();
 let PAST_EXPANDED = false;
 let pendingCancelActId = null;
+
+const DEFAULT_MIN_CAPACITY = 10;
+const DEFAULT_CUTOFF_TIME = '15:30';
+
+function normalizeTimeStr(val, fallback = DEFAULT_CUTOFF_TIME) {
+  const s = String(val || '').trim();
+  const m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return fallback;
+  return `${String(Number(m[1])).padStart(2, '0')}:${m[2]}`;
+}
+
+function getActivityMinCapacity(act) {
+  const raw = act.minCapacity ?? act.capacityMin;
+  if (raw !== undefined && raw !== null && raw !== '') {
+    const n = Number(raw);
+    if (!isNaN(n) && n >= 0) return n;
+  }
+  return DEFAULT_MIN_CAPACITY;
+}
+
+function getActivityCutoffDate(act) {
+  const datePart = getActivityDatePart(act);
+  const cutoffTime = normalizeTimeStr(act.cutoffTime || act.checkTime, DEFAULT_CUTOFF_TIME);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return { cutoffTime, date: new Date(NaN) };
+  return { cutoffTime, date: parse(`${datePart} ${cutoffTime}:00`) };
+}
+
+function formatCardTitleWithoutMinCap(act) {
+  const raw = String(act.title || '');
+  return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, ' 定员$1名').trim();
+}
 
 function getActivityRange(act) {
   const startRaw = act.startTime || act.start || '';
@@ -59,6 +90,13 @@ function getActivityPhase(act) {
   const now = nowDate();
   const { start, end } = getActivityRange(act);
   if (!isNaN(end) && now >= end) return 'ENDED';
+
+  const { date: cutoffDate } = getActivityCutoffDate(act);
+  const minCap = getActivityMinCapacity(act);
+  if (!isNaN(cutoffDate) && now >= cutoffDate && occupied(act.id) < minCap) {
+    return 'ABORTED';
+  }
+
   if (!isNaN(start) && now >= start) return 'DEADLINE';
   return 'OPEN';
 }
@@ -83,9 +121,10 @@ function renderMyStatusBar(upcoming, uid) {
       PENDING_CONTACT: '待确认',
       WAITLIST: pos ? `候补#${pos}` : '候补'
     };
+    const suffix = phase === 'ABORTED' ? ' · 已中止' : '';
     mine.push({
       actId: act.id,
-      text: `${getActivityDatePart(act)} ${labelMap[reg.status] || reg.status}`
+      text: `${getActivityDatePart(act)} ${labelMap[reg.status] || reg.status}${suffix}`
     });
   });
 
@@ -162,6 +201,8 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
   let actionHtml = '';
   if (phase === 'ENDED') {
     actionHtml = `<button class="btn btn-status-locked" type="button" disabled>終了</button>`;
+  } else if (phase === 'ABORTED') {
+    actionHtml = `<button class="btn danger" type="button" disabled>已中止（未达最低成团人数）</button>`;
   } else if (!active) {
     if (phase === 'DEADLINE') {
       actionHtml = `<button class="btn btn-status-locked" type="button" disabled>締切</button>`;
@@ -191,7 +232,7 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
   const waitCount = participantRows.filter(r => r.status === 'WAITLIST').length;
   const participantsHtml = participantRows.length
     ? `<div style="margin-top:6px;">
-         <button type="button" class="roster-toggle" margin-top:0; data-toggle-participants="${act.id}">
+         <button type="button" class="roster-toggle" style="margin-top:0;" data-toggle-participants="${act.id}">
            <span>参加者一览（${participantRows.length}）</span>
            <span>${isParticipantsExpanded ? '▲' : '▼'}</span>
          </button>
@@ -200,26 +241,34 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
     : '';
 
   const datePart = getActivityDatePart(act);
+  const { cutoffTime } = getActivityCutoffDate(act);
   const phaseBadge = phase === 'ENDED'
     ? '<span class="pill pill-ended">終了</span>'
-    : phase === 'DEADLINE'
-      ? '<span class="pill pill-deadline">締切</span>'
-      : '<span class="pill pill-open">报名中</span>';
+    : phase === 'ABORTED'
+      ? '<span class="pill pill-danger">中止</span>'
+      : phase === 'DEADLINE'
+        ? '<span class="pill pill-deadline">締切</span>'
+        : '<span class="pill pill-open">报名中</span>';
 
   const myBadge = active ? `<div style="margin-top:4px;">我的状态：${statusBadge(status, pos)}</div>` : '';
+  const abortHint = phase === 'ABORTED'
+    ? `<div class="note-box" style="border-color:#fecaca;background:var(--danger-bg);color:var(--danger-text);">已过成团判定时间（${escapeHtml(cutoffTime)}）且报名人数未达标，本场已中止。</div>`
+    : '';
 
   return `<div id="act_${act.id}" class="card ${isPast ? 'is-past' : ''}">
     <div class="card-head-mobile">
       <div class="card-title-row">
-        <h3>${escapeHtml(act.title)}</h3>
+        <h3>${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
         <div class="pill-row">${phaseBadge}</div>
       </div>
       <div class="pill-row">
         <span class="pill pill-danger">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span>
+        <span class="pill pill-warn">成团判定 ${escapeHtml(cutoffTime)}</span>
         ${waitCount ? `<span class="pill pill-warn">候补 ${waitCount} 人</span>` : ''}
       </div>
       <div class="meta">${quotaHtml(act)}</div>
       ${myBadge}
+      ${abortHint}
       ${noteHtml}
       ${participantsHtml}
     </div>
@@ -232,9 +281,10 @@ function openCancelSheet(actId) {
   if (!act) return;
   pendingCancelActId = actId;
   const late = isPastCutoff(act);
+  const title = formatCardTitleWithoutMinCap(act);
   document.getElementById('cancelSheetDesc').textContent = late
-    ? `「${act.title}」已过当日 18:30 截止时间，取消后可能触发黑名单规则，确认取消吗？`
-    : `「${act.title}」仍在取消截止前，确认取消报名吗？`;
+    ? `「${title}」已过当日 18:30 截止时间，取消后可能触发黑名单规则，确认取消吗？`
+    : `「${title}」仍在取消截止前，确认取消报名吗？`;
   document.getElementById('cancelSheet').classList.add('is-open');
 }
 
@@ -308,9 +358,14 @@ async function renderUser() {
   app.querySelectorAll('[data-join]').forEach(btn => {
     btn.addEventListener('click', async () => {
       if (btn.disabled) return;
+      const actId = Number(btn.dataset.join);
+      const act = state.db.acts.find(a => a.id === actId);
+      if (act && getActivityPhase(act) === 'ABORTED') {
+        toast('活动已中止，无法报名', true);
+        return;
+      }
       btn.disabled = true;
       try {
-        const actId = Number(btn.dataset.join);
         const kind = document.getElementById('unreachable_' + actId)?.checked ? 'UNREACHABLE' : 'NORMAL';
         const r = await api('signup', {
           actId,
