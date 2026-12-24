@@ -1,7 +1,21 @@
-/* ================== 設定 ================== */
-const SHEET_ID = '1SVAJQvBSegkzDlFWyvZEgzPKw1ajRXoKGJ4WJC4ckoQ';
-const LINE_TOKEN = 'YOUR_LINE_CHANNEL_ACCESS_TOKEN';
-const ADMIN_IDS = ['U_ADMIN'];      // 管理者 LINE userId
+/* ================== 設定（ScriptProperties から取得） ================== */
+function getConfig() {
+  const props = PropertiesService.getScriptProperties();
+  return {
+    SHEET_ID: props.getProperty('SHEET_ID') || '',
+    LINE_TOKEN: props.getProperty('LINE_TOKEN') || '',
+    ADMIN_IDS: String(props.getProperty('ADMIN_IDS') || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean)
+  };
+}
+function getSheetId() {
+  const id = getConfig().SHEET_ID;
+  if (!id) throw new Error('ScriptProperties に SHEET_ID が未設定です');
+  return id;
+}
+
 const SEATED = ['RESERVED','CONFIRMED','PENDING_CONTACT'];
 const ACTIVE = ['RESERVED','CONFIRMED','PENDING_CONTACT','WAITLIST'];
 const DEFAULT_MIN_CAPACITY = 10;
@@ -26,7 +40,7 @@ function clearStateCache() {
 
 /* ================== 初期化（初回のみ） ================== */
 function initSheets() {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const ss = SpreadsheetApp.openById(getSheetId());
   const ensure = (name, headers) => {
     let sh = ss.getSheetByName(name);
     if (!sh) sh = ss.insertSheet(name);
@@ -91,7 +105,14 @@ function getActivityEndDate(act) {
   return new Date(st.getTime() + 2 * 3600 * 1000);
 }
 
-/* ================== Sheets 読み書き ================== */
+/* ================== Sheets 読み書き（公式注入対策・先書き後消し） ================== */
+function sanitizeCell(val) {
+  if (val === undefined || val === null) return '';
+  if (typeof val === 'string' && /^[=+\-@\t\r]/.test(val)) {
+    return "'" + val;
+  }
+  return val;
+}
 function readSheet(sh) {
   const values = sh.getDataRange().getValues();
   if (!values.length) return [];
@@ -108,10 +129,14 @@ function writeSheet(sh, rows) {
   const lastCol = sh.getLastColumn();
   const headers = sh.getRange(1, 1, 1, lastCol).getValues()[0];
   const lastRow = sh.getLastRow();
-  if (lastRow > 1) sh.getRange(2, 1, lastRow - 1, lastCol).clearContent();
-  if (!rows.length) return;
-  const values = rows.map(row => headers.map(h => row[h] !== undefined && row[h] !== null ? row[h] : ''));
-  sh.getRange(2, 1, rows.length, lastCol).setValues(values);
+  if (rows.length) {
+    const values = rows.map(row => headers.map(h => sanitizeCell(row[h])));
+    sh.getRange(2, 1, rows.length, lastCol).setValues(values);
+  }
+  const oldDataRows = Math.max(0, lastRow - 1);
+  if (oldDataRows > rows.length) {
+    sh.getRange(2 + rows.length, 1, oldDataRows - rows.length, lastCol).clearContent();
+  }
 }
 function ensureActivityColumns(sh) {
   const cache = CacheService.getScriptCache();
@@ -129,7 +154,7 @@ function ensureActivityColumns(sh) {
   cache.put(SCHEMA_CACHE_KEY, '1', 21600);
 }
 function loadDB(ss) {
-  const book = ss || SpreadsheetApp.openById(SHEET_ID);
+  const book = ss || SpreadsheetApp.openById(getSheetId());
   const actSh = book.getSheetByName('Activities');
   ensureActivityColumns(actSh);
   const acts = readSheet(actSh);
@@ -170,7 +195,7 @@ function loadDB(ss) {
 }
 function saveDB(db, dirty) {
   const flags = dirty || { acts: true, regs: true, bl: true, seq: true };
-  const ss = db.ss || SpreadsheetApp.openById(SHEET_ID);
+  const ss = db.ss || SpreadsheetApp.openById(getSheetId());
   if (flags.acts) writeSheet(ss.getSheetByName('Activities'),    db.acts);
   if (flags.regs) writeSheet(ss.getSheetByName('Registrations'), db.regs);
   if (flags.bl)   writeSheet(ss.getSheetByName('Blacklist'),     db.bl);
@@ -244,29 +269,34 @@ function promote(db, act) {
   return promoted;
 }
 function demote(db, reg, act) {
+  let seqChanged = false;
   reg.status = 'CANCELLED'; reg.queueSeq = null;
   const occ = occupied(db, act.id), wl = waitlistCount(db, act.id);
   if (occ < act.capacity && wl === 0) {
     reg.status = 'CONFIRMED'; reg.createdAt = fmtDateTime(nowDate());
   } else {
     reg.status = 'WAITLIST'; reg.queueSeq = nextSeq(db);
+    seqChanged = true;
   }
   promote(db, act);
+  return seqChanged;
 }
 function tickInternal(db) {
   let regsChanged = false;
+  let seqChanged = false;
   db.regs.forEach(r => {
     if (r.status === 'PENDING_CONTACT') {
       const act = db.acts.find(a => a.id === r.activityId);
       if (act && nowDate() > parseDateTime(act.deadline)) {
-        demote(db, r, act); regsChanged = true;
+        if (demote(db, r, act)) seqChanged = true;
+        regsChanged = true;
       }
     }
   });
   const before = db.bl.length;
   db.bl = db.bl.filter(b => nowDate() < parseDateTime(b.until));
   const blChanged = db.bl.length !== before;
-  return { changed: regsChanged || blChanged, regs: regsChanged, bl: blChanged };
+  return { changed: regsChanged || blChanged || seqChanged, regs: regsChanged, bl: blChanged, seq: seqChanged };
 }
 
 /* ================== コア業務（日本語メッセージ） ================== */
@@ -311,7 +341,7 @@ function signup(actId, uid, kind, userName) {
         createdAt: fmtDateTime(nowDate())
       });
     }
-    saveDB(db, { acts: false, regs: true, bl: tickRes.bl, seq: status === 'WAITLIST' });
+    saveDB(db, { acts: false, regs: true, bl: tickRes.bl, seq: (status === 'WAITLIST') || tickRes.seq });
     let msg;
     if (status === 'WAITLIST') {
       msg = `キャンセル待ち${waitlistPosition(db, actId, seq)}番目になりました${inBL ? '（ブラックリスト期間中のため末尾）' : ''}`;
@@ -346,7 +376,7 @@ function cancelReg(actId, uid) {
       msg += '（18:30以降のためブラックリスト7日間登録）';
     }
     const promoted = promote(db, act);
-    saveDB(db, { acts: false, regs: true, bl: blDirty, seq: false });
+    saveDB(db, { acts: false, regs: true, bl: blDirty, seq: tickRes.seq });
     if (promoted.length) msg += `／${promoted.join('、')} が繰り上がりました`;
     return {ok:true, msg, data:{promoted, state: buildStateSnapshot(db)}};
   });
@@ -367,7 +397,7 @@ function confirmReg(actId, uid) {
     if (nowDate() > parseDateTime(act.deadline))
       return {ok:false, msg:'締切時刻を過ぎているため確定できません'};
     reg.status = 'CONFIRMED'; reg.createdAt = fmtDateTime(nowDate());
-    saveDB(db, { acts: false, regs: true, bl: tickRes.bl, seq: false });
+    saveDB(db, { acts: false, regs: true, bl: tickRes.bl, seq: tickRes.seq });
     return {ok:true, msg:'参加を確定しました', data:{state: buildStateSnapshot(db)}};
   });
 }
@@ -405,7 +435,7 @@ function reserveSpot(actId, uid, toWaitlist) {
         status, kind: overCap ? 'WAITLIST' : 'RESERVED', queueSeq: seq, createdAt: fmtDateTime(nowDate())
       });
     }
-    saveDB(db, { acts: false, regs: true, bl: tickRes.bl, seq: overCap });
+    saveDB(db, { acts: false, regs: true, bl: tickRes.bl, seq: overCap || tickRes.seq });
     const snap = buildStateSnapshot(db);
     if (overCap) {
       return {ok:true, msg:`満員のため ${uid} をキャンセル待ち${waitlistPosition(db, actId, seq)}番に追加しました`, data:{state: snap}};
@@ -430,7 +460,7 @@ function tick() {
   return withLock(() => {
     const db = loadDB();
     const tickRes = tickInternal(db);
-    if (tickRes.changed) saveDB(db, { acts: false, regs: tickRes.regs, bl: tickRes.bl, seq: false });
+    if (tickRes.changed) saveDB(db, { acts: false, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
     return {ok:true, data:{changed: tickRes.changed, state: buildStateSnapshot(db)}};
   });
 }
@@ -446,6 +476,9 @@ function createActivity(title, location, start, cap, note, opts) {
     const capN = Number(cap);
     if (!capN || capN < 1) return {ok:false, msg:'定員は1以上の整数で入力してください'};
     const minCapN = (opts.minCapacity === '' || opts.minCapacity == null) ? DEFAULT_MIN_CAPACITY : Number(opts.minCapacity);
+    if (isNaN(minCapN) || minCapN < 0 || minCapN > capN) {
+      return {ok:false, msg:'最少催行人数は0以上かつ定員以下で入力してください'};
+    }
     const cutoffTime = normalizeTimeStr(opts.cutoffTime, DEFAULT_CUTOFF_TIME);
     const endDt = opts.end ? parseDateTime(opts.end) : new Date(st.getTime() + 2 * 3600 * 1000);
     const endTime = isNaN(endDt) ? fmtDateTime(new Date(st.getTime() + 2 * 3600 * 1000)) : fmtDateTime(endDt);
@@ -466,7 +499,7 @@ function createActivity(title, location, start, cap, note, opts) {
       note: String(note || '').trim()
     };
     db.acts.push(act);
-    saveDB(db, { acts: true, regs: tickRes.regs, bl: tickRes.bl, seq: false });
+    saveDB(db, { acts: true, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
     return {ok:true, msg:`イベントを作成しました（開催判定 ${cutoffTime}／締切 ${deadline}）`, data: act, id: act.id, state: buildStateSnapshot(db)};
   });
 }
@@ -485,6 +518,16 @@ function updateActivity(id, title, location, start, cap, note, opts) {
     if (capN < occupied(db, id))
       return {ok:false, msg:`定員は現在の参加数（${occupied(db, id)}名）未満にできません`};
 
+    if (opts.minCapacity !== undefined && opts.minCapacity !== null && opts.minCapacity !== '') {
+      const minCapN = Number(opts.minCapacity);
+      if (isNaN(minCapN) || minCapN < 0 || minCapN > capN) {
+        return {ok:false, msg:'最少催行人数は0以上かつ定員以下で入力してください'};
+      }
+      act.minCapacity = minCapN;
+    } else if (act.minCapacity > capN) {
+      act.minCapacity = capN;
+    }
+
     if (title !== undefined && title !== null && String(title).trim() !== '') act.title = title;
     act.location = location;
     act.startTime = fmtDateTime(st);
@@ -493,15 +536,12 @@ function updateActivity(id, title, location, start, cap, note, opts) {
       if (!isNaN(ed)) act.endTime = fmtDateTime(ed);
     }
     act.deadline = calcDeadline(start);
-    if (opts.minCapacity !== undefined && opts.minCapacity !== null && opts.minCapacity !== '') {
-      act.minCapacity = Number(opts.minCapacity);
-    }
     if (opts.cutoffTime !== undefined && opts.cutoffTime !== null && opts.cutoffTime !== '') {
       act.cutoffTime = normalizeTimeStr(opts.cutoffTime, DEFAULT_CUTOFF_TIME);
     }
     act.capacity = capN;
     if (note !== undefined) act.note = String(note).trim();
-    saveDB(db, { acts: true, regs: tickRes.regs, bl: tickRes.bl, seq: false });
+    saveDB(db, { acts: true, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
     return {ok:true, msg:'イベントを更新しました', data:{act, state: buildStateSnapshot(db)}};
   });
 }
@@ -512,7 +552,7 @@ function deleteActivity(id) {
     const tickRes = tickInternal(db);
     db.acts = db.acts.filter(a => a.id !== id);
     db.regs = db.regs.filter(r => r.activityId !== id);
-    saveDB(db, { acts: true, regs: true, bl: tickRes.bl, seq: false });
+    saveDB(db, { acts: true, regs: true, bl: tickRes.bl, seq: tickRes.seq });
     return {ok:true, msg:'イベントを削除しました', data:{state: buildStateSnapshot(db)}};
   });
 }
@@ -544,18 +584,30 @@ function getOpenChatSummary(actId) {
 function getState() {
   const cache = CacheService.getScriptCache();
   const cached = cache.get(STATE_CACHE_KEY);
-  if (cached) return JSON.parse(cached);
+  if (cached) {
+    try { return JSON.parse(cached); }
+    catch (err) { clearStateCache(); }
+  }
   return withLock(() => {
     const db = loadDB();
     const tickRes = tickInternal(db);
-    if (tickRes.changed) saveDB(db, { acts: false, regs: tickRes.regs, bl: tickRes.bl, seq: false });
+    if (tickRes.changed) saveDB(db, { acts: false, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
     const res = {ok:true, data: buildStateSnapshot(db)};
-    cache.put(STATE_CACHE_KEY, JSON.stringify(res), 10);
+    try { cache.put(STATE_CACHE_KEY, JSON.stringify(res), 10); }
+    catch (err) { console.warn('state cache put failed:', err); }
     return res;
   });
 }
 
 /* ================== HTTP ルーティング（JSON API） ================== */
+function parsePosInt(v) {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+function parseUid(v) {
+  if (v === undefined || v === null) return '';
+  return String(v).trim();
+}
 function doPost(e) {
   let body;
   try { body = JSON.parse(e.postData.contents); }
@@ -570,28 +622,77 @@ function doPost(e) {
   try {
     switch (action) {
       case 'state':            res = getState(); break;
-      case 'signup':           res = signup(Number(body.actId), String(body.uid), body.kind || 'NORMAL', body.name || body.userName || ''); break;
-      case 'cancel':           res = cancelReg(Number(body.actId), String(body.uid)); break;
-      case 'confirm':          res = confirmReg(Number(body.actId), String(body.uid)); break;
-      case 'reserve':          res = reserveSpot(Number(body.actId), String(body.uid), Boolean(body.toWaitlist)); break;
+      case 'signup': {
+        const actId = parsePosInt(body.actId);
+        const uid = parseUid(body.uid);
+        if (!actId) { res = {ok:false, msg:'イベントIDが不正です'}; break; }
+        if (!uid)   { res = {ok:false, msg:'ユーザーIDが不正です'}; break; }
+        res = signup(actId, uid, body.kind || 'NORMAL', body.name || body.userName || '');
+        break;
+      }
+      case 'cancel': {
+        const actId = parsePosInt(body.actId);
+        const uid = parseUid(body.uid);
+        if (!actId) { res = {ok:false, msg:'イベントIDが不正です'}; break; }
+        if (!uid)   { res = {ok:false, msg:'ユーザーIDが不正です'}; break; }
+        res = cancelReg(actId, uid);
+        break;
+      }
+      case 'confirm': {
+        const actId = parsePosInt(body.actId);
+        const uid = parseUid(body.uid);
+        if (!actId) { res = {ok:false, msg:'イベントIDが不正です'}; break; }
+        if (!uid)   { res = {ok:false, msg:'ユーザーIDが不正です'}; break; }
+        res = confirmReg(actId, uid);
+        break;
+      }
+      case 'reserve': {
+        const actId = parsePosInt(body.actId);
+        const uid = parseUid(body.uid);
+        if (!actId) { res = {ok:false, msg:'イベントIDが不正です'}; break; }
+        if (!uid)   { res = {ok:false, msg:'ユーザーIDを入力してください'}; break; }
+        res = reserveSpot(actId, uid, Boolean(body.toWaitlist));
+        break;
+      }
       case 'tick':             res = tick(); break;
       case 'blacklist':        res = listBlacklist(); break;
-      case 'removeBlacklist':  res = removeFromBlacklist(String(body.uid)); break;
+      case 'removeBlacklist': {
+        const uid = parseUid(body.uid);
+        if (!uid) { res = {ok:false, msg:'ユーザーIDが不正です'}; break; }
+        res = removeFromBlacklist(uid);
+        break;
+      }
       case 'createActivity':   res = createActivity(body.title, body.location, body.start, body.capacity, body.note, {
         end: body.end,
         minCapacity: body.minCapacity,
         cutoffTime: body.cutoffTime
       }); break;
-      case 'updateActivity':   res = updateActivity(Number(body.id), body.title, body.location, body.start, body.capacity, body.note, {
-        end: body.end,
-        minCapacity: body.minCapacity,
-        cutoffTime: body.cutoffTime
-      }); break;
-      case 'deleteActivity':   res = deleteActivity(Number(body.id)); break;
-      case 'openchatSummary':  res = getOpenChatSummary(Number(body.actId)); break;
+      case 'updateActivity': {
+        const id = parsePosInt(body.id);
+        if (!id) { res = {ok:false, msg:'イベントIDが不正です'}; break; }
+        res = updateActivity(id, body.title, body.location, body.start, body.capacity, body.note, {
+          end: body.end,
+          minCapacity: body.minCapacity,
+          cutoffTime: body.cutoffTime
+        });
+        break;
+      }
+      case 'deleteActivity': {
+        const id = parsePosInt(body.id);
+        if (!id) { res = {ok:false, msg:'イベントIDが不正です'}; break; }
+        res = deleteActivity(id);
+        break;
+      }
+      case 'openchatSummary': {
+        const actId = parsePosInt(body.actId);
+        if (!actId) { res = {ok:false, msg:'イベントIDが不正です'}; break; }
+        res = getOpenChatSummary(actId);
+        break;
+      }
       default:                 res = {ok:false, msg:'unknown action: ' + action};
     }
   } catch (err) {
+    console.error('doPost error:', err);
     res = {ok:false, msg: err.toString()};
   }
   return json(res);
@@ -608,18 +709,20 @@ function json(obj) {
 function handleLineWebhook(body) {
   body.events.forEach(ev => {
     if (ev.type !== 'message' || ev.message.type !== 'text') return;
-    const uid = ev.source.userId;
+    const uid = ev.source && ev.source.userId ? String(ev.source.userId) : '';
+    const replyToken = ev.replyToken || '';
+    if (!uid || !replyToken) return;
     const text = (ev.message.text || '').trim();
     let reply;
     try { reply = routeLine(uid, text); }
     catch (err) { reply = 'エラー：' + err.toString(); }
-    replyLine(ev.replyToken, reply);
+    replyLine(replyToken, reply);
   });
   return ContentService.createTextOutput('OK');
 }
 
 function routeLine(uid, text) {
-  const isAdmin = ADMIN_IDS.includes(uid);
+  const isAdmin = getConfig().ADMIN_IDS.includes(uid);
   const [cmd, ...args] = text.split(/\s+/);
   switch (cmd) {
     case '一覧':
@@ -670,16 +773,20 @@ function routeLine(uid, text) {
 }
 
 function replyLine(replyToken, text) {
-  if (!LINE_TOKEN || !replyToken) return;
-  UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', {
+  const token = getConfig().LINE_TOKEN;
+  if (!token || !replyToken) return;
+  const resp = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'post',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + LINE_TOKEN },
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
     payload: JSON.stringify({
       replyToken,
       messages: [{ type: 'text', text: String(text).slice(0, 4900) }]
     }),
     muteHttpExceptions: true
   });
+  if (resp.getResponseCode() !== 200) {
+    console.error('replyLine failed:', resp.getResponseCode(), resp.getContentText());
+  }
 }
 
 function myView(uid) {
