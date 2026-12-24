@@ -29,6 +29,7 @@ import {
 } from './assets/app.js';
 import { withLoading } from './assets/ui.js';
 import { readNotesCache, getActivityNote } from './assets/notes.js';
+import { syncAfterWrite } from './assets/sync.js';
 
 const EXPANDED_PARTICIPANTS = new Set();
 let PAST_EXPANDED = false;
@@ -376,7 +377,7 @@ async function renderUser() {
             kind
           });
           toast(r.msg, !r.ok);
-          if (r.ok) { await loadState(); await renderUser(); }
+          if (r.ok) { await syncAfterWrite(r); await renderUser(); }
         }, '正在提交报名…');
       } finally {
         btn.disabled = false;
@@ -396,7 +397,7 @@ async function renderUser() {
         await withLoading(async () => {
           const r = await api(btn.dataset.action, { actId: Number(btn.dataset.act), uid: state.currentUser });
           toast(r.msg, !r.ok);
-          if (r.ok) { await loadState(); await renderUser(); }
+          if (r.ok) { await syncAfterWrite(r); await renderUser(); }
         }, '正在确认参加…');
       } finally {
         btn.disabled = false;
@@ -416,7 +417,7 @@ document.getElementById('cancelSheetConfirm').addEventListener('click', async ()
   await withLoading(async () => {
     const r = await api('cancel', { actId, uid: state.currentUser });
     toast(r.msg, !r.ok);
-    if (r.ok) { await loadState(); await renderUser(); }
+    if (r.ok) { await syncAfterWrite(r); await renderUser(); }
   }, '正在取消报名…');
 });
 

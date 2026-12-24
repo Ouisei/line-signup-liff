@@ -16,8 +16,9 @@ import {
   occupied, waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
 } from './assets/app.js';
-import { renderHeader, withLoading} from './assets/ui.js';
+import { renderHeader, withLoading } from './assets/ui.js';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js';
+import { syncAfterWrite } from './assets/sync.js';
 import {
   isDemoEnabled, setDemoEnabled, resetDemoDb,
   getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime
@@ -227,7 +228,7 @@ function openCreatePreviewSheet(draft) {
       if (r.ok) {
         closeCreatePreviewSheet();
         writeNoteCache(r.id ?? r.actId ?? null, current.displayTitle, current.note);
-        await loadState();
+        await syncAfterWrite(r);
         const created = state.db.acts.find(a => a.title === current.title && a.start === current.start);
         if (created) {
           created.cutoffTime = current.cutoffTime;
@@ -236,7 +237,7 @@ function openCreatePreviewSheet(draft) {
         }
         await renderAdmin();
       }
-    });
+    }, '正在创建活动…');
   });
 }
 
@@ -294,10 +295,10 @@ function openDeleteConfirmSheet(act) {
       toast(r.msg, !r.ok);
       if (r.ok) {
         closeDeleteConfirmSheet();
-        await loadState();
+        await syncAfterWrite(r);
         await renderAdmin();
       }
-    });
+    }, '正在删除活动…');
   });
 }
 
@@ -622,7 +623,7 @@ async function renderAdmin() {
       toast('已保存 API 设置');
       await loadState();
       await renderAdmin();
-    });
+    }, '正在保存设置…');
   });
 
   document.getElementById('btnToggleDemo')?.addEventListener('click', async (e) => {
@@ -633,7 +634,7 @@ async function renderAdmin() {
       toast(isDemoEnabled() ? '已开启 Demo 模式' : '已关闭 Demo 模式');
       await loadState();
       await renderAdmin();
-    });
+    }, '正在切换模式…');
   });
 
   document.getElementById('btnAddHours')?.addEventListener('click', async () => {
@@ -666,7 +667,7 @@ async function renderAdmin() {
       resetDemoDb();
       toast('已重置 Demo 数据');
       await renderAdmin();
-    });
+    }, '正在重置数据…');
   });
 
   app.querySelectorAll('.btn-del-demo-user').forEach(btn => {
@@ -676,7 +677,7 @@ async function renderAdmin() {
         toast(r.msg, !r.ok);
         await loadState();
         await renderAdmin();
-      });
+      }, '正在删除用户…');
     });
   });
 
@@ -821,7 +822,6 @@ async function renderAdmin() {
   app.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
       const id = Number(b.dataset.save);
-      const act = state.db.acts.find(a => a.id === id);
       const loc = (document.getElementById('edit_loc_' + id)?.value || '').trim();
       const startDate = (document.getElementById('edit_date_' + id)?.value || '').trim();
       const startTime = normalizeTimeStr(document.getElementById('edit_start_time_' + id)?.value, '19:00');
@@ -867,7 +867,7 @@ async function renderAdmin() {
       });
       toast(r.msg, !r.ok);
       if (r.ok) {
-        await loadState();
+        await syncAfterWrite(r);
         const updated = state.db.acts.find(a => a.id === id);
         if (updated) {
           updated.title = newTitle;
@@ -878,14 +878,14 @@ async function renderAdmin() {
         EDITING.delete(id);
         await renderAdmin();
       }
-    });
+    }, '正在保存修改…');
   }));
   app.querySelectorAll('[data-cancel-act]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
       const r = await api('cancel', { actId: Number(b.dataset.cancelAct), uid: b.dataset.uid });
       toast(r.msg, !r.ok);
-      if (r.ok) { await loadState(); await renderAdmin(); }
-    });
+      if (r.ok) { await syncAfterWrite(r); await renderAdmin(); }
+    }, '正在取消报名…');
   }));
   app.querySelectorAll('[data-reserve]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
@@ -913,15 +913,15 @@ async function renderAdmin() {
 
       const r = await api('reserve', { actId, uid, toWaitlist });
       toast(r.msg, !r.ok);
-      if (r.ok) { await loadState(); await renderAdmin(); }
-    });
+      if (r.ok) { await syncAfterWrite(r); await renderAdmin(); }
+    }, '正在预留名额…');
   }));
   app.querySelectorAll('[data-rmbl]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
       const r = await api('removeBlacklist', { uid: b.dataset.rmbl });
       toast(r.msg, !r.ok);
-      if (r.ok) { await loadState(); await renderAdmin(); }
-    });
+      if (r.ok) { await syncAfterWrite(r); await renderAdmin(); }
+    }, '正在移除黑名单…');
   }));
 }
 
