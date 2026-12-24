@@ -4,10 +4,83 @@ import { isDemoEnabled, createOrSwitchDemoUser } from './demo.js';
 import { getLang, setLang, t } from './i18n.js';
 
 const LANG_CYCLE = ['ja', 'en', 'zh'];
+let langSwapTimer = null;
+let pendingLangTarget = null;
 
 function getNextLang(current) {
   const idx = LANG_CYCLE.indexOf(current);
   return LANG_CYCLE[(idx + 1) % LANG_CYCLE.length];
+}
+
+function prefersReducedMotion() {
+  try {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+function buildLangBallSvg() {
+  return `<svg class="ball-lang-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="langBallGrad" cx="35%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#fdba74"/>
+        <stop offset="32%" stop-color="#fb923c"/>
+        <stop offset="72%" stop-color="#ea580c"/>
+        <stop offset="100%" stop-color="#9a3412"/>
+      </radialGradient>
+      <radialGradient id="langBallShade" cx="50%" cy="50%" r="52%">
+        <stop offset="70%" stop-color="rgba(15,23,42,0)"/>
+        <stop offset="100%" stop-color="rgba(15,23,42,0.42)"/>
+      </radialGradient>
+    </defs>
+    <circle cx="50" cy="50" r="46" fill="url(#langBallGrad)" stroke="#431407" stroke-width="2.5"/>
+    <path d="M50 4 L50 96" stroke="#431407" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    <path d="M4 50 L96 50" stroke="#431407" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    <path d="M16 19 C34 36, 34 64, 16 81" stroke="#431407" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    <path d="M84 19 C66 36, 66 64, 84 81" stroke="#431407" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="50" r="46" fill="url(#langBallShade)"/>
+    <ellipse cx="36" cy="24" rx="14" ry="7" fill="rgba(255,255,255,0.22)" transform="rotate(-22 36 24)"/>
+  </svg>`;
+}
+
+function updateHeaderTextsInPlace(host, activePage) {
+  if (!host) return;
+  const currentLang = getLang();
+  const nextLang = getNextLang(currentLang);
+  const ariaLabel = `${t('lang.label')}: ${t(`lang.${currentLang}`)} → ${t(`lang.${nextLang}`)}`;
+
+  const brandEl = host.querySelector('.top-bar-title h1');
+  if (brandEl) brandEl.textContent = t('nav.brand');
+  const userLink = host.querySelector('.nav a[href="index.html"]');
+  if (userLink) userLink.textContent = t('nav.user');
+  const adminLink = host.querySelector('.nav a[href="admin.html"]');
+  if (adminLink) adminLink.textContent = t('nav.admin');
+
+  const demoLabel = host.querySelector('.demo-bar .hint');
+  if (demoLabel) demoLabel.textContent = t('header.demoSwitch');
+  const demoInput = host.querySelector('#demoUserInput');
+  if (demoInput) demoInput.placeholder = t('header.demoUserPlaceholder');
+  const demoBtn = host.querySelector('#btnDemoSwitch');
+  if (demoBtn) demoBtn.textContent = t('header.demoSwitchBtn');
+
+  const userBarLabel = host.querySelector('.user-input-label');
+  if (userBarLabel) userBarLabel.textContent = t('header.currentUser');
+
+  const timeLabel = host.querySelector('.server-time-label');
+  if (timeLabel) timeLabel.textContent = t('header.serverTime');
+  const nowEl = host.querySelector('#nowLabel');
+  if (nowEl) nowEl.textContent = state.db.now || '—';
+  const refreshEl = host.querySelector('#btnRefresh');
+  if (refreshEl) refreshEl.textContent = t('common.refresh');
+
+  const btn = host.querySelector('#btnLangToggle');
+  if (btn) {
+    btn.setAttribute('aria-label', ariaLabel);
+    btn.setAttribute('title', ariaLabel);
+    const codeEl = btn.querySelector('.ball-lang-code');
+    if (codeEl) codeEl.textContent = currentLang.toUpperCase();
+  }
 }
 
 function triggerLangBallSpin(btn) {
@@ -15,9 +88,9 @@ function triggerLangBallSpin(btn) {
   btn.classList.remove('is-spinning');
   void btn.offsetWidth;
   btn.classList.add('is-spinning');
-  const ball = btn.querySelector('.lang-ball');
-  if (ball) {
-    ball.addEventListener('animationend', () => {
+  const inner = btn.querySelector('.ball-lang-inner');
+  if (inner) {
+    inner.addEventListener('animationend', () => {
       btn.classList.remove('is-spinning');
     }, { once: true });
   }
@@ -156,33 +229,33 @@ export function renderHeader(activePage, options = {}) {
 
   host.innerHTML = `
     <div class="top-bar">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;width:100%;">
-        <div>
+      <div class="top-bar-head">
+        <div class="top-bar-title">
           <h1>${escapeHtml(t('nav.brand'))}</h1>
           <nav class="nav" style="margin-top:6px;">
             <a href="index.html" class="${activePage === 'user' ? 'active' : ''}">${escapeHtml(t('nav.user'))}</a>
             <a href="admin.html" class="${activePage === 'admin' ? 'active' : ''}">${escapeHtml(t('nav.admin'))}</a>
           </nav>
         </div>
-        <div class="header-controls">
-          <button id="btnLangToggle" type="button" aria-label="${escapeHtml(langAriaLabel)}" title="${escapeHtml(langAriaLabel)}">
-            <span class="lang-ball" aria-hidden="true">🏀</span>
-            <span class="lang-code">${escapeHtml(currentLang.toUpperCase())}</span>
-          </button>
-          ${showDemoSwitcher ? `
-          <div class="demo-bar">
-            <span class="hint" style="color:#cbd5e1;">${escapeHtml(t('header.demoSwitch'))}</span>
-            <input id="demoUserInput" value="${escapeHtml(state.currentUser)}" placeholder="${escapeHtml(t('header.demoUserPlaceholder'))}" style="width:128px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;">
-            <button id="btnDemoSwitch" class="btn" type="button">${escapeHtml(t('header.demoSwitchBtn'))}</button>
-          </div>` : ''}
-        </div>
+        <button id="btnLangToggle" class="ball-lang-btn" type="button" aria-label="${escapeHtml(langAriaLabel)}" title="${escapeHtml(langAriaLabel)}">
+          <span class="ball-lang-inner">
+            ${buildLangBallSvg()}
+            <span class="ball-lang-code">${escapeHtml(currentLang.toUpperCase())}</span>
+          </span>
+        </button>
       </div>
+      ${showDemoSwitcher ? `
+      <div class="demo-bar">
+        <span class="hint" style="color:#cbd5e1;">${escapeHtml(t('header.demoSwitch'))}</span>
+        <input id="demoUserInput" value="${escapeHtml(state.currentUser)}" placeholder="${escapeHtml(t('header.demoUserPlaceholder'))}" style="width:128px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;">
+        <button id="btnDemoSwitch" class="btn" type="button">${escapeHtml(t('header.demoSwitchBtn'))}</button>
+      </div>` : ''}
       ${showUserBar ? `
       <div class="bar">
-        <div class="user-input">${escapeHtml(t('header.currentUser'))} <input id="currentUser" value="${escapeHtml(state.currentUser)}"></div>
+        <div class="user-input"><span class="user-input-label">${escapeHtml(t('header.currentUser'))}</span> <input id="currentUser" value="${escapeHtml(state.currentUser)}"></div>
       </div>` : ''}
       <div class="time-bar" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;">
-        <span>${escapeHtml(t('header.serverTime'))}<b id="nowLabel">${escapeHtml(state.db.now || '—')}</b></span>
+        <span><span class="server-time-label">${escapeHtml(t('header.serverTime'))}</span><b id="nowLabel">${escapeHtml(state.db.now || '—')}</b></span>
         <span class="link" id="btnRefresh" style="cursor:pointer;">${escapeHtml(t('common.refresh'))}</span>
       </div>
     </div>
@@ -190,14 +263,33 @@ export function renderHeader(activePage, options = {}) {
 
   const btnLangToggle = document.getElementById('btnLangToggle');
   btnLangToggle?.addEventListener('click', () => {
-    const targetLang = getNextLang(getLang());
-    const appliedLang = setLang(targetLang);
-    renderHeader(activePage, options);
-    const nextBtn = document.getElementById('btnLangToggle');
-    const codeEl = nextBtn?.querySelector('.lang-code');
-    if (codeEl) codeEl.textContent = appliedLang.toUpperCase();
-    triggerLangBallSpin(nextBtn);
-    nextBtn?.focus({ preventScroll: true });
+    const baseLang = pendingLangTarget || getLang();
+    const targetLang = getNextLang(baseLang);
+    pendingLangTarget = targetLang;
+
+    if (langSwapTimer) {
+      clearTimeout(langSwapTimer);
+      langSwapTimer = null;
+    }
+
+    const applySwitch = () => {
+      const next = pendingLangTarget;
+      pendingLangTarget = null;
+      if (!next) return;
+      setLang(next);
+      updateHeaderTextsInPlace(host, activePage);
+    };
+
+    if (prefersReducedMotion()) {
+      applySwitch();
+      return;
+    }
+
+    triggerLangBallSpin(btnLangToggle);
+    langSwapTimer = setTimeout(() => {
+      langSwapTimer = null;
+      applySwitch();
+    }, 150);
   });
 
   if (showDemoSwitcher) {
