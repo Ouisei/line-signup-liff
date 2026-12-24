@@ -470,7 +470,34 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
+}
+
+.special-chip {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
+  width: auto;
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #f8fafc;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.special-chip input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--orange);
 }
 
 .admin-card-actions {
@@ -647,7 +674,7 @@ body {
   accent-color: var(--orange);
 }
 
-.create-box input,
+.create-box input:not([type="checkbox"]):not([type="radio"]),
 .create-box textarea {
   width: 100%;
   padding: 9px 11px;
