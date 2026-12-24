@@ -29,6 +29,9 @@ let PAST_EXPANDED = false;
 let PENDING_CREATE_DRAFT = null;
 let PENDING_DELETE_ACT = null;
 
+const DEFAULT_MIN_CAPACITY = 10;
+const DEFAULT_CUTOFF_TIME = '15:30';
+
 const SPECIAL_DAY_PRESETS = {
   halloween: '🎃 万圣节特别场：欢迎穿戴万圣节元素参加，注意场地安全与防滑，取消请于当天 18:30 前操作。',
   christmas: '🎄 圣诞节特别场：现场有小礼物/互动环节，欢迎自带圣诞小饰品，取消请于当天 18:30 前操作。',
@@ -47,11 +50,12 @@ function todayLocalStr() {
 
 let FORM_DRAFT = {
   location: '',
-  capMin: '',
+  capMin: String(DEFAULT_MIN_CAPACITY),
   capMax: '',
   date: todayLocalStr(),
   startTime: '19:00',
   endTime: '21:00',
+  cutoffTime: DEFAULT_CUTOFF_TIME,
   specialDay: '',
   note: DEFAULT_NOTE_PRESET
 };
@@ -82,6 +86,34 @@ function markFieldError(el, msg) {
   }
 }
 
+function normalizeTimeStr(val, fallback = DEFAULT_CUTOFF_TIME) {
+  const s = String(val || '').trim();
+  const m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return fallback;
+  return `${String(Number(m[1])).padStart(2, '0')}:${m[2]}`;
+}
+
+function getActivityCutoffDate(act) {
+  const datePart = getActivityDatePart(act);
+  const cutoffTime = normalizeTimeStr(act.cutoffTime || act.checkTime, DEFAULT_CUTOFF_TIME);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return { cutoffTime, date: new Date(NaN) };
+  return { cutoffTime, date: parse(`${datePart} ${cutoffTime}:00`) };
+}
+
+function getActivityMinCapacity(act) {
+  const raw = act.minCapacity ?? act.capacityMin;
+  if (raw !== undefined && raw !== null && raw !== '') {
+    const n = Number(raw);
+    if (!isNaN(n) && n >= 0) return n;
+  }
+  return DEFAULT_MIN_CAPACITY;
+}
+
+function formatCardTitleWithoutMinCap(act) {
+  const raw = String(act.title || '');
+  return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, ' 定员$1名').trim();
+}
+
 function getActivityRange(act) {
   const startRaw = act.startTime || act.start || '';
   const start = parse(startRaw);
@@ -108,6 +140,14 @@ function getActivityPhase(act) {
   const now = nowDate();
   const { start, end } = getActivityRange(act);
   if (!isNaN(end) && now >= end) return 'ENDED';
+
+  const { date: cutoffDate } = getActivityCutoffDate(act);
+  const minCap = getActivityMinCapacity(act);
+  const currentOcc = occupied(act.id);
+  if (!isNaN(cutoffDate) && now >= cutoffDate && currentOcc < minCap) {
+    return 'ABORTED';
+  }
+
   if (!isNaN(start) && now >= start) return 'DEADLINE';
   return 'OPEN';
 }
@@ -139,21 +179,19 @@ function openCreatePreviewSheet(draft) {
     document.body.appendChild(backdrop);
   }
 
-  const rangeText = draft.capMin
-    ? `${draft.capMin}〜${draft.capMax || draft.capMin} 名`
-    : `${draft.capacity} 名`;
   const isCrossDay = draft.endTime <= draft.startTime;
 
   backdrop.innerHTML = `<div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="previewSheetTitle">
     <h3 id="previewSheetTitle" style="margin:0 0 10px;">确认创建活动</h3>
     <div class="edit-field" style="margin-bottom:10px;">
       <label>自动生成标题</label>
-      <div class="edit-readonly">${escapeHtml(draft.title)}</div>
+      <div class="edit-readonly">${escapeHtml(draft.displayTitle)}</div>
     </div>
     <div class="note-box" style="margin-bottom:12px;">
       <div><b>地点：</b>${escapeHtml(draft.location)}</div>
       <div><b>时间：</b>${escapeHtml(draft.start)} 〜 ${escapeHtml(draft.end)}${isCrossDay ? ' <span class="pill pill-warn" style="margin-left:4px;">次日结束</span>' : ''}</div>
-      <div><b>定员：</b>${escapeHtml(rangeText)}</div>
+      <div><b>人数上限：</b>${escapeHtml(String(draft.capacity))} 名</div>
+      <div><b>成团判定：</b>${escapeHtml(draft.date)} ${escapeHtml(draft.cutoffTime)}（不足 ${escapeHtml(String(draft.minCapacity))} 名中止）</div>
       <div><b>取消截止：</b>${escapeHtml(draft.date)} 18:30</div>
       ${draft.note ? `<div style="margin-top:6px;"><b>说明：</b>${escapeHtml(draft.note)}</div>` : ''}
     </div>
@@ -180,16 +218,21 @@ function openCreatePreviewSheet(draft) {
         end: current.end,
         minCapacity: current.minCapacity,
         capacity: current.capacity,
+        cutoffTime: current.cutoffTime,
         note: current.note,
         specialDay: current.specialDay
       });
       toast(r.msg, !r.ok);
       if (r.ok) {
         closeCreatePreviewSheet();
-        writeNoteCache(r.id ?? r.actId ?? null, current.title, current.note);
+        writeNoteCache(r.id ?? r.actId ?? null, current.displayTitle, current.note);
         await loadState();
         const created = state.db.acts.find(a => a.title === current.title && a.start === current.start);
-        if (created) writeNoteCache(created.id, current.title, current.note);
+        if (created) {
+          created.cutoffTime = current.cutoffTime;
+          created.minCapacity = current.minCapacity;
+          writeNoteCache(created.id, current.displayTitle, current.note);
+        }
         await renderAdmin();
       }
     });
@@ -224,7 +267,7 @@ function openDeleteConfirmSheet(act) {
     <h3 id="deleteSheetTitle" style="margin:0 0 10px;color:var(--danger-text);">确认删除活动</h3>
     <div class="edit-field" style="margin-bottom:10px;">
       <label>目标活动</label>
-      <div class="edit-readonly">${escapeHtml(act.title)}</div>
+      <div class="edit-readonly">${escapeHtml(formatCardTitleWithoutMinCap(act))}</div>
     </div>
     <div class="note-box" style="margin-bottom:12px;border-color:#fecaca;background:var(--danger-bg);color:var(--text);">
       <div><b>当前有效报名：</b>${activeCount} 人（含正选与候补）</div>
@@ -262,28 +305,35 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
   const editing = EDITING.has(act.id);
   const noteText = getActivityNote(act, cache);
   const datePart = getActivityDatePart(act);
+  const { cutoffTime } = getActivityCutoffDate(act);
   const isEnded = phase === 'ENDED';
+  const isAborted = phase === 'ABORTED';
+  const isLocked = isEnded || isAborted;
 
   const phaseBadge = isEnded
     ? '<span class="pill pill-ended">終了</span>'
-    : phase === 'DEADLINE'
-      ? '<span class="pill pill-deadline">締切</span>'
-      : '<span class="pill pill-open">报名中</span>';
+    : isAborted
+      ? '<span class="pill pill-danger">中止</span>'
+      : phase === 'DEADLINE'
+        ? '<span class="pill pill-deadline">締切</span>'
+        : '<span class="pill pill-open">报名中</span>';
 
   let html = `<div class="card ${isPast ? 'is-past' : ''}">
     <div class="card-head-mobile">
       <div class="card-title-row">
-        <h3>${escapeHtml(act.title)}</h3>
+        <h3>${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
         <div class="pill-row">${phaseBadge}</div>
       </div>
       <div class="pill-row">
         <span class="pill pill-danger">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span>
+        <span class="pill pill-warn">成团判定 ${escapeHtml(cutoffTime)}</span>
       </div>
       <div class="meta">${quotaHtml(act)}</div>
       ${noteText ? `<div class="note-box">说明：${escapeHtml(noteText)}</div>` : ''}
     </div>
     <div class="admin-card-actions">
       ${isEnded ? `<button class="btn btn-status-locked" type="button" disabled>終了</button>` : ''}
+      ${isAborted ? `<button class="btn danger" type="button" disabled>中止</button>` : ''}
       <button class="btn" data-edit="${act.id}" type="button">${editing ? '取消编辑' : '编辑'}</button>
       <button class="btn" data-expand="${act.id}" type="button">${expanded ? '收起' : '查看/操作'}</button>
       <button class="btn btn-copy" data-copy="${act.id}" type="button">复制摘要</button>
@@ -302,14 +352,13 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
     );
 
     const capMax = Number(act.capacity || act.maxCapacity || 12);
-    const capMatch = titleStr.match(/定員\s*(\d+)\s*[〜~-]\s*(\d+)/);
-    const capMin = act.minCapacity ?? act.capacityMin ?? (capMatch ? Number(capMatch[1]) : '');
+    const minCap = getActivityMinCapacity(act);
 
     html += `<div class="edit-box">
       <div class="create-form-grid">
         <div class="edit-field">
           <label>活动标题（自动生成，不可修改）</label>
-          <div class="edit-readonly">${escapeHtml(act.title)}</div>
+          <div class="edit-readonly">${escapeHtml(formatCardTitleWithoutMinCap(act))}</div>
         </div>
         <div class="edit-field">
           <label for="edit_loc_${act.id}">活动地点</label>
@@ -327,13 +376,17 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         </div>
         <div class="edit-pair-row">
           <div class="edit-field">
-            <label for="edit_min_cap_${act.id}">人数下限</label>
-            <input id="edit_min_cap_${act.id}" type="number" min="0" value="${escapeHtml(String(capMin))}" placeholder="可选">
+            <label for="edit_min_cap_${act.id}">成团最低人数</label>
+            <input id="edit_min_cap_${act.id}" type="number" min="0" value="${escapeHtml(String(minCap))}">
           </div>
           <div class="edit-field">
             <label for="edit_cap_${act.id}">人数上限</label>
             <input id="edit_cap_${act.id}" type="number" min="1" value="${escapeHtml(String(capMax))}">
           </div>
+        </div>
+        <div class="edit-field">
+          <label for="edit_cutoff_${act.id}">成团判定时间（默认 15:30）</label>
+          <input id="edit_cutoff_${act.id}" type="time" value="${escapeHtml(cutoffTime)}">
         </div>
         <div class="edit-field">
           <label for="edit_note_${act.id}">活动说明 / 备注</label>
@@ -374,8 +427,8 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       html += '</div>';
     }
     html += `<div class="create-form-row" style="margin-top:12px;">
-      <input id="reserve_${act.id}" placeholder="用户名（如 U0）" style="flex:1;" ${isEnded ? 'disabled' : ''}>
-      <button class="btn primary" data-reserve="${act.id}" type="button" ${isEnded ? 'disabled' : ''}>${isEnded ? '終了' : '预留名额'}</button>
+      <input id="reserve_${act.id}" placeholder="用户名（如 U0）" style="flex:1;" ${isLocked ? 'disabled' : ''}>
+      <button class="btn primary" data-reserve="${act.id}" type="button" ${isLocked ? 'disabled' : ''}>${isEnded ? '終了' : isAborted ? '中止' : '预留名额'}</button>
     </div></div>`;
   }
   html += '</div>';
@@ -419,7 +472,7 @@ async function renderAdmin() {
       </div>
       ${demoOn ? `
         <div class="create-form-row" style="margin-top:10px;">
-          <input id="demoJumpTime" placeholder="指定时间 如 2026-12-24 18:35:00" style="flex:1;min-width:200px;">
+          <input id="demoJumpTime" placeholder="指定时间 如 2026-12-24 15:35:00" style="flex:1;min-width:200px;">
           <button class="btn" id="btnJumpTime" type="button">跳转时间</button>
         </div>
         <div style="margin-top:10px;">
@@ -443,9 +496,9 @@ async function renderAdmin() {
         <input id="newLocation" placeholder="请输入活动场馆/地点（如：蕨市立東中学校）" value="${escapeHtml(FORM_DRAFT.location)}">
       </div>
       <div class="edit-field">
-        <label for="newCapMin">人数范围</label>
+        <label for="newCapMin">人数设置（默认最低 ${DEFAULT_MIN_CAPACITY} 名成团）</label>
         <div class="range-pair-row">
-          <input id="newCapMin" type="number" min="1" placeholder="最少人数" value="${escapeHtml(FORM_DRAFT.capMin)}">
+          <input id="newCapMin" type="number" min="0" placeholder="最低成团（默认10）" value="${escapeHtml(FORM_DRAFT.capMin)}">
           <span class="range-sep">~</span>
           <input id="newCapMax" type="number" min="1" placeholder="最多人数" value="${escapeHtml(FORM_DRAFT.capMax)}">
           <span class="range-unit">名</span>
@@ -462,6 +515,10 @@ async function renderAdmin() {
           <span class="range-sep">~</span>
           <input id="newEnd" type="time" value="${escapeHtml(FORM_DRAFT.endTime)}">
         </div>
+      </div>
+      <div class="edit-field">
+        <label for="newCutoff">成团判定时间（默认 15:30，不足最低人数则中止）</label>
+        <input id="newCutoff" type="time" value="${escapeHtml(FORM_DRAFT.cutoffTime)}">
       </div>
       <div class="edit-field">
         <label>特殊日子</label>
@@ -617,7 +674,8 @@ async function renderAdmin() {
     newCapMax: 'capMax',
     newDate: 'date',
     newStart: 'startTime',
-    newEnd: 'endTime'
+    newEnd: 'endTime',
+    newCutoff: 'cutoffTime'
   };
   Object.keys(map).forEach(id => {
     const el = document.getElementById(id);
@@ -668,26 +726,37 @@ async function renderAdmin() {
     const dateEl = document.getElementById('newDate');
     const startEl = document.getElementById('newStart');
     const endEl = document.getElementById('newEnd');
+    const cutoffEl = document.getElementById('newCutoff');
 
     const loc = (locEl?.value || '').trim();
-    const capMin = (capMinEl?.value || '').trim();
-    const capMax = (capMaxEl?.value || '').trim();
+    const capMinRaw = (capMinEl?.value || '').trim();
+    const capMaxRaw = (capMaxEl?.value || '').trim();
     const dateStr = (dateEl?.value || '').trim();
     const startTime = (startEl?.value || '').trim();
     const endTime = (endEl?.value || '').trim();
+    const cutoffTime = normalizeTimeStr(cutoffEl?.value, DEFAULT_CUTOFF_TIME);
     const note = (document.getElementById('newNote')?.value || '').trim();
+
+    const minCapacity = capMinRaw === '' ? DEFAULT_MIN_CAPACITY : Number(capMinRaw);
+    const capacity = Number(capMaxRaw || 0);
 
     const errors = [];
     if (!loc) errors.push([locEl, '请填写活动地点']);
-    if (!capMax && !capMin) {
-      errors.push([capMaxEl, '请填写最多人数']);
-    } else if (capMin && capMax && Number(capMin) > Number(capMax)) {
-      errors.push([capMinEl, '最少人数不能大于最多人数']);
+    if (!capMaxRaw) {
+      errors.push([capMaxEl, '请填写人数上限']);
+    } else if (capacity <= 0) {
+      errors.push([capMaxEl, '人数上限必须大于 0']);
+    }
+    if (isNaN(minCapacity) || minCapacity < 0) {
+      errors.push([capMinEl, '最低成团人数不能为负数']);
+    } else if (capacity > 0 && minCapacity > capacity) {
+      errors.push([capMinEl, '最低成团人数不能大于人数上限']);
       capMaxEl?.classList.add('is-invalid');
     }
     if (!dateStr) errors.push([dateEl, '请选择活动日期']);
     if (!startTime) errors.push([startEl, '请选择开始时间']);
     if (!endTime) errors.push([endEl, '请选择结束时间']);
+    if (!/^\d{2}:\d{2}$/.test(cutoffTime)) errors.push([cutoffEl, '请选择有效的成团判定时间']);
 
     if (errors.length) {
       errors.forEach(([el, msg]) => markFieldError(el, msg));
@@ -700,27 +769,21 @@ async function renderAdmin() {
 
     const start = `${dateStr} ${startTime}`;
     const end = `${dateStr} ${endTime}`;
-    const capacity = Number(capMax || capMin || 0);
-    if (capacity <= 0) {
-      markFieldError(capMaxEl, '人数上限必须大于 0');
-      toast('人数上限必须大于 0', true);
-      capMaxEl?.focus();
-      return;
-    }
+    const title = formatOpenChatTitle(dateStr, startTime, endTime, loc, '', capMaxRaw);
+    const displayTitle = formatCardTitleWithoutMinCap({ title });
 
-    const title = formatOpenChatTitle(dateStr, startTime, endTime, loc, capMin, capMax);
     openCreatePreviewSheet({
       title,
+      displayTitle,
       location: loc,
       date: dateStr,
       startTime,
       endTime,
       start,
       end,
-      capMin,
-      capMax,
-      minCapacity: capMin ? Number(capMin) : null,
+      minCapacity,
       capacity,
+      cutoffTime,
       note,
       specialDay: FORM_DRAFT.specialDay
     });
@@ -752,14 +815,15 @@ async function renderAdmin() {
       const end = (document.getElementById('edit_end_' + id)?.value || '').trim();
       const minCapRaw = (document.getElementById('edit_min_cap_' + id)?.value || '').trim();
       const capRaw = (document.getElementById('edit_cap_' + id)?.value || '').trim();
+      const cutoffTime = normalizeTimeStr(document.getElementById('edit_cutoff_' + id)?.value, DEFAULT_CUTOFF_TIME);
       const note = (document.getElementById('edit_note_' + id)?.value || '').trim();
 
       if (!loc || !start) { toast('请填写活动地点和开始时间', true); return; }
       const capacity = Number(capRaw || 0);
       if (!capacity) { toast('请填写有效的人数上限', true); return; }
-      const minCapacity = minCapRaw === '' ? null : Number(minCapRaw);
-      if (minCapacity !== null && minCapacity > capacity) {
-        toast('人数下限不能大于人数上限', true);
+      const minCapacity = minCapRaw === '' ? DEFAULT_MIN_CAPACITY : Number(minCapRaw);
+      if (minCapacity > capacity) {
+        toast('成团最低人数不能大于人数上限', true);
         return;
       }
 
@@ -770,13 +834,18 @@ async function renderAdmin() {
         end,
         minCapacity,
         capacity,
+        cutoffTime,
         note
       });
       toast(r.msg, !r.ok);
       if (r.ok) {
         await loadState();
         const updated = state.db.acts.find(a => a.id === id);
-        writeNoteCache(id, updated?.title || act?.title || '', note);
+        if (updated) {
+          updated.minCapacity = minCapacity;
+          updated.cutoffTime = cutoffTime;
+        }
+        writeNoteCache(id, formatCardTitleWithoutMinCap(updated || act || {}), note);
         EDITING.delete(id);
         await renderAdmin();
       }
@@ -793,8 +862,13 @@ async function renderAdmin() {
     await runLocked(e.currentTarget, async () => {
       const actId = Number(b.dataset.reserve);
       const act = state.db.acts.find(a => a.id === actId);
-      if (act && getActivityPhase(act) === 'ENDED') {
+      const phase = act ? getActivityPhase(act) : 'OPEN';
+      if (phase === 'ENDED') {
         toast('活动已结束，无法操作', true);
+        return;
+      }
+      if (phase === 'ABORTED') {
+        toast('活动已中止，无法操作', true);
         return;
       }
       const uid = (document.getElementById('reserve_' + actId)?.value || '').trim();
