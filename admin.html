@@ -64,6 +64,23 @@ async function runLocked(btn, fn) {
   }
 }
 
+function clearFieldErrors(root = document) {
+  root.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+  root.querySelectorAll('.field-error-tip').forEach(el => el.remove());
+}
+
+function markFieldError(el, msg) {
+  if (!el) return;
+  el.classList.add('is-invalid');
+  const field = el.closest('.edit-field') || el.parentElement;
+  if (field && !field.querySelector('.field-error-tip')) {
+    const tip = document.createElement('div');
+    tip.className = 'field-error-tip';
+    tip.textContent = msg;
+    field.appendChild(tip);
+  }
+}
+
 function getActivityRange(act) {
   const startRaw = act.startTime || act.start || '';
   const start = parse(startRaw);
@@ -542,7 +559,15 @@ async function renderAdmin() {
   };
   Object.keys(map).forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.addEventListener('input', () => { FORM_DRAFT[map[id]] = el.value; });
+    if (el) {
+      el.addEventListener('input', () => {
+        FORM_DRAFT[map[id]] = el.value;
+        el.classList.remove('is-invalid');
+        const field = el.closest('.edit-field');
+        const tip = field?.querySelector('.field-error-tip');
+        if (tip && !field.querySelector('.is-invalid')) tip.remove();
+      });
+    }
   });
 
   app.querySelectorAll('.special-day-cb').forEach(cb => {
@@ -573,21 +598,53 @@ async function renderAdmin() {
   }
 
   document.getElementById('btnCreate')?.addEventListener('click', () => {
-    const loc = (document.getElementById('newLocation')?.value || '').trim();
-    const capMin = (document.getElementById('newCapMin')?.value || '').trim();
-    const capMax = (document.getElementById('newCapMax')?.value || '').trim();
-    const dateStr = (document.getElementById('newDate')?.value || '').trim();
-    const startTime = (document.getElementById('newStart')?.value || '19:00').trim();
-    const endTime = (document.getElementById('newEnd')?.value || '21:00').trim();
+    clearFieldErrors(app);
+
+    const locEl = document.getElementById('newLocation');
+    const capMinEl = document.getElementById('newCapMin');
+    const capMaxEl = document.getElementById('newCapMax');
+    const dateEl = document.getElementById('newDate');
+    const startEl = document.getElementById('newStart');
+    const endEl = document.getElementById('newEnd');
+
+    const loc = (locEl?.value || '').trim();
+    const capMin = (capMinEl?.value || '').trim();
+    const capMax = (capMaxEl?.value || '').trim();
+    const dateStr = (dateEl?.value || '').trim();
+    const startTime = (startEl?.value || '').trim();
+    const endTime = (endEl?.value || '').trim();
     const note = (document.getElementById('newNote')?.value || '').trim();
 
-    if (!loc || !dateStr) { toast('请填写活动地点和日期', true); return; }
-    if (capMin && capMax && Number(capMin) > Number(capMax)) { toast('最少人数不能大于最多人数', true); return; }
+    const errors = [];
+    if (!loc) errors.push([locEl, '请填写活动地点']);
+    if (!capMax && !capMin) {
+      errors.push([capMaxEl, '请填写最多人数']);
+    } else if (capMin && capMax && Number(capMin) > Number(capMax)) {
+      errors.push([capMinEl, '最少人数不能大于最多人数']);
+      capMaxEl?.classList.add('is-invalid');
+    }
+    if (!dateStr) errors.push([dateEl, '请选择活动日期']);
+    if (!startTime) errors.push([startEl, '请选择开始时间']);
+    if (!endTime) errors.push([endEl, '请选择结束时间']);
+
+    if (errors.length) {
+      errors.forEach(([el, msg]) => markFieldError(el, msg));
+      const [firstEl, firstMsg] = errors[0];
+      toast(errors.length > 1 ? `还有 ${errors.length} 项必填内容未完善：${firstMsg}` : firstMsg, true);
+      firstEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      firstEl?.focus({ preventScroll: true });
+      return;
+    }
 
     const start = `${dateStr} ${startTime}`;
     const end = `${dateStr} ${endTime}`;
     const capacity = Number(capMax || capMin || 0);
-    if (!capacity) { toast('请填写人数上限', true); return; }
+    if (capacity <= 0) {
+      markFieldError(capMaxEl, '人数上限必须大于 0');
+      toast('人数上限必须大于 0', true);
+      capMaxEl?.focus();
+      return;
+    }
 
     const title = formatOpenChatTitle(dateStr, startTime, endTime, loc, capMin, capMax);
     openCreatePreviewSheet({
