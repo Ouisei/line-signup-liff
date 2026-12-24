@@ -502,3 +502,9 @@ body {
 }
 
 .toast.is-show { display: block; }
+
+#app:not(.wrap) {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 16px 14px 48px;
+}

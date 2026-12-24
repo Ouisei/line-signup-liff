@@ -9,7 +9,7 @@
 </head>
 <body>
 <header id="siteHeader"></header>
-<main id="app"><p class="empty">加载中…</p></main>
+<main id="app" class="wrap"><p class="empty">加载中…</p></main>
 
 <div id="cancelSheet" class="sheet-backdrop" aria-hidden="true">
   <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="cancelSheetTitle">
@@ -107,18 +107,6 @@ function renderMyStatusBar(upcoming, uid) {
   </div>`;
 }
 
-function renderChipsPreview(rows, uid) {
-  const seated = rows.filter(r => r.status !== 'WAITLIST');
-  if (!seated.length) return '';
-  const sorted = [...seated].sort((a, b) => (a.userId === uid ? -1 : b.userId === uid ? 1 : 0));
-  const shown = sorted.slice(0, 5);
-  const rest = sorted.length - shown.length;
-  return `<div class="chips-preview" aria-label="正选预览">
-    ${shown.map(r => `<span class="chip ${r.userId === uid ? 'is-me' : ''}">${escapeHtml(r.userName || r.userId)}</span>`).join('')}
-    ${rest > 0 ? `<span class="chip is-more">+${rest}</span>` : ''}
-  </div>`;
-}
-
 function renderRosterPanel(act, rows, expanded) {
   if (!expanded) return '';
   const seated = rows.filter(r => r.status !== 'WAITLIST');
@@ -195,8 +183,7 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
   const waitCount = participantRows.filter(r => r.status === 'WAITLIST').length;
   const participantsHtml = participantRows.length
     ? `<div style="margin-top:6px;">
-         ${renderChipsPreview(participantRows, uid)}
-         <button type="button" class="roster-toggle" style="margin-top:8px;" data-toggle-participants="${act.id}">
+         <button type="button" class="roster-toggle" margin-top:0; data-toggle-participants="${act.id}">
            <span>参加者一览（${participantRows.length}）</span>
            <span>${isParticipantsExpanded ? '▲' : '▼'}</span>
          </button>
