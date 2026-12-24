@@ -124,7 +124,6 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         <span class="pill pill-danger">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span>
       </div>
       <div class="meta">${quotaHtml(act)}</div>
-      ${noteText ? `<div class="note-box">说明：${escapeHtml(noteText)}</div>` : ''}
     </div>
     <div class="admin-card-actions">
       ${isEnded ? `<button class="btn btn-status-locked" type="button" disabled>終了</button>` : ''}
