@@ -57,8 +57,18 @@ export function blacklistActive(uid) {
 export function quotaHtml(act) {
   const occ = occupied(act.id);
   const wl = waitlistCount(act.id);
-  const full = occ >= act.capacity;
-  return `名额 <b class="${full ? 'full' : ''}">${occ}/${act.capacity}</b>${full ? `<span class="wait-badge">候补 ${wl} 人</span>` : ''}`;
+  const cap = Number(act.capacity) || 0;
+  const full = cap > 0 && occ >= cap;
+  const pct = cap > 0 ? Math.min(100, Math.round((occ / cap) * 100)) : 0;
+  return `
+    <div class="quota-head">
+      <span>名额 <b class="${full ? 'full' : ''}">${occ}/${cap}</b></span>
+      ${full ? `<span class="wait-badge">候补 ${wl} 人</span>` : ''}
+    </div>
+    <div class="quota-track" aria-hidden="true">
+      <div class="quota-fill ${full ? 'is-full' : ''}" style="width:${pct}%;"></div>
+    </div>
+  `;
 }
 
 export function renderHeader(activePage, options = {}) {
@@ -70,28 +80,30 @@ export function renderHeader(activePage, options = {}) {
   if (!host) return;
 
   host.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-      <div>
-        <h1>🏸 报名 Bot</h1>
-        <nav>
-          <a href="index.html" class="${activePage === 'user' ? 'active' : ''}">活动报名</a>
-          <a href="admin.html" class="${activePage === 'admin' ? 'active' : ''}">管理员后台 🔒</a>
-        </nav>
+    <div class="top-bar">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;width:100%;">
+        <div>
+          <h1>🏀 报名 Bot</h1>
+          <nav class="nav" style="margin-top:6px;">
+            <a href="index.html" class="${activePage === 'user' ? 'active' : ''}">活动报名</a>
+            <a href="admin.html" class="${activePage === 'admin' ? 'active' : ''}">管理员后台 🔒</a>
+          </nav>
+        </div>
+        ${showDemoSwitcher ? `
+        <div class="demo-bar">
+          <span class="hint" style="color:#cbd5e1;">Demo 切换：</span>
+          <input id="demoUserInput" value="${escapeHtml(state.currentUser)}" placeholder="输入用户ID" style="width:128px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;">
+          <button id="btnDemoSwitch" class="btn" type="button">切换/生成</button>
+        </div>` : ''}
       </div>
-      ${showDemoSwitcher ? `
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <span class="hint">Demo 切换：</span>
-        <input id="demoUserInput" value="${escapeHtml(state.currentUser)}" placeholder="输入用户ID" style="width:120px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font-size:13px;">
-        <button id="btnDemoSwitch" class="btn" type="button">切换/生成</button>
+      ${showUserBar ? `
+      <div class="bar">
+        <div class="user-input">当前用户 <input id="currentUser" value="${escapeHtml(state.currentUser)}"></div>
       </div>` : ''}
-    </div>
-    ${showUserBar ? `
-    <div class="bar">
-      <div class="user-input">当前用户 <input id="currentUser" value="${escapeHtml(state.currentUser)}"></div>
-    </div>` : ''}
-    <div class="time-bar">
-      <span>服务器时间：<b id="nowLabel">—</b></span>
-      <span class="link" id="btnRefresh">刷新</span>
+      <div class="time-bar" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;">
+        <span>服务器时间：<b id="nowLabel">—</b></span>
+        <span class="link" id="btnRefresh" style="cursor:pointer;">刷新</span>
+      </div>
     </div>
   `;
 
