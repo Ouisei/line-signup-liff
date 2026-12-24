@@ -9,7 +9,7 @@
 </head>
 <body>
 <header id="siteHeader"></header>
-<main id="app"><p class="empty">加载中…</p></main>
+<main id="app" class="wrap"><p class="empty">加载中…</p></main>
 <script type="module">
 import {
   CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
@@ -101,35 +101,42 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
   const isEnded = phase === 'ENDED';
 
   const phaseBadge = isEnded
-    ? ' <span class="badge b-cancelled">終了</span>'
+    ? '<span class="pill pill-ended">終了</span>'
     : phase === 'DEADLINE'
-      ? ' <span class="badge b-pending">締切</span>'
-      : '';
+      ? '<span class="pill pill-deadline">締切</span>'
+      : '<span class="pill pill-open">报名中</span>';
 
-  let html = `<div class="card" style="${isPast ? 'opacity:0.9;' : ''}"><div class="card-head"><div style="flex:1;">
-    <h3>${escapeHtml(act.title)}${phaseBadge}</h3>
-    <div class="meta"><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span></div>
-    <div class="meta">${quotaHtml(act)}</div>
-    ${noteText ? `<div class="meta" style="white-space:pre-wrap;">说明：${escapeHtml(noteText)}</div>` : ''}
-  </div><div class="actions">
-    ${isEnded ? `<button class="btn" type="button" disabled style="background:#d1d5db;color:#4b5563;cursor:not-allowed;opacity:1;">終了</button>` : ''}
-    <button class="btn" data-edit="${act.id}" type="button">${editing ? '取消编辑' : '编辑'}</button>
-    <button class="btn" data-expand="${act.id}" type="button">${expanded ? '收起' : '查看/操作'}</button>
-    <button class="btn" data-copy="${act.id}" type="button">复制摘要</button>
-    <button class="btn danger" data-delete="${act.id}" type="button">删除</button>
-  </div></div>`;
+  let html = `<div class="card ${isPast ? 'is-past' : ''}">
+    <div class="card-head-mobile">
+      <div class="card-title-row">
+        <h3>${escapeHtml(act.title)}</h3>
+        <div class="pill-row">${phaseBadge}</div>
+      </div>
+      <div class="pill-row">
+        <span class="pill pill-danger">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span>
+      </div>
+      <div class="meta">${quotaHtml(act)}</div>
+      ${noteText ? `<div class="note-box">说明：${escapeHtml(noteText)}</div>` : ''}
+    </div>
+    <div class="admin-card-actions">
+      ${isEnded ? `<button class="btn btn-status-locked" type="button" disabled>終了</button>` : ''}
+      <button class="btn" data-edit="${act.id}" type="button">${editing ? '取消编辑' : '编辑'}</button>
+      <button class="btn" data-expand="${act.id}" type="button">${expanded ? '收起' : '查看/操作'}</button>
+      <button class="btn btn-copy" data-copy="${act.id}" type="button">复制摘要</button>
+      <button class="btn danger" data-delete="${act.id}" type="button">删除</button>
+    </div>`;
 
   if (editing) {
-    html += `<div style="margin-top:8px;padding:12px;background:#f9fafb;border-radius:8px;">
-      <div class="form-row" style="margin-top:0;">
-        <input id="edit_title_${act.id}" value="${escapeHtml(act.title)}" style="flex:1;min-width:140px;">
-        <input id="edit_loc_${act.id}" value="${escapeHtml(act.location)}" style="flex:1;min-width:140px;">
-      </div>
-      <div class="form-row">
-        <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime || act.start || '')}" style="flex:1;min-width:180px;">
-        <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}" style="width:100px;">
-      </div>
-      <div class="form-row">
+    html += `<div style="margin-top:10px;padding:12px;background:#f8fafc;border:1px solid var(--line);border-radius:10px;">
+      <div class="create-form-grid">
+        <div class="create-form-row">
+          <input id="edit_title_${act.id}" value="${escapeHtml(act.title)}" style="flex:1;min-width:160px;">
+          <input id="edit_loc_${act.id}" value="${escapeHtml(act.location)}" style="flex:1;min-width:140px;">
+        </div>
+        <div class="create-form-row">
+          <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime || act.start || '')}" style="flex:1;min-width:180px;">
+          <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}">
+        </div>
         <textarea id="edit_note_${act.id}" rows="2" style="width:100%;resize:vertical;">${escapeHtml(noteText)}</textarea>
         <button class="btn primary" data-save="${act.id}" type="button">保存</button>
       </div>
@@ -137,12 +144,12 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
   }
 
   if (expanded) {
-    html += '<div class="participants">';
+    html += '<div class="roster-panel">';
     const regs = state.db.regs
       .filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
       .sort((a, b) => {
         const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };
-        const oa = order[a.status] - order[b.status];
+        const oa = (order[a.status] ?? 9) - (order[b.status] ?? 9);
         if (oa !== 0) return oa;
         if (a.status === 'WAITLIST') return (a.queueSeq || 0) - (b.queueSeq || 0);
         return (a.createdAt || '').localeCompare(b.createdAt || '');
@@ -150,20 +157,24 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
     if (!regs.length) {
       html += '<p class="hint">还没有人报名。</p>';
     } else {
+      html += '<div class="roster-grid">';
       regs.forEach(r => {
         const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
         const inBL = blacklistActive(r.userId);
-        html += `<div class="p-row"><div class="who">
-          <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b> ${statusBadge(r.status, pos)}
-          ${inBL ? '<span class="badge b-black">黑名单期内</span>' : ''}
-        </div><div class="p-actions">
-          <button class="btn danger" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}" type="button" ${isEnded ? 'disabled' : ''}>取消</button>
-        </div></div>`;
+        html += `<div class="roster-cell ${r.status === 'WAITLIST' ? 'is-wait' : ''}">
+          <div style="min-width:0;">
+            <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b>
+            ${statusBadge(r.status, pos)}
+            ${inBL ? '<span class="pill pill-danger">黑名单</span>' : ''}
+          </div>
+          <button class="btn danger" style="padding:4px 8px;font-size:11px;" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}" type="button" ${isEnded ? 'disabled' : ''}>取消</button>
+        </div>`;
       });
+      html += '</div>';
     }
-    html += `<div class="form-row" style="margin-top:12px;">
+    html += `<div class="create-form-row" style="margin-top:12px;">
       <input id="reserve_${act.id}" placeholder="用户名（如 U0）" style="flex:1;" ${isEnded ? 'disabled' : ''}>
-      <button class="btn primary" data-reserve="${act.id}" type="button" ${isEnded ? 'disabled style="background:#d1d5db;color:#4b5563;cursor:not-allowed;opacity:1;"' : ''}>${isEnded ? '終了' : '预留名额'}</button>
+      <button class="btn primary" data-reserve="${act.id}" type="button" ${isEnded ? 'disabled' : ''}>${isEnded ? '終了' : '预留名额'}</button>
     </div></div>`;
   }
   html += '</div>';
@@ -176,75 +187,80 @@ async function renderAdmin() {
   const demoOn = isDemoEnabled();
   const demoUsers = getGeneratedDemoUsers();
 
-  let html = `<div class="card">
-    <h3>⚙️ Apps Script Web App URL（设置）</h3>
-    <p class="hint">部署 → 网页应用 → 任何人可访问，复制执行地址。</p>
-    <div class="form-row">
-      <input id="adminApiUrlInput" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;">
-      <button class="btn primary" id="btnSaveAdminApi" type="button">保存设置</button>
-    </div>
-  </div>`;
+  let html = '';
 
-  html += `<div class="card">
-    <h3>🧪 Demo 模式控制台（仅管理员）</h3>
-    <p class="hint">状态：<b>${demoOn ? '已开启（本地模拟，不请求 GAS）' : '已关闭'}</b></p>
-    <div class="form-row">
-      <button class="btn ${demoOn ? 'danger' : 'primary'}" id="btnToggleDemo" type="button">
-        ${demoOn ? '关闭 Demo' : '开启 Demo'}
-      </button>
+  if (demoOn) {
+    html += `<div class="admin-toolbar">
+      <div style="font-size:12px;">Demo 时间：<b id="adminDemoNow">${escapeHtml(state.db.now || '—')}</b></div>
+      <div class="create-form-row">
+        <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAddHours" type="button">+4h</button>
+        <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAdd1Day" type="button">+1d</button>
+        <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAdd1Week" type="button">+7d</button>
+      </div>
+    </div>`;
+  }
+
+  html += `<details class="card admin-collapse">
+    <summary>⚙️ API 设置与 Demo 控制台（${demoOn ? 'Demo 开启' : '真实 GAS'}） <span>▼</span></summary>
+    <div style="margin-top:12px;">
+      <p class="hint">部署 → 网页应用 → 任何人可访问，复制执行地址。</p>
+      <div class="create-form-row">
+        <input id="adminApiUrlInput" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;">
+        <button class="btn primary" id="btnSaveAdminApi" type="button">保存设置</button>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--line);margin:14px 0;">
+      <p class="hint">Demo 状态：<b>${demoOn ? '已开启（本地模拟）' : '已关闭'}</b></p>
+      <div class="create-form-row">
+        <button class="btn ${demoOn ? 'danger' : 'primary'}" id="btnToggleDemo" type="button">
+          ${demoOn ? '关闭 Demo' : '开启 Demo'}
+        </button>
+        ${demoOn ? `<button class="btn" id="btnResetDemo" type="button">重置 Demo 数据</button>` : ''}
+      </div>
       ${demoOn ? `
-        <button class="btn" id="btnAddHours" type="button">+4 小时</button>
-        <button class="btn" id="btnAdd1Day" type="button">+1 天</button>
-        <button class="btn" id="btnAdd1Week" type="button">+7 天</button>
-        <button class="btn" id="btnResetDemo" type="button">重置 Demo 数据</button>
+        <div class="create-form-row" style="margin-top:10px;">
+          <input id="demoJumpTime" placeholder="指定时间 如 2026-12-24 18:35:00" style="flex:1;min-width:200px;">
+          <button class="btn" id="btnJumpTime" type="button">跳转时间</button>
+        </div>
+        <div style="margin-top:10px;">
+          <div class="hint" style="margin-bottom:6px;">Demo 生成的用户（可一键删除）：</div>
+          ${demoUsers.length ? demoUsers.map(uid => `
+            <div class="roster-cell" style="margin-bottom:6px;">
+              <span><b>${escapeHtml(uid)}</b>${state.currentUser === uid ? ' <span class="pill pill-open">当前使用中</span>' : ''}</span>
+              <button class="btn danger btn-del-demo-user" style="padding:4px 8px;font-size:11px;" data-uid="${escapeHtml(uid)}" type="button">删除</button>
+            </div>
+          `).join('') : '<p class="hint">暂无生成的 Demo 用户。</p>'}
+        </div>
       ` : ''}
     </div>
-    ${demoOn ? `
-      <div class="form-row" style="align-items:center;">
-        <input id="demoJumpTime" placeholder="指定时间 如 2026-12-23 18:35:00" style="flex:1;min-width:220px;">
-        <button class="btn" id="btnJumpTime" type="button">跳转时间</button>
-      </div>
-      <div style="margin-top:10px;">
-        <div class="hint" style="margin-bottom:6px;">Demo 生成的用户（可一键删除）：</div>
-        ${demoUsers.length ? demoUsers.map(uid => `
-          <div class="p-row">
-            <span><b>${escapeHtml(uid)}</b>${state.currentUser === uid ? ' <span class="badge b-confirmed">当前使用中</span>' : ''}</span>
-            <button class="btn danger btn-del-demo-user" data-uid="${escapeHtml(uid)}" type="button">删除</button>
-          </div>
-        `).join('') : '<p class="hint">暂无生成的 Demo 用户。</p>'}
-      </div>
-    ` : ''}
-  </div>`;
+  </details>`;
 
-  html += `<div class="card"><h3>➕ 创建活动</h3>
-    <div class="form-row">
-      <input id="newLocation" placeholder="活动地点" value="${escapeHtml(FORM_DRAFT.location)}" style="flex:1;min-width:200px;">
-    </div>
-    <div class="form-row" style="align-items:center;">
-      <span class="hint">人数范围：</span>
-      <input id="newCapMin" type="number" min="1" placeholder="最少" value="${escapeHtml(FORM_DRAFT.capMin)}" style="width:80px;">
-      <span class="hint">〜</span>
-      <input id="newCapMax" type="number" min="1" placeholder="最多" value="${escapeHtml(FORM_DRAFT.capMax)}" style="width:80px;">
-      <span class="hint">名</span>
-    </div>
-    <div class="form-row">
-      <input id="newDate" type="date" value="${escapeHtml(FORM_DRAFT.date)}" style="flex:1;">
-    </div>
-    <div class="form-row" style="align-items:center;">
-      <input id="newStart" type="time" value="${escapeHtml(FORM_DRAFT.startTime)}" style="width:110px;">
-      <span class="hint">〜</span>
-      <input id="newEnd" type="time" value="${escapeHtml(FORM_DRAFT.endTime)}" style="width:110px;">
-      <button id="btnCreate" class="btn primary" type="button">创建</button>
-    </div>
-    <div class="form-row" style="flex-wrap:wrap;gap:10px;align-items:center;">
-      <span class="hint">特殊日子：</span>
-      <label><input type="checkbox" class="special-day-cb" value="halloween"> 万圣节</label>
-      <label><input type="checkbox" class="special-day-cb" value="christmas"> 圣诞节</label>
-      <label><input type="checkbox" class="special-day-cb" value="basketball_birthday"> 篮球生日</label>
-    </div>
-    <div class="form-row">
+  html += `<div class="card">
+    <h3 style="margin:0 0 10px;">➕ 创建活动</h3>
+    <div class="create-form-grid">
+      <input id="newLocation" placeholder="活动地点" value="${escapeHtml(FORM_DRAFT.location)}">
+      <div class="create-form-row">
+        <span class="hint">人数范围：</span>
+        <input id="newCapMin" type="number" min="1" placeholder="最少" value="${escapeHtml(FORM_DRAFT.capMin)}">
+        <span class="hint">〜</span>
+        <input id="newCapMax" type="number" min="1" placeholder="最多" value="${escapeHtml(FORM_DRAFT.capMax)}">
+        <span class="hint">名</span>
+      </div>
+      <div class="create-form-row">
+        <input id="newDate" type="date" value="${escapeHtml(FORM_DRAFT.date)}">
+        <input id="newStart" type="time" value="${escapeHtml(FORM_DRAFT.startTime)}">
+        <span class="hint">〜</span>
+        <input id="newEnd" type="time" value="${escapeHtml(FORM_DRAFT.endTime)}">
+      </div>
+      <div class="create-form-row">
+        <span class="hint">特殊日子：</span>
+        <label class="unreachable-toggle"><input type="checkbox" class="special-day-cb" value="halloween"> 万圣节</label>
+        <label class="unreachable-toggle"><input type="checkbox" class="special-day-cb" value="christmas"> 圣诞节</label>
+        <label class="unreachable-toggle"><input type="checkbox" class="special-day-cb" value="basketball_birthday"> 篮球生日</label>
+      </div>
       <textarea id="newNote" rows="3" placeholder="活动说明 / 备注文案" style="width:100%;resize:vertical;">${escapeHtml(FORM_DRAFT.note)}</textarea>
-    </div></div>`;
+      <button id="btnCreate" class="btn primary" type="button">创建活动</button>
+    </div>
+  </div>`;
 
   if (!state.db.acts.length) {
     html += '<p class="empty">还没有活动。</p>';
@@ -268,8 +284,9 @@ async function renderAdmin() {
 
     if (past.length) {
       html += `<div style="margin-top:20px;">
-        <button type="button" class="btn" id="btnTogglePast">
-          过去活动（${past.length}） ${PAST_EXPANDED ? '▲' : '▼'}
+        <button type="button" class="roster-toggle" id="btnTogglePast">
+          <span>过去活动（${past.length}）</span>
+          <span>${PAST_EXPANDED ? '▲' : '▼'}</span>
         </button>
         <div id="pastActivitiesWrap" style="display:${PAST_EXPANDED ? 'block' : 'none'};margin-top:10px;">
           ${past.map(({ act, phase }) => renderAdminActivityCard(act, cache, phase, true)).join('')}
@@ -282,17 +299,19 @@ async function renderAdmin() {
   if (!state.db.bl.length) {
     html += '<p class="empty">当前没有黑名单用户。</p>';
   } else {
-    html += '<div class="card"><table><thead><tr><th>用户</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+    html += '<div class="card"><div class="roster-grid">';
     state.db.bl.forEach(b => {
       const active = nowDate() < parse(b.until);
-      html += `<tr>
-        <td><b title="${escapeHtml(b.userId)}">${escapeHtml(displayUserName(b.userId))}</b></td>
-        <td>${escapeHtml(b.until)}</td>
-        <td>${active ? '<span class="badge b-black">生效中</span>' : '<span class="badge b-cancelled">已过期</span>'}</td>
-        <td><button class="btn" data-rmbl="${escapeHtml(b.userId)}" type="button">移除</button></td>
-      </tr>`;
+      html += `<div class="roster-cell">
+        <div style="min-width:0;">
+          <b title="${escapeHtml(b.userId)}">${escapeHtml(displayUserName(b.userId))}</b>
+          <div class="hint">${escapeHtml(b.until)}</div>
+          ${active ? '<span class="pill pill-danger">生效中</span>' : '<span class="pill pill-ended">已过期</span>'}
+        </div>
+        <button class="btn" style="padding:4px 8px;font-size:11px;" data-rmbl="${escapeHtml(b.userId)}" type="button">移除</button>
+      </div>`;
     });
-    html += '</tbody></table></div>';
+    html += '</div></div>';
   }
 
   app.innerHTML = html;
