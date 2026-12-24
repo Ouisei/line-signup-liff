@@ -772,3 +772,49 @@ body {
 .btn.ok:hover {
   background: #d1fae5;
 }
+
+/* statusBadge 徽章（已确认 / 待确认 / 预留 / 候补 / 已取消） */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #f1f5f9;
+  color: var(--navy);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.badge.b-confirmed {
+  background: var(--ok-bg);
+  border-color: #a7f3d0;
+  color: var(--ok-text);
+}
+
+.badge.b-pending {
+  background: var(--orange-bg);
+  border-color: var(--orange-border);
+  color: var(--orange-dark);
+}
+
+.badge.b-reserved {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #3730a3;
+}
+
+.badge.b-waitlist {
+  background: var(--warn-bg);
+  border-color: #fde68a;
+  color: var(--warn-text);
+}
+
+.badge.b-cancelled {
+  background: var(--danger-bg);
+  border-color: #fecaca;
+  color: var(--danger-text);
+}
