@@ -4,6 +4,7 @@ import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklis
 import { liffAutoLogin, ensureAdminAuth } from './auth.js';
 import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js';
 import { isDemoEnabled, demoApi } from './demo.js';
+import { t } from './i18n.js';
 
 export const ACTIVE = CONFIG.ACTIVE;
 
@@ -18,7 +19,7 @@ export async function initPage(pageName, onReady, headerOptions = {}) {
   if (!demoOn) {
     const auth = await liffAutoLogin();
     if (auth.mode === 'redirecting') {
-      document.getElementById('app').innerHTML = '<p class="empty">正在跳转到 LINE 登录…</p>';
+      document.getElementById('app').innerHTML = `<p class="empty">${escapeHtml(t('app.redirectingLiff'))}</p>`;
       return;
     }
     if (auth.mode === 'liff') {
@@ -32,16 +33,23 @@ export async function initPage(pageName, onReady, headerOptions = {}) {
   renderHeader(pageName, headerOptions);
 
   if (!demoOn && !state.apiUrl && pageName !== 'admin') {
-    document.getElementById('app').innerHTML =
-      '<div class="card"><h3>⚙️ 尚未配置 API URL</h3><p class="hint">请前往 <a class="link" href="admin.html">管理员后台</a> 配置 Apps Script Web App URL。</p></div>';
+    const renderNoApi = () => {
+      document.getElementById('app').innerHTML =
+        `<div class="card"><h3>${escapeHtml(t('app.noApiTitle'))}</h3><p class="hint">${escapeHtml(t('app.noApiDescPrefix'))}<a class="link" href="admin.html">${escapeHtml(t('app.noApiDescLink'))}</a>${escapeHtml(t('app.noApiDescSuffix'))}</p></div>`;
+    };
+    renderNoApi();
+    document.addEventListener('bot:langchange', renderNoApi);
     return;
   }
 
   if (demoOn || state.apiUrl) await loadState();
 
-  document.getElementById('btnRefresh')?.addEventListener('click', async () => {
-    await loadState();
-    await onReady();
+  const headerHost = document.getElementById('siteHeader') || document.getElementById('header');
+  headerHost?.addEventListener('click', async (e) => {
+    if (e.target.closest('#btnRefresh')) {
+      await loadState();
+      await onReady();
+    }
   });
 
   await onReady();

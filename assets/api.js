@@ -1,5 +1,6 @@
 import { state } from './config.js';
 import { showLoading, toast } from './ui.js';
+import { t } from './i18n.js';
 
 let customTransport = null;
 
@@ -18,7 +19,7 @@ export async function api(action, payload = {}) {
       return await customTransport(action, payload);
     }
     if (!state.apiUrl) {
-      return { ok: false, msg: '未配置 API URL' };
+      return { ok: false, msg: t('api.noUrl') };
     }
     const res = await fetch(state.apiUrl, {
       method: 'POST',
@@ -29,10 +30,10 @@ export async function api(action, payload = {}) {
     try {
       return JSON.parse(text);
     } catch {
-      return { ok: false, msg: `响应非 JSON（HTTP ${res.status}）` };
+      return { ok: false, msg: t('api.nonJson', { status: res.status }) };
     }
   } catch (err) {
-    return { ok: false, msg: '网络错误：' + err.message };
+    return { ok: false, msg: t('api.networkError', { msg: err.message }) };
   } finally {
     showLoading(false);
   }
@@ -44,7 +45,7 @@ export async function loadState() {
   if (res.ok && res.data) {
     state.db = res.data;
   } else if (!res.ok) {
-    toast(res.msg || '加载失败', true);
+    toast(res.msg || t('api.loadFailed'), true);
   }
   const nowEl = document.getElementById('nowLabel');
   if (nowEl) nowEl.textContent = state.db.now || '—';
@@ -54,13 +55,13 @@ export async function loadState() {
 export async function copyOpenChatSummary(actId) {
   const r = await api('openchatSummary', { actId });
   if (!r.ok || !r.data?.text) {
-    toast(r.msg || '生成摘要失败', true);
+    toast(r.msg || t('api.summaryFailed'), true);
     return;
   }
   try {
     await navigator.clipboard.writeText(r.data.text);
-    toast('已复制 OpenChat 摘要');
+    toast(t('api.summaryCopied'));
   } catch {
-    prompt('请手动复制以下摘要：', r.data.text);
+    prompt(t('api.summaryManualPrompt'), r.data.text);
   }
 }

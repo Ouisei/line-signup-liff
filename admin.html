@@ -29,6 +29,7 @@ import {
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
 } from './assets/app.js';
 import { withLoading, skeletonHtml, renderHeader } from './assets/ui.js';
+import { t } from './assets/i18n.js';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 import {
@@ -41,6 +42,9 @@ const EDITING = new Set();
 let PAST_EXPANDED = false;
 let PENDING_CREATE_DRAFT = null;
 let PENDING_DELETE_ACT = null;
+let pageReady = false;
+let adminAuthed = false;
+let settingsOpen = false;
 
 const DEFAULT_MIN_CAPACITY = 10;
 const DEFAULT_CUTOFF_TIME = '15:30';
@@ -73,11 +77,11 @@ let FORM_DRAFT = {
   note: DEFAULT_NOTE_PRESET
 };
 
-async function runLocked(btn, fn, loadingText = '处理中…') {
+async function runLocked(btn, fn, loadingText = null) {
   if (btn?.disabled) return;
   if (btn) btn.disabled = true;
   try {
-    await withLoading(fn, loadingText);
+    await withLoading(fn, loadingText ?? t('common.processing'));
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -126,6 +130,15 @@ function getActivityMinCapacity(act) {
 function formatCardTitleWithoutMinCap(act) {
   const raw = String(act.title || '');
   return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, ' 定员$1名').trim();
+}
+
+function formatDisplayTitle(act) {
+  const raw = String(act.title || '');
+  return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, (_, max) => t('title.capacity', { max })).trim();
+}
+
+function applyStaticTexts() {
+  document.title = t('page.admin.title');
 }
 
 function getActivityRange(act) {
@@ -196,22 +209,22 @@ function openCreatePreviewSheet(draft) {
   const isCrossDay = draft.endTime <= draft.startTime;
 
   backdrop.innerHTML = `<div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="previewSheetTitle">
-    <h3 id="previewSheetTitle" style="margin:0 0 10px;">确认创建活动</h3>
+    <h3 id="previewSheetTitle" style="margin:0 0 10px;">${escapeHtml(t('admin.preview.title'))}</h3>
     <div class="edit-field" style="margin-bottom:10px;">
-      <label>自动生成标题</label>
-      <div class="edit-readonly">${escapeHtml(draft.displayTitle)}</div>
+      <label>${escapeHtml(t('admin.preview.autoTitle'))}</label>
+      <div class="edit-readonly">${escapeHtml(formatDisplayTitle({ title: draft.title }))}</div>
     </div>
     <div class="note-box" style="margin-bottom:12px;">
-      <div><b>地点：</b>${escapeHtml(draft.location)}</div>
-      <div><b>时间：</b>${escapeHtml(draft.start)} 〜 ${escapeHtml(draft.end)}${isCrossDay ? ' <span class="pill pill-warn" style="margin-left:4px;">次日结束</span>' : ''}</div>
-      <div><b>人数上限：</b>${escapeHtml(String(draft.capacity))} 名</div>
-      <div><b>成团判定：</b>${escapeHtml(draft.date)} ${escapeHtml(draft.cutoffTime)}（不足 ${escapeHtml(String(draft.minCapacity))} 名中止）</div>
-      <div><b>取消截止：</b>${escapeHtml(draft.date)} 18:30</div>
-      ${draft.note ? `<div style="margin-top:6px;"><b>说明：</b>${escapeHtml(draft.note)}</div>` : ''}
+      <div><b>${escapeHtml(t('admin.preview.location'))}</b>${escapeHtml(draft.location)}</div>
+      <div><b>${escapeHtml(t('admin.preview.time'))}</b>${escapeHtml(draft.start)} 〜 ${escapeHtml(draft.end)}${isCrossDay ? ` <span class="pill pill-warn" style="margin-left:4px;">${escapeHtml(t('admin.preview.crossDay'))}</span>` : ''}</div>
+      <div><b>${escapeHtml(t('admin.preview.capacity'))}</b>${escapeHtml(t('admin.preview.capacityVal', { count: draft.capacity }))}</div>
+      <div><b>${escapeHtml(t('admin.preview.cutoff'))}</b>${escapeHtml(t('admin.preview.cutoffVal', { date: draft.date, time: draft.cutoffTime, min: draft.minCapacity }))}</div>
+      <div><b>${escapeHtml(t('admin.preview.cancelDeadline'))}</b>${escapeHtml(draft.date)} 18:30</div>
+      ${draft.note ? `<div style="margin-top:6px;"><b>${escapeHtml(t('admin.preview.note'))}</b>${escapeHtml(draft.note)}</div>` : ''}
     </div>
     <div class="card-footer-actions" style="border-top:none;margin-top:0;padding-top:0;">
-      <button type="button" class="btn" id="btnCancelCreatePreview" style="flex:1;">返回修改</button>
-      <button type="button" class="btn primary" id="btnConfirmCreatePreview">确认创建</button>
+      <button type="button" class="btn" id="btnCancelCreatePreview" style="flex:1;">${escapeHtml(t('admin.preview.back'))}</button>
+      <button type="button" class="btn primary" id="btnConfirmCreatePreview">${escapeHtml(t('admin.preview.confirm'))}</button>
     </div>
   </div>`;
 
@@ -249,7 +262,7 @@ function openCreatePreviewSheet(draft) {
         }
         await renderAdmin();
       }
-    }, '正在创建活动…');
+    }, t('admin.loadingCreate'));
   });
 }
 
@@ -275,20 +288,22 @@ function openDeleteConfirmSheet(act) {
   const activeCount = state.db.regs.filter(
     r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status)
   ).length;
-  const confirmText = activeCount > 0 ? `仍要删除（${activeCount}人）` : '确认删除';
+  const confirmText = activeCount > 0
+    ? t('admin.delete.confirmWithCount', { count: activeCount })
+    : t('admin.delete.confirm');
 
   backdrop.innerHTML = `<div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="deleteSheetTitle">
-    <h3 id="deleteSheetTitle" style="margin:0 0 10px;color:var(--danger-text);">确认删除活动</h3>
+    <h3 id="deleteSheetTitle" style="margin:0 0 10px;color:var(--danger-text);">${escapeHtml(t('admin.delete.title'))}</h3>
     <div class="edit-field" style="margin-bottom:10px;">
-      <label>目标活动</label>
-      <div class="edit-readonly">${escapeHtml(formatCardTitleWithoutMinCap(act))}</div>
+      <label>${escapeHtml(t('admin.delete.target'))}</label>
+      <div class="edit-readonly">${escapeHtml(formatDisplayTitle(act))}</div>
     </div>
     <div class="note-box" style="margin-bottom:12px;border-color:#fecaca;background:var(--danger-bg);color:var(--text);">
-      <div><b>当前有效报名：</b>${activeCount} 人（含正选与候补）</div>
-      <div style="margin-top:4px;">删除后活动及关联报名记录将无法恢复，请再次确认。</div>
+      <div><b>${escapeHtml(t('admin.delete.activeCount'))}</b>${escapeHtml(t('admin.delete.activeCountVal', { count: activeCount }))}</div>
+      <div style="margin-top:4px;">${escapeHtml(t('admin.delete.warning'))}</div>
     </div>
     <div class="card-footer-actions" style="border-top:none;margin-top:0;padding-top:0;">
-      <button type="button" class="btn" id="btnCancelDeleteSheet" style="flex:1;">取消</button>
+      <button type="button" class="btn" id="btnCancelDeleteSheet" style="flex:1;">${escapeHtml(t('common.cancel'))}</button>
       <button type="button" class="btn danger" id="btnConfirmDeleteSheet">${escapeHtml(confirmText)}</button>
     </div>
   </div>`;
@@ -310,7 +325,7 @@ function openDeleteConfirmSheet(act) {
         await syncAfterWrite(r);
         await renderAdmin();
       }
-    }, '正在删除活动…');
+    }, t('admin.loadingDelete'));
   });
 }
 
@@ -325,33 +340,33 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
   const isLocked = isEnded || isAborted;
 
   const phaseBadge = isEnded
-    ? '<span class="pill pill-ended">終了</span>'
+    ? `<span class="pill pill-ended">${escapeHtml(t('phase.ENDED'))}</span>`
     : isAborted
-      ? '<span class="pill pill-danger">中止</span>'
+      ? `<span class="pill pill-danger">${escapeHtml(t('phase.ABORTED'))}</span>`
       : phase === 'DEADLINE'
-        ? '<span class="pill pill-deadline">締切</span>'
-        : '<span class="pill pill-open">报名中</span>';
+        ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
+        : `<span class="pill pill-open">${escapeHtml(t('phase.OPEN'))}</span>`;
 
   let html = `<div class="card ${isPast ? 'is-past' : ''}">
     <div class="card-head-mobile">
       <div class="card-title-row">
-        <h3>${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
+        <h3>${escapeHtml(formatDisplayTitle(act))}</h3>
         <div class="pill-row">${phaseBadge}</div>
       </div>
       <div class="pill-row">
-        <span class="pill pill-danger">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span>
-        <span class="pill pill-warn">成团判定 ${escapeHtml(cutoffTime)}</span>
+        <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
+        <span class="pill pill-warn">${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
       </div>
       <div class="meta">${quotaHtml(act)}</div>
-      ${noteText ? `<div class="note-box">说明：${escapeHtml(noteText)}</div>` : ''}
+      ${noteText ? `<div class="note-box">${escapeHtml(t('admin.noteLabel', { note: noteText }))}</div>` : ''}
     </div>
     <div class="admin-card-actions">
-      ${isEnded ? `<button class="btn btn-status-locked" type="button" disabled>終了</button>` : ''}
-      ${isAborted ? `<button class="btn danger" type="button" disabled>中止</button>` : ''}
-      <button class="btn" data-edit="${act.id}" type="button">${editing ? '取消编辑' : '编辑'}</button>
-      <button class="btn" data-expand="${act.id}" type="button">${expanded ? '收起' : '查看/操作'}</button>
-      <button class="btn btn-copy" data-copy="${act.id}" type="button">复制摘要</button>
-      <button class="btn danger" data-delete="${act.id}" type="button">删除</button>
+      ${isEnded ? `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.ENDED'))}</button>` : ''}
+      ${isAborted ? `<button class="btn danger" type="button" disabled>${escapeHtml(t('phase.ABORTED'))}</button>` : ''}
+      <button class="btn" data-edit="${act.id}" type="button">${escapeHtml(editing ? t('admin.btnCancelEdit') : t('admin.btnEdit'))}</button>
+      <button class="btn" data-expand="${act.id}" type="button">${escapeHtml(expanded ? t('admin.btnCollapse') : t('admin.btnExpand'))}</button>
+      <button class="btn btn-copy" data-copy="${act.id}" type="button">${escapeHtml(t('admin.btnCopySummary'))}</button>
+      <button class="btn danger" data-delete="${act.id}" type="button">${escapeHtml(t('admin.btnDelete'))}</button>
     </div>`;
 
   if (editing) {
@@ -380,19 +395,19 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
     html += `<div class="edit-box">
       <div class="create-form-grid">
         <div class="edit-field">
-          <label>活动标题（保存后自动更新）</label>
-          <div class="edit-readonly">${escapeHtml(formatCardTitleWithoutMinCap(act))}</div>
+          <label>${escapeHtml(t('admin.editTitleLabel'))}</label>
+          <div class="edit-readonly">${escapeHtml(formatDisplayTitle(act))}</div>
         </div>
         <div class="edit-field">
-          <label for="edit_loc_${act.id}">活动地点</label>
+          <label for="edit_loc_${act.id}">${escapeHtml(t('admin.field.location'))}</label>
           <input id="edit_loc_${act.id}" value="${escapeHtml(act.location || '')}">
         </div>
         <div class="edit-field">
-          <label for="edit_date_${act.id}">活动日期</label>
+          <label for="edit_date_${act.id}">${escapeHtml(t('admin.field.date'))}</label>
           <input id="edit_date_${act.id}" type="date" value="${escapeHtml(startDateVal)}">
         </div>
         <div class="edit-field">
-          <label>活动时间</label>
+          <label>${escapeHtml(t('admin.field.time'))}</label>
           <div class="range-pair-row">
             <input id="edit_start_time_${act.id}" type="time" value="${escapeHtml(startTimeVal)}">
             <span class="range-sep">~</span>
@@ -401,23 +416,23 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         </div>
         <div class="edit-pair-row">
           <div class="edit-field">
-            <label for="edit_min_cap_${act.id}">成团最低人数</label>
+            <label for="edit_min_cap_${act.id}">${escapeHtml(t('admin.editMinCapLabel'))}</label>
             <input id="edit_min_cap_${act.id}" type="number" min="0" value="${escapeHtml(String(minCap))}">
           </div>
           <div class="edit-field">
-            <label for="edit_cap_${act.id}">人数上限</label>
+            <label for="edit_cap_${act.id}">${escapeHtml(t('admin.editMaxCapLabel'))}</label>
             <input id="edit_cap_${act.id}" type="number" min="1" value="${escapeHtml(String(capMax))}">
           </div>
         </div>
         <div class="edit-field">
-          <label for="edit_cutoff_${act.id}">成团判定时间（默认 15:30）</label>
+          <label for="edit_cutoff_${act.id}">${escapeHtml(t('admin.field.cutoffEdit', { time: DEFAULT_CUTOFF_TIME }))}</label>
           <input id="edit_cutoff_${act.id}" type="time" value="${escapeHtml(cutoffTime)}">
         </div>
         <div class="edit-field">
-          <label for="edit_note_${act.id}">活动说明 / 备注</label>
+          <label for="edit_note_${act.id}">${escapeHtml(t('admin.field.note'))}</label>
           <textarea id="edit_note_${act.id}" rows="3" style="resize:vertical;">${escapeHtml(noteText)}</textarea>
         </div>
-        <button class="btn primary" data-save="${act.id}" type="button">保存修改</button>
+        <button class="btn primary" data-save="${act.id}" type="button">${escapeHtml(t('admin.btnSaveEdit'))}</button>
       </div>
     </div>`;
   }
@@ -434,7 +449,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         return (a.createdAt || '').localeCompare(b.createdAt || '');
       });
     if (!regs.length) {
-      html += '<p class="hint">还没有人报名。</p>';
+      html += `<p class="hint">${escapeHtml(t('roster.empty'))}</p>`;
     } else {
       html += '<div class="roster-grid">';
       regs.forEach(r => {
@@ -444,16 +459,16 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
           <div style="min-width:0;">
             <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b>
             ${statusBadge(r.status, pos)}
-            ${inBL ? '<span class="pill pill-danger">黑名单</span>' : ''}
+            ${inBL ? `<span class="pill pill-danger">${escapeHtml(t('admin.blacklistBadge'))}</span>` : ''}
           </div>
-          <button class="btn danger" style="padding:4px 8px;font-size:11px;" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}" type="button" ${isEnded ? 'disabled' : ''}>取消</button>
+          <button class="btn danger" style="padding:4px 8px;font-size:11px;" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}" type="button" ${isEnded ? 'disabled' : ''}>${escapeHtml(t('common.cancel'))}</button>
         </div>`;
       });
       html += '</div>';
     }
     html += `<div class="create-form-row" style="margin-top:12px;">
-      <input id="reserve_${act.id}" placeholder="用户名（如 U0）" style="flex:1;" ${isLocked ? 'disabled' : ''}>
-      <button class="btn primary" data-reserve="${act.id}" type="button" ${isLocked ? 'disabled' : ''}>${isEnded ? '終了' : isAborted ? '中止' : '预留名额'}</button>
+      <input id="reserve_${act.id}" placeholder="${escapeHtml(t('admin.reservePlaceholder'))}" style="flex:1;" ${isLocked ? 'disabled' : ''}>
+      <button class="btn primary" data-reserve="${act.id}" type="button" ${isLocked ? 'disabled' : ''}>${escapeHtml(isEnded ? t('phase.ENDED') : isAborted ? t('phase.ABORTED') : t('admin.btnReserve'))}</button>
     </div></div>`;
   }
   html += '</div>';
@@ -471,7 +486,7 @@ async function renderAdmin() {
 
   if (demoOn) {
     html += `<div class="admin-toolbar">
-      <div style="font-size:12px;">Demo 时间：<b id="adminDemoNow">${escapeHtml(state.db.now || '—')}</b></div>
+      <div style="font-size:12px;">${escapeHtml(t('admin.demoTime'))}<b id="adminDemoNow">${escapeHtml(state.db.now || '—')}</b></div>
       <div class="create-form-row">
         <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAddHours" type="button">+4h</button>
         <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAdd1Day" type="button">+1d</button>
@@ -480,62 +495,62 @@ async function renderAdmin() {
     </div>`;
   }
 
-  html += `<details class="card admin-collapse">
-    <summary>⚙️ API 设置与 Demo 控制台（${demoOn ? 'Demo 开启' : '真实 GAS'}） <span>▼</span></summary>
+  html += `<details id="adminSettingsDetails" class="card admin-collapse"${settingsOpen ? ' open' : ''}>
+    <summary>${escapeHtml(t('admin.settingsSummary', { mode: demoOn ? t('admin.modeDemo') : t('admin.modeReal') }))} <span>▼</span></summary>
     <div style="margin-top:12px;">
-      <p class="hint">部署 → 网页应用 → 任何人可访问，复制执行地址。</p>
+      <p class="hint">${escapeHtml(t('admin.apiHint'))}</p>
       <div class="create-form-row">
         <input id="adminApiUrlInput" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;">
-        <button class="btn primary" id="btnSaveAdminApi" type="button">保存设置</button>
+        <button class="btn primary" id="btnSaveAdminApi" type="button">${escapeHtml(t('admin.saveSettings'))}</button>
       </div>
       <hr style="border:none;border-top:1px solid var(--line);margin:14px 0;">
-      <p class="hint">Demo 状态：<b>${demoOn ? '已开启（本地模拟）' : '已关闭'}</b></p>
+      <p class="hint">${escapeHtml(t('admin.demoStatus'))}<b>${escapeHtml(demoOn ? t('admin.demoOn') : t('admin.demoOff'))}</b></p>
       <div class="create-form-row">
         <button class="btn ${demoOn ? 'danger' : 'primary'}" id="btnToggleDemo" type="button">
-          ${demoOn ? '关闭 Demo' : '开启 Demo'}
+          ${escapeHtml(demoOn ? t('admin.demoDisable') : t('admin.demoEnable'))}
         </button>
-        ${demoOn ? `<button class="btn" id="btnResetDemo" type="button">重置 Demo 数据</button>` : ''}
+        ${demoOn ? `<button class="btn" id="btnResetDemo" type="button">${escapeHtml(t('admin.demoReset'))}</button>` : ''}
       </div>
       ${demoOn ? `
         <div class="create-form-row" style="margin-top:10px;">
-          <input id="demoJumpTime" placeholder="指定时间 如 2026-12-24 15:35:00" style="flex:1;min-width:200px;">
-          <button class="btn" id="btnJumpTime" type="button">跳转时间</button>
+          <input id="demoJumpTime" placeholder="${escapeHtml(t('admin.demoJumpPlaceholder'))}" style="flex:1;min-width:200px;">
+          <button class="btn" id="btnJumpTime" type="button">${escapeHtml(t('admin.demoJumpBtn'))}</button>
         </div>
         <div style="margin-top:10px;">
-          <div class="hint" style="margin-bottom:6px;">Demo 生成的用户（可一键删除）：</div>
+          <div class="hint" style="margin-bottom:6px;">${escapeHtml(t('admin.demoUsersTitle'))}</div>
           ${demoUsers.length ? demoUsers.map(uid => `
             <div class="roster-cell" style="margin-bottom:6px;">
-              <span><b>${escapeHtml(uid)}</b>${state.currentUser === uid ? ' <span class="pill pill-open">当前使用中</span>' : ''}</span>
-              <button class="btn danger btn-del-demo-user" style="padding:4px 8px;font-size:11px;" data-uid="${escapeHtml(uid)}" type="button">删除</button>
+              <span><b>${escapeHtml(uid)}</b>${state.currentUser === uid ? ` <span class="pill pill-open">${escapeHtml(t('admin.demoUserCurrent'))}</span>` : ''}</span>
+              <button class="btn danger btn-del-demo-user" style="padding:4px 8px;font-size:11px;" data-uid="${escapeHtml(uid)}" type="button">${escapeHtml(t('common.delete'))}</button>
             </div>
-          `).join('') : '<p class="hint">暂无生成的 Demo 用户。</p>'}
+          `).join('') : `<p class="hint">${escapeHtml(t('admin.demoUsersEmpty'))}</p>`}
         </div>
       ` : ''}
     </div>
   </details>`;
 
   html += `<div class="card create-box">
-    <h3 style="margin:0 0 12px;">➕ 创建活动</h3>
+    <h3 style="margin:0 0 12px;">${escapeHtml(t('admin.createHeading'))}</h3>
     <div class="create-form-grid">
       <div class="edit-field">
-        <label for="newLocation">活动地点</label>
-        <input id="newLocation" placeholder="请输入活动场馆/地点（如：蕨市立東中学校）" value="${escapeHtml(FORM_DRAFT.location)}">
+        <label for="newLocation">${escapeHtml(t('admin.field.location'))}</label>
+        <input id="newLocation" placeholder="${escapeHtml(t('admin.field.locationPlaceholder'))}" value="${escapeHtml(FORM_DRAFT.location)}">
       </div>
       <div class="edit-field">
-        <label for="newCapMin">人数设置（默认最低 ${DEFAULT_MIN_CAPACITY} 名成团）</label>
+        <label for="newCapMin">${escapeHtml(t('admin.field.capRange', { min: DEFAULT_MIN_CAPACITY }))}</label>
         <div class="range-pair-row">
-          <input id="newCapMin" type="number" min="0" placeholder="最低成团（默认10）" value="${escapeHtml(FORM_DRAFT.capMin)}">
+          <input id="newCapMin" type="number" min="0" placeholder="${escapeHtml(t('admin.field.capMinPlaceholder', { min: DEFAULT_MIN_CAPACITY }))}" value="${escapeHtml(FORM_DRAFT.capMin)}">
           <span class="range-sep">~</span>
-          <input id="newCapMax" type="number" min="1" placeholder="最多人数" value="${escapeHtml(FORM_DRAFT.capMax)}">
-          <span class="range-unit">名</span>
+          <input id="newCapMax" type="number" min="1" placeholder="${escapeHtml(t('admin.field.capMaxPlaceholder'))}" value="${escapeHtml(FORM_DRAFT.capMax)}">
+          <span class="range-unit">${escapeHtml(t('admin.field.capUnit'))}</span>
         </div>
       </div>
       <div class="edit-field">
-        <label for="newDate">活动日期</label>
+        <label for="newDate">${escapeHtml(t('admin.field.date'))}</label>
         <input id="newDate" type="date" value="${escapeHtml(FORM_DRAFT.date)}">
       </div>
       <div class="edit-field">
-        <label>活动时间</label>
+        <label>${escapeHtml(t('admin.field.time'))}</label>
         <div class="range-pair-row">
           <input id="newStart" type="time" value="${escapeHtml(FORM_DRAFT.startTime)}">
           <span class="range-sep">~</span>
@@ -543,33 +558,33 @@ async function renderAdmin() {
         </div>
       </div>
       <div class="edit-field">
-        <label for="newCutoff">成团判定时间（默认 15:30，不足最低人数则中止）</label>
+        <label for="newCutoff">${escapeHtml(t('admin.field.cutoff', { time: DEFAULT_CUTOFF_TIME }))}</label>
         <input id="newCutoff" type="time" value="${escapeHtml(FORM_DRAFT.cutoffTime)}">
       </div>
       <div class="edit-field">
-        <label>特殊日子</label>
+        <label>${escapeHtml(t('admin.field.specialDay'))}</label>
         <div class="special-days-row">
           <label class="special-chip ${FORM_DRAFT.specialDay === 'halloween' ? 'is-checked' : ''}">
-            <input type="checkbox" class="special-day-cb" value="halloween"> 万圣节
+            <input type="checkbox" class="special-day-cb" value="halloween"> ${escapeHtml(t('admin.special.halloween'))}
           </label>
           <label class="special-chip ${FORM_DRAFT.specialDay === 'christmas' ? 'is-checked' : ''}">
-            <input type="checkbox" class="special-day-cb" value="christmas"> 圣诞节
+            <input type="checkbox" class="special-day-cb" value="christmas"> ${escapeHtml(t('admin.special.christmas'))}
           </label>
           <label class="special-chip ${FORM_DRAFT.specialDay === 'basketball_birthday' ? 'is-checked' : ''}">
-            <input type="checkbox" class="special-day-cb" value="basketball_birthday"> 篮球生日
+            <input type="checkbox" class="special-day-cb" value="basketball_birthday"> ${escapeHtml(t('admin.special.basketball_birthday'))}
           </label>
         </div>
       </div>
       <div class="edit-field">
-        <label for="newNote">活动说明 / 备注</label>
-        <textarea id="newNote" rows="3" placeholder="活动说明 / 备注文案" style="resize:vertical;">${escapeHtml(FORM_DRAFT.note)}</textarea>
+        <label for="newNote">${escapeHtml(t('admin.field.note'))}</label>
+        <textarea id="newNote" rows="3" placeholder="${escapeHtml(t('admin.field.notePlaceholder'))}" style="resize:vertical;">${escapeHtml(FORM_DRAFT.note)}</textarea>
       </div>
-      <button id="btnCreate" class="btn primary" type="button">创建活动</button>
+      <button id="btnCreate" class="btn primary" type="button">${escapeHtml(t('admin.btnCreate'))}</button>
     </div>
   </div>`;
 
   if (!state.db.acts.length) {
-    html += '<p class="empty">还没有活动。</p>';
+    html += `<p class="empty">${escapeHtml(t('admin.emptyAll'))}</p>`;
   } else {
     const upcoming = [];
     const past = [];
@@ -579,9 +594,9 @@ async function renderAdmin() {
       else upcoming.push({ act, phase });
     });
 
-    html += '<h2>活动列表</h2>';
+    html += `<h2>${escapeHtml(t('admin.listHeading'))}</h2>`;
     if (!upcoming.length) {
-      html += '<p class="empty">当前没有进行中或即将开始的活动。</p>';
+      html += `<p class="empty">${escapeHtml(t('admin.emptyUpcoming'))}</p>`;
     } else {
       upcoming.forEach(({ act, phase }) => {
         html += renderAdminActivityCard(act, cache, phase, false);
@@ -591,7 +606,7 @@ async function renderAdmin() {
     if (past.length) {
       html += `<div style="margin-top:20px;">
         <button type="button" class="roster-toggle" id="btnTogglePast">
-          <span>过去活动（${past.length}）</span>
+          <span>${escapeHtml(t('admin.pastToggle', { count: past.length }))}</span>
           <span>${PAST_EXPANDED ? '▲' : '▼'}</span>
         </button>
         <div id="pastActivitiesWrap" style="display:${PAST_EXPANDED ? 'block' : 'none'};margin-top:10px;">
@@ -601,9 +616,9 @@ async function renderAdmin() {
     }
   }
 
-  html += '<h2>黑名单</h2>';
+  html += `<h2>${escapeHtml(t('admin.blHeading'))}</h2>`;
   if (!state.db.bl.length) {
-    html += '<p class="empty">当前没有黑名单用户。</p>';
+    html += `<p class="empty">${escapeHtml(t('admin.blEmpty'))}</p>`;
   } else {
     html += '<div class="card"><div class="roster-grid">';
     state.db.bl.forEach(b => {
@@ -612,15 +627,19 @@ async function renderAdmin() {
         <div style="min-width:0;">
           <b title="${escapeHtml(b.userId)}">${escapeHtml(displayUserName(b.userId))}</b>
           <div class="hint">${escapeHtml(b.until)}</div>
-          ${active ? '<span class="pill pill-danger">生效中</span>' : '<span class="pill pill-ended">已过期</span>'}
+          ${active ? `<span class="pill pill-danger">${escapeHtml(t('admin.blActive'))}</span>` : `<span class="pill pill-ended">${escapeHtml(t('admin.blExpired'))}</span>`}
         </div>
-        <button class="btn" style="padding:4px 8px;font-size:11px;" data-rmbl="${escapeHtml(b.userId)}" type="button">移除</button>
+        <button class="btn" style="padding:4px 8px;font-size:11px;" data-rmbl="${escapeHtml(b.userId)}" type="button">${escapeHtml(t('admin.btnRemoveBl'))}</button>
       </div>`;
     });
     html += '</div></div>';
   }
 
   app.innerHTML = html;
+
+  document.getElementById('adminSettingsDetails')?.addEventListener('toggle', (e) => {
+    settingsOpen = e.currentTarget.open;
+  });
 
   document.getElementById('btnTogglePast')?.addEventListener('click', () => {
     PAST_EXPANDED = !PAST_EXPANDED;
@@ -630,14 +649,14 @@ async function renderAdmin() {
   document.getElementById('btnSaveAdminApi')?.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
       const v = (document.getElementById('adminApiUrlInput')?.value || '').trim();
-      if (!v) { toast('URL 不能为空', true); return; }
+      if (!v) { toast(t('admin.apiUrlEmpty'), true); return; }
       localStorage.setItem(CONFIG.API_KEY, v);
       state.apiUrl = v;
-      toast('已保存 API 设置');
+      toast(t('admin.apiSaved'));
       await loadState();
       saveStateCache(state.db);
       await renderAdmin();
-    }, '正在保存设置…');
+    }, t('admin.loadingSaveSettings'));
   });
 
   document.getElementById('btnToggleDemo')?.addEventListener('click', async (e) => {
@@ -645,11 +664,11 @@ async function renderAdmin() {
       setDemoEnabled(!isDemoEnabled());
       syncDemoTransport();
       renderHeader('admin', { showUserBar: false });
-      toast(isDemoEnabled() ? '已开启 Demo 模式' : '已关闭 Demo 模式');
+      toast(isDemoEnabled() ? t('admin.demoEnabledToast') : t('admin.demoDisabledToast'));
       await loadState();
       saveStateCache(state.db);
       await renderAdmin();
-    }, '正在切换模式…');
+    }, t('admin.loadingSwitchMode'));
   });
 
   document.getElementById('btnAddHours')?.addEventListener('click', async () => {
@@ -680,9 +699,9 @@ async function renderAdmin() {
   document.getElementById('btnResetDemo')?.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
       resetDemoDb();
-      toast('已重置 Demo 数据');
+      toast(t('admin.demoResetDone'));
       await renderAdmin();
-    }, '正在重置数据…');
+    }, t('admin.loadingReset'));
   });
 
   app.querySelectorAll('.btn-del-demo-user').forEach(btn => {
@@ -693,7 +712,7 @@ async function renderAdmin() {
         await loadState();
         saveStateCache(state.db);
         await renderAdmin();
-      }, '正在删除用户…');
+      }, t('admin.loadingDelUser'));
     });
   });
 
@@ -770,27 +789,27 @@ async function renderAdmin() {
     const capacity = Number(capMaxRaw || 0);
 
     const errors = [];
-    if (!loc) errors.push([locEl, '请填写活动地点']);
+    if (!loc) errors.push([locEl, t('admin.val.locationRequired')]);
     if (!capMaxRaw) {
-      errors.push([capMaxEl, '请填写人数上限']);
+      errors.push([capMaxEl, t('admin.val.capMaxRequired')]);
     } else if (capacity <= 0) {
-      errors.push([capMaxEl, '人数上限必须大于 0']);
+      errors.push([capMaxEl, t('admin.val.capMaxPositive')]);
     }
     if (isNaN(minCapacity) || minCapacity < 0) {
-      errors.push([capMinEl, '最低成团人数不能为负数']);
+      errors.push([capMinEl, t('admin.val.capMinNegative')]);
     } else if (capacity > 0 && minCapacity > capacity) {
-      errors.push([capMinEl, '最低成团人数不能大于人数上限']);
+      errors.push([capMinEl, t('admin.val.capMinGtMax')]);
       capMaxEl?.classList.add('is-invalid');
     }
-    if (!dateStr) errors.push([dateEl, '请选择活动日期']);
-    if (!startTime) errors.push([startEl, '请选择开始时间']);
-    if (!endTime) errors.push([endEl, '请选择结束时间']);
-    if (!/^\d{2}:\d{2}$/.test(cutoffTime)) errors.push([cutoffEl, '请选择有效的成团判定时间']);
+    if (!dateStr) errors.push([dateEl, t('admin.val.dateRequired')]);
+    if (!startTime) errors.push([startEl, t('admin.val.startRequired')]);
+    if (!endTime) errors.push([endEl, t('admin.val.endRequired')]);
+    if (!/^\d{2}:\d{2}$/.test(cutoffTime)) errors.push([cutoffEl, t('admin.val.cutoffInvalid')]);
 
     if (errors.length) {
       errors.forEach(([el, msg]) => markFieldError(el, msg));
       const [firstEl, firstMsg] = errors[0];
-      toast(errors.length > 1 ? `还有 ${errors.length} 项必填内容未完善：${firstMsg}` : firstMsg, true);
+      toast(errors.length > 1 ? t('admin.val.multiError', { count: errors.length, first: firstMsg }) : firstMsg, true);
       firstEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       firstEl?.focus({ preventScroll: true });
       return;
@@ -847,12 +866,12 @@ async function renderAdmin() {
       const cutoffTime = normalizeTimeStr(document.getElementById('edit_cutoff_' + id)?.value, DEFAULT_CUTOFF_TIME);
       const note = (document.getElementById('edit_note_' + id)?.value || '').trim();
 
-      if (!loc || !startDate || !startTime) { toast('请填写活动地点、活动日期和开始时间', true); return; }
+      if (!loc || !startDate || !startTime) { toast(t('admin.val.editRequired'), true); return; }
       const capacity = Number(capRaw || 0);
-      if (!capacity) { toast('请填写有效的人数上限', true); return; }
+      if (!capacity) { toast(t('admin.val.editCapInvalid'), true); return; }
       const minCapacity = minCapRaw === '' ? DEFAULT_MIN_CAPACITY : Number(minCapRaw);
       if (minCapacity > capacity) {
-        toast('成团最低人数不能大于人数上限', true);
+        toast(t('admin.val.capMinGtMax'), true);
         return;
       }
 
@@ -894,14 +913,14 @@ async function renderAdmin() {
         EDITING.delete(id);
         await renderAdmin();
       }
-    }, '正在保存修改…');
+    }, t('admin.loadingSaveEdit'));
   }));
   app.querySelectorAll('[data-cancel-act]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
       const r = await api('cancel', { actId: Number(b.dataset.cancelAct), uid: b.dataset.uid });
       toast(r.msg, !r.ok);
       if (r.ok) { await syncAfterWrite(r); await renderAdmin(); }
-    }, '正在取消报名…');
+    }, t('admin.loadingCancelReg'));
   }));
   app.querySelectorAll('[data-reserve]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
@@ -909,20 +928,20 @@ async function renderAdmin() {
       const act = state.db.acts.find(a => a.id === actId);
       const phase = act ? getActivityPhase(act) : 'OPEN';
       if (phase === 'ENDED') {
-        toast('活动已结束，无法操作', true);
+        toast(t('admin.reserveEnded'), true);
         return;
       }
       if (phase === 'ABORTED') {
-        toast('活动已中止，无法操作', true);
+        toast(t('admin.reserveAborted'), true);
         return;
       }
       const uid = (document.getElementById('reserve_' + actId)?.value || '').trim();
-      if (!uid) { toast('请输入用户名', true); return; }
+      if (!uid) { toast(t('admin.reserveUidRequired'), true); return; }
 
       const isFull = act && occupied(actId) >= Number(act.capacity || 0);
       let toWaitlist = false;
       if (isFull) {
-        const ok = confirm('当前名额已满，继续添加预留将加入候补队列，是否确认？');
+        const ok = confirm(t('admin.reserveWaitlistConfirm'));
         if (!ok) return;
         toWaitlist = true;
       }
@@ -930,22 +949,38 @@ async function renderAdmin() {
       const r = await api('reserve', { actId, uid, toWaitlist });
       toast(r.msg, !r.ok);
       if (r.ok) { await syncAfterWrite(r); await renderAdmin(); }
-    }, '正在预留名额…');
+    }, t('admin.loadingReserve'));
   }));
   app.querySelectorAll('[data-rmbl]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
       const r = await api('removeBlacklist', { uid: b.dataset.rmbl });
       toast(r.msg, !r.ok);
       if (r.ok) { await syncAfterWrite(r); await renderAdmin(); }
-    }, '正在移除黑名单…');
+    }, t('admin.loadingRemoveBl'));
   }));
 }
 
-initPage('admin', async () => {
-  if (!ensureAdminAuth()) {
-    document.getElementById('app').innerHTML = '<p class="empty">未通过管理员验证。</p>';
+applyStaticTexts();
+document.addEventListener('bot:langchange', () => {
+  applyStaticTexts();
+  if (!pageReady) return;
+  if (!adminAuthed) {
+    document.getElementById('app').innerHTML = `<p class="empty">${escapeHtml(t('admin.auth.failedPage'))}</p>`;
     return;
   }
+  renderAdmin();
+  if (PENDING_CREATE_DRAFT) openCreatePreviewSheet(PENDING_CREATE_DRAFT);
+  if (PENDING_DELETE_ACT) openDeleteConfirmSheet(PENDING_DELETE_ACT);
+});
+
+initPage('admin', async () => {
+  pageReady = true;
+  if (!ensureAdminAuth()) {
+    adminAuthed = false;
+    document.getElementById('app').innerHTML = `<p class="empty">${escapeHtml(t('admin.auth.failedPage'))}</p>`;
+    return;
+  }
+  adminAuthed = true;
   const cached = loadStateCache();
   if (cached?.acts?.length) {
     await renderAdmin();

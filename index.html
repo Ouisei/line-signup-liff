@@ -41,6 +41,7 @@ import {
   statusBadge, quotaHtml, nowDate, parse, api, toast, loadState, initPage
 } from './assets/app.js';
 import { withLoading, skeletonHtml } from './assets/ui.js';
+import { t } from './assets/i18n.js';
 import { readNotesCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 
@@ -48,6 +49,7 @@ const EXPANDED_PARTICIPANTS = new Set();
 let PAST_EXPANDED = false;
 let pendingCancelActId = null;
 let lastCancelTrigger = null;
+let pageReady = false;
 
 const DEFAULT_MIN_CAPACITY = 10;
 const DEFAULT_CUTOFF_TIME = '15:30';
@@ -77,7 +79,29 @@ function getActivityCutoffDate(act) {
 
 function formatCardTitleWithoutMinCap(act) {
   const raw = String(act.title || '');
-  return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, ' 定员$1名').trim();
+  return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, (_, max) => t('title.capacity', { max })).trim();
+}
+
+function updateCancelSheetText() {
+  if (pendingCancelActId == null) return;
+  const act = state.db.acts.find(a => a.id === pendingCancelActId);
+  if (!act) return;
+  const late = isPastCutoff(act);
+  const title = formatCardTitleWithoutMinCap(act);
+  document.getElementById('cancelSheetDesc').textContent = late
+    ? t('user.cancelSheet.descLate', { title })
+    : t('user.cancelSheet.descNormal', { title });
+}
+
+function applyStaticTexts() {
+  document.title = t('page.user.title');
+  const titleEl = document.getElementById('cancelSheetTitle');
+  if (titleEl) titleEl.textContent = t('user.cancelSheet.title');
+  const dismissEl = document.getElementById('cancelSheetDismiss');
+  if (dismissEl) dismissEl.textContent = t('user.cancelSheet.keep');
+  const confirmEl = document.getElementById('cancelSheetConfirm');
+  if (confirmEl) confirmEl.textContent = t('user.cancelSheet.confirm');
+  if (pendingCancelActId != null) updateCancelSheetText();
 }
 
 function getActivityRange(act) {
@@ -132,12 +156,12 @@ function renderMyStatusBar(upcoming, uid) {
     if (!reg || !CONFIG.ACTIVE.includes(reg.status)) return;
     const pos = reg.status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq) : 0;
     const labelMap = {
-      RESERVED: '预留',
-      CONFIRMED: '已确认',
-      PENDING_CONTACT: '待确认',
-      WAITLIST: pos ? `候补#${pos}` : '候补'
+      RESERVED: t('status.short.RESERVED'),
+      CONFIRMED: t('status.short.CONFIRMED'),
+      PENDING_CONTACT: t('status.short.PENDING_CONTACT'),
+      WAITLIST: pos ? t('status.short.WAITLIST_POS', { pos }) : t('status.short.WAITLIST')
     };
-    const suffix = phase === 'ABORTED' ? ' · 已中止' : '';
+    const suffix = phase === 'ABORTED' ? t('user.abortedSuffix') : '';
     mine.push({
       actId: act.id,
       text: `${getActivityDatePart(act)} ${labelMap[reg.status] || reg.status}${suffix}`
@@ -148,7 +172,7 @@ function renderMyStatusBar(upcoming, uid) {
     return `<div class="my-status-sticky">
       <div style="display:flex;align-items:center;gap:8px;font-size:13px;">
         <span class="my-status-dot"></span>
-        <span>我的状态：当前暂无进行中报名</span>
+        <span>${escapeHtml(t('user.myStatusEmpty'))}</span>
       </div>
     </div>`;
   }
@@ -156,7 +180,7 @@ function renderMyStatusBar(upcoming, uid) {
   return `<div class="my-status-sticky">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;">
       <span class="my-status-dot"></span>
-      <span>我的状态：</span>
+      <span>${escapeHtml(t('user.myStatusLabel'))}</span>
       ${mine.map(m => `<button type="button" class="chip is-me" data-jump-act="${m.actId}" style="cursor:pointer;">${escapeHtml(m.text)}</button>`).join('')}
     </div>
   </div>`;
@@ -169,10 +193,10 @@ function renderRosterPanel(act, rows, expanded) {
   const waitlist = rows.filter(r => r.status === 'WAITLIST');
 
   const statusMeta = {
-    RESERVED: { cls: 'is-reserved', label: '预留' },
-    CONFIRMED: { cls: 'is-confirmed', label: '已确认' },
-    PENDING_CONTACT: { cls: 'is-pending', label: '待确认' },
-    WAITLIST: { cls: 'is-wait', label: '候补' }
+    RESERVED: { cls: 'is-reserved', label: t('status.short.RESERVED') },
+    CONFIRMED: { cls: 'is-confirmed', label: t('status.short.CONFIRMED') },
+    PENDING_CONTACT: { cls: 'is-pending', label: t('status.short.PENDING_CONTACT') },
+    WAITLIST: { cls: 'is-wait', label: t('status.short.WAITLIST') }
   };
 
   const renderCell = (r, isWait) => {
@@ -189,10 +213,10 @@ function renderRosterPanel(act, rows, expanded) {
   };
 
   return `<div class="roster-panel">
-    <div class="roster-section-title">正选 / 占座（${seated.length}）</div>
-    <div class="roster-grid">${seated.map(r => renderCell(r, false)).join('') || '<span class="sub">暂无</span>'}</div>
+    <div class="roster-section-title">${escapeHtml(t('roster.seatedTitle', { count: seated.length }))}</div>
+    <div class="roster-grid">${seated.map(r => renderCell(r, false)).join('') || `<span class="sub">${escapeHtml(t('common.none'))}</span>`}</div>
     ${waitlist.length ? `
-      <div class="roster-section-title" style="margin-top:10px;">候补队列（${waitlist.length}）</div>
+      <div class="roster-section-title" style="margin-top:10px;">${escapeHtml(t('roster.waitlistTitle', { count: waitlist.length }))}</div>
       <div class="roster-grid">${waitlist.map(r => renderCell(r, true)).join('')}</div>
     ` : ''}
   </div>`;
@@ -216,26 +240,26 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
 
   let actionHtml = '';
   if (phase === 'ENDED') {
-    actionHtml = `<button class="btn btn-status-locked" type="button" disabled>終了</button>`;
+    actionHtml = `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.ENDED'))}</button>`;
   } else if (phase === 'ABORTED') {
-    actionHtml = `<button class="btn danger" type="button" disabled>已中止（未达最低成团人数）</button>`;
+    actionHtml = `<button class="btn danger" type="button" disabled>${escapeHtml(t('user.btnAborted'))}</button>`;
   } else if (!active) {
     if (phase === 'DEADLINE') {
-      actionHtml = `<button class="btn btn-status-locked" type="button" disabled>締切</button>`;
+      actionHtml = `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.DEADLINE'))}</button>`;
     } else {
       actionHtml = `
-        <button class="btn primary" data-join="${act.id}" type="button">参加</button>
+        <button class="btn primary" data-join="${act.id}" type="button">${escapeHtml(t('user.btnJoin'))}</button>
         <label class="unreachable-toggle">
-          <input type="checkbox" id="unreachable_${act.id}"> 无法联系
+          <input type="checkbox" id="unreachable_${act.id}"> ${escapeHtml(t('user.unreachable'))}
         </label>
       `;
     }
   } else {
     const btns = [];
     if (status === 'PENDING_CONTACT') {
-      btns.push(`<button style="flex:1;" class="btn ok" data-action="confirm" data-act="${act.id}" type="button">确认参加</button>`);
+      btns.push(`<button style="flex:1;" class="btn ok" data-action="confirm" data-act="${act.id}" type="button">${escapeHtml(t('user.btnConfirm'))}</button>`);
     }
-    btns.push(`<button style="flex:1;" class="btn danger" data-open-cancel="${act.id}" type="button">取消报名</button>`);
+    btns.push(`<button style="flex:1;" class="btn danger" data-open-cancel="${act.id}" type="button">${escapeHtml(t('user.btnCancel'))}</button>`);
     actionHtml = `${btns.join('')}`;
   }
 
@@ -249,7 +273,7 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
   const participantsHtml = participantRows.length
     ? `<div style="margin-top:6px;">
          <button type="button" class="roster-toggle" style="margin-top:0;" data-toggle-participants="${act.id}">
-           <span>参加者一览（${participantRows.length}）</span>
+           <span>${escapeHtml(t('roster.toggle', { count: participantRows.length }))}</span>
            <span>${isParticipantsExpanded ? '▲' : '▼'}</span>
          </button>
          ${renderRosterPanel(act, participantRows, isParticipantsExpanded)}
@@ -259,16 +283,16 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
   const datePart = getActivityDatePart(act);
   const { cutoffTime } = getActivityCutoffDate(act);
   const phaseBadge = phase === 'ENDED'
-    ? '<span class="pill pill-ended">終了</span>'
+    ? `<span class="pill pill-ended">${escapeHtml(t('phase.ENDED'))}</span>`
     : phase === 'ABORTED'
-      ? '<span class="pill pill-danger">中止</span>'
+      ? `<span class="pill pill-danger">${escapeHtml(t('phase.ABORTED'))}</span>`
       : phase === 'DEADLINE'
-        ? '<span class="pill pill-deadline">締切</span>'
-        : '<span class="pill pill-open">报名中</span>';
+        ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
+        : `<span class="pill pill-open">${escapeHtml(t('phase.OPEN'))}</span>`;
 
-  const myBadge = active ? `<div style="margin-top:4px;">我的状态：${statusBadge(status, pos)}</div>` : '';
+  const myBadge = active ? `<div style="margin-top:4px;">${escapeHtml(t('user.myStatusLabel'))}${statusBadge(status, pos)}</div>` : '';
   const abortHint = phase === 'ABORTED'
-    ? `<div class="note-box" style="border-color:#fecaca;background:var(--danger-bg);color:var(--danger-text);">已过成团判定时间（${escapeHtml(cutoffTime)}）且报名人数未达标，本场已中止。</div>`
+    ? `<div class="note-box" style="border-color:#fecaca;background:var(--danger-bg);color:var(--danger-text);">${escapeHtml(t('user.abortHint', { time: cutoffTime }))}</div>`
     : '';
 
   return `<div id="act_${act.id}" class="card ${isPast ? 'is-past' : ''}">
@@ -278,9 +302,9 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
         <div class="pill-row">${phaseBadge}</div>
       </div>
       <div class="pill-row">
-        <span class="pill pill-danger">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span>
-        <span class="pill pill-warn">成团判定 ${escapeHtml(cutoffTime)}</span>
-        ${waitCount ? `<span class="pill pill-warn">候补 ${waitCount} 人</span>` : ''}
+        <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
+        <span class="pill pill-warn">${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
+        ${waitCount ? `<span class="pill pill-warn">${escapeHtml(t('user.waitCountPill', { count: waitCount }))}</span>` : ''}
       </div>
       <div class="meta">${quotaHtml(act)}</div>
       ${myBadge}
@@ -297,11 +321,7 @@ function openCancelSheet(actId, triggerEl = null) {
   if (!act) return;
   pendingCancelActId = actId;
   lastCancelTrigger = triggerEl || document.activeElement;
-  const late = isPastCutoff(act);
-  const title = formatCardTitleWithoutMinCap(act);
-  document.getElementById('cancelSheetDesc').textContent = late
-    ? `「${title}」已过当日 18:30 截止时间，取消后可能触发黑名单规则，确认取消吗？`
-    : `「${title}」仍在取消截止前，确认取消报名吗？`;
+  applyStaticTexts();
   const sheet = document.getElementById('cancelSheet');
   sheet.inert = false;
   sheet.setAttribute('aria-hidden', 'false');
@@ -332,7 +352,7 @@ async function renderUser() {
   if (!state.db.acts.length) {
     const cached = loadStateCache();
     if (!cached || !Array.isArray(cached.acts) || !cached.acts.length) {
-      app.innerHTML = '<p class="empty">还没有活动，请联系管理员创建。</p>';
+      app.innerHTML = `<p class="empty">${escapeHtml(t('user.emptyAll'))}</p>`;
       return;
     }
   }
@@ -348,9 +368,9 @@ async function renderUser() {
   });
 
   let html = renderMyStatusBar(upcoming, uid);
-  html += '<h2>活动列表</h2>';
+  html += `<h2>${escapeHtml(t('user.heading'))}</h2>`;
   if (!upcoming.length) {
-    html += '<p class="empty">当前没有进行中或即将开始的活动。</p>';
+    html += `<p class="empty">${escapeHtml(t('user.emptyUpcoming'))}</p>`;
   } else {
     upcoming.forEach(({ act, phase }) => {
       html += renderActivityCard(act, uid, cache, phase, false);
@@ -360,7 +380,7 @@ async function renderUser() {
   if (past.length) {
     html += `<div style="margin-top:20px;">
       <button type="button" class="roster-toggle" id="btnTogglePast">
-        <span>过去活动（${past.length}）</span>
+        <span>${escapeHtml(t('user.pastToggle', { count: past.length }))}</span>
         <span>${PAST_EXPANDED ? '▲' : '▼'}</span>
       </button>
       <div id="pastActivitiesWrap" style="display:${PAST_EXPANDED ? 'block' : 'none'};margin-top:10px;">
@@ -397,7 +417,7 @@ async function renderUser() {
       const actId = Number(btn.dataset.join);
       const act = state.db.acts.find(a => a.id === actId);
       if (act && getActivityPhase(act) === 'ABORTED') {
-        toast('活动已中止，无法报名', true);
+        toast(t('user.abortedToast'), true);
         return;
       }
       btn.disabled = true;
@@ -412,7 +432,7 @@ async function renderUser() {
           });
           toast(r.msg, !r.ok);
           if (r.ok) { await syncAfterWrite(r); await renderUser(); }
-        }, '正在提交报名…');
+        }, t('user.loadingSignup'));
       } finally {
         btn.disabled = false;
       }
@@ -432,7 +452,7 @@ async function renderUser() {
           const r = await api(btn.dataset.action, { actId: Number(btn.dataset.act), uid: state.currentUser });
           toast(r.msg, !r.ok);
           if (r.ok) { await syncAfterWrite(r); await renderUser(); }
-        }, '正在确认参加…');
+        }, t('user.loadingConfirm'));
       } finally {
         btn.disabled = false;
       }
@@ -452,11 +472,19 @@ document.getElementById('cancelSheetConfirm').addEventListener('click', async ()
     const r = await api('cancel', { actId, uid: state.currentUser });
     toast(r.msg, !r.ok);
     if (r.ok) { await syncAfterWrite(r); await renderUser(); }
-  }, '正在取消报名…');
+  }, t('user.loadingCancel'));
 });
 
-document.addEventListener('bot:userchange', renderUser);
+applyStaticTexts();
+document.addEventListener('bot:userchange', () => {
+  if (pageReady) renderUser();
+});
+document.addEventListener('bot:langchange', () => {
+  applyStaticTexts();
+  if (pageReady) renderUser();
+});
 initPage('user', async () => {
+  pageReady = true;
   const cached = loadStateCache();
   if (cached?.acts?.length) {
     await renderUser();

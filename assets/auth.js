@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { toast } from './ui.js';
+import { t } from './i18n.js';
 
 export async function liffAutoLogin() {
   if (!CONFIG.LIFF_ID || !window.liff) return { mode: 'fallback' };
@@ -22,9 +23,9 @@ export async function liffAutoLogin() {
 
 export function ensureAdminAuth() {
   if (sessionStorage.getItem(CONFIG.ADMIN_AUTH_KEY) === '1') return true;
-  const pwd = prompt('请输入管理员密码');
+  const pwd = prompt(t('admin.auth.prompt'));
   if (pwd !== CONFIG.ADMIN_PASSWORD) {
-    toast('密码错误或已取消', true);
+    toast(t('admin.auth.failedToast'), true);
     return false;
   }
   sessionStorage.setItem(CONFIG.ADMIN_AUTH_KEY, '1');

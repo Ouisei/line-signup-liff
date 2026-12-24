@@ -1,6 +1,7 @@
 import { CONFIG, state } from './config.js';
 import { escapeHtml, nowDate, parse } from './format.js';
 import { isDemoEnabled, createOrSwitchDemoUser } from './demo.js';
+import { getLang, setLang, SUPPORTED_LANGS, t } from './i18n.js';
 
 let toastTimer = null;
 let globalLoadingCount = 0;
@@ -36,18 +37,18 @@ function ensureGlobalLoadingEl() {
     el.setAttribute('aria-hidden', 'true');
     el.innerHTML = `<div class="global-loading-box" role="status" aria-live="polite">
       <div class="global-loading-spinner"></div>
-      <div id="globalLoadingText">处理中…</div>
+      <div id="globalLoadingText">${escapeHtml(t('common.processing'))}</div>
     </div>`;
     document.body.appendChild(el);
   }
   return el;
 }
 
-export function showGlobalLoading(text = '处理中…') {
+export function showGlobalLoading(text = null) {
   globalLoadingCount += 1;
   const el = ensureGlobalLoadingEl();
   const textEl = document.getElementById('globalLoadingText');
-  if (textEl) textEl.textContent = text;
+  if (textEl) textEl.textContent = text ?? t('common.processing');
   el.classList.add('is-open');
   el.setAttribute('aria-hidden', 'false');
 }
@@ -63,8 +64,8 @@ export function hideGlobalLoading() {
   }
 }
 
-export async function withLoading(fn, text = '处理中…') {
-  showGlobalLoading(text);
+export async function withLoading(fn, text = null) {
+  showGlobalLoading(text ?? t('common.processing'));
   try {
     return await fn();
   } finally {
@@ -74,12 +75,15 @@ export async function withLoading(fn, text = '处理中…') {
 
 export function statusBadge(status, pos) {
   if (!status) return '';
-  if (status === 'WAITLIST') return `<span class="badge b-waitlist">候补第${pos}位</span>`;
+  if (status === 'WAITLIST') {
+    const label = pos ? t('status.WAITLIST_POS', { pos }) : t('status.WAITLIST');
+    return `<span class="badge b-waitlist">${escapeHtml(label)}</span>`;
+  }
   const cls = {
     RESERVED: 'b-reserved', CONFIRMED: 'b-confirmed',
     PENDING_CONTACT: 'b-pending', CANCELLED: 'b-cancelled'
   }[status] || '';
-  return `<span class="badge ${cls}">${CONFIG.STATUS_CN[status]}</span>`;
+  return `<span class="badge ${cls}">${escapeHtml(t(`status.${status}`) || CONFIG.STATUS_CN[status] || status)}</span>`;
 }
 
 export function occupied(actId) {
@@ -109,8 +113,8 @@ export function quotaHtml(act) {
   const pct = cap > 0 ? Math.min(100, Math.round((occ / cap) * 100)) : 0;
   return `
     <div class="quota-head">
-      <span>名额 <b class="${full ? 'full' : ''}">${occ}/${cap}</b>${over ? ' <span class="pill pill-danger">超员</span>' : ''}</span>
-      ${full ? `<span class="wait-badge">候补 ${wl} 人</span>` : ''}
+      <span>${escapeHtml(t('quota.label'))} <b class="${full ? 'full' : ''}">${occ}/${cap}</b>${over ? ` <span class="pill pill-danger">${escapeHtml(t('quota.over'))}</span>` : ''}</span>
+      ${full ? `<span class="wait-badge">${escapeHtml(t('quota.waitlist', { count: wl }))}</span>` : ''}
     </div>
     <div class="quota-track" aria-hidden="true">
       <div class="quota-fill ${full ? 'is-full' : ''}" style="width:${pct}%;"></div>
@@ -126,33 +130,50 @@ export function renderHeader(activePage, options = {}) {
     document.getElementById('header');
   if (!host) return;
 
+  const currentLang = getLang();
+  const langOptionsHtml = SUPPORTED_LANGS.map(code =>
+    `<option value="${code}"${code === currentLang ? ' selected' : ''}>${escapeHtml(t(`lang.${code}`))}</option>`
+  ).join('');
+
   host.innerHTML = `
     <div class="top-bar">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;width:100%;">
         <div>
-          <h1>🏀 报名 Bot</h1>
+          <h1>${escapeHtml(t('nav.brand'))}</h1>
           <nav class="nav" style="margin-top:6px;">
-            <a href="index.html" class="${activePage === 'user' ? 'active' : ''}">活动报名</a>
-            <a href="admin.html" class="${activePage === 'admin' ? 'active' : ''}">管理员后台 🔒</a>
+            <a href="index.html" class="${activePage === 'user' ? 'active' : ''}">${escapeHtml(t('nav.user'))}</a>
+            <a href="admin.html" class="${activePage === 'admin' ? 'active' : ''}">${escapeHtml(t('nav.admin'))}</a>
           </nav>
         </div>
-        ${showDemoSwitcher ? `
-        <div class="demo-bar">
-          <span class="hint" style="color:#cbd5e1;">Demo 切换：</span>
-          <input id="demoUserInput" value="${escapeHtml(state.currentUser)}" placeholder="输入用户ID" style="width:128px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;">
-          <button id="btnDemoSwitch" class="btn" type="button">切换/生成</button>
-        </div>` : ''}
+        <div class="header-controls">
+          <select id="langSelect" class="lang-select" aria-label="${escapeHtml(t('lang.label'))}">
+            ${langOptionsHtml}
+          </select>
+          ${showDemoSwitcher ? `
+          <div class="demo-bar">
+            <span class="hint" style="color:#cbd5e1;">${escapeHtml(t('header.demoSwitch'))}</span>
+            <input id="demoUserInput" value="${escapeHtml(state.currentUser)}" placeholder="${escapeHtml(t('header.demoUserPlaceholder'))}" style="width:128px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;">
+            <button id="btnDemoSwitch" class="btn" type="button">${escapeHtml(t('header.demoSwitchBtn'))}</button>
+          </div>` : ''}
+        </div>
       </div>
       ${showUserBar ? `
       <div class="bar">
-        <div class="user-input">当前用户 <input id="currentUser" value="${escapeHtml(state.currentUser)}"></div>
+        <div class="user-input">${escapeHtml(t('header.currentUser'))} <input id="currentUser" value="${escapeHtml(state.currentUser)}"></div>
       </div>` : ''}
       <div class="time-bar" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;">
-        <span>服务器时间：<b id="nowLabel">—</b></span>
-        <span class="link" id="btnRefresh" style="cursor:pointer;">刷新</span>
+        <span>${escapeHtml(t('header.serverTime'))}<b id="nowLabel">${escapeHtml(state.db.now || '—')}</b></span>
+        <span class="link" id="btnRefresh" style="cursor:pointer;">${escapeHtml(t('common.refresh'))}</span>
       </div>
     </div>
   `;
+
+  const langSelect = document.getElementById('langSelect');
+  langSelect?.addEventListener('change', () => {
+    setLang(langSelect.value);
+    renderHeader(activePage, options);
+    document.getElementById('langSelect')?.focus({ preventScroll: true });
+  });
 
   if (showDemoSwitcher) {
     const input = document.getElementById('demoUserInput');
