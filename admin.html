@@ -354,8 +354,6 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       '19:00'
     );
 
-    const parsedEndDate = String(endRaw).match(/^(\d{4}-\d{2}-\d{2})/);
-    const endDateVal = parsedEndDate ? parsedEndDate[1] : startDateVal;
     const parsedEndTime = String(endRaw).match(/(\d{1,2}:\d{2})/);
     const endTimeVal = normalizeTimeStr(
       parsedEndTime ? parsedEndTime[1] : (timeMatch ? timeMatch[2] : '21:00'),
@@ -368,22 +366,16 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
     html += `<div class="edit-box">
       <div class="create-form-grid">
         <div class="edit-field">
-          <label>活动标题（自动生成，不可修改）</label>
+          <label>活动标题（保存后自动更新）</label>
           <div class="edit-readonly">${escapeHtml(formatCardTitleWithoutMinCap(act))}</div>
         </div>
         <div class="edit-field">
           <label for="edit_loc_${act.id}">活动地点</label>
           <input id="edit_loc_${act.id}" value="${escapeHtml(act.location || '')}">
         </div>
-        <div class="edit-pair-row">
-          <div class="edit-field">
-            <label for="edit_date_${act.id}">开始日期</label>
-            <input id="edit_date_${act.id}" type="date" value="${escapeHtml(startDateVal)}">
-          </div>
-          <div class="edit-field">
-            <label for="edit_end_date_${act.id}">结束日期</label>
-            <input id="edit_end_date_${act.id}" type="date" value="${escapeHtml(endDateVal)}">
-          </div>
+        <div class="edit-field">
+          <label for="edit_date_${act.id}">活动日期</label>
+          <input id="edit_date_${act.id}" type="date" value="${escapeHtml(startDateVal)}">
         </div>
         <div class="edit-field">
           <label>活动时间</label>
@@ -831,15 +823,14 @@ async function renderAdmin() {
       const act = state.db.acts.find(a => a.id === id);
       const loc = (document.getElementById('edit_loc_' + id)?.value || '').trim();
       const startDate = (document.getElementById('edit_date_' + id)?.value || '').trim();
-      const endDate = (document.getElementById('edit_end_date_' + id)?.value || startDate).trim();
-      const startTime = (document.getElementById('edit_start_time_' + id)?.value || '').trim();
-      const endTime = (document.getElementById('edit_end_time_' + id)?.value || '').trim();
+      const startTime = normalizeTimeStr(document.getElementById('edit_start_time_' + id)?.value, '19:00');
+      const endTime = normalizeTimeStr(document.getElementById('edit_end_time_' + id)?.value, '21:00');
       const minCapRaw = (document.getElementById('edit_min_cap_' + id)?.value || '').trim();
       const capRaw = (document.getElementById('edit_cap_' + id)?.value || '').trim();
       const cutoffTime = normalizeTimeStr(document.getElementById('edit_cutoff_' + id)?.value, DEFAULT_CUTOFF_TIME);
       const note = (document.getElementById('edit_note_' + id)?.value || '').trim();
 
-      if (!loc || !startDate || !startTime) { toast('请填写活动地点、开始日期和开始时间', true); return; }
+      if (!loc || !startDate || !startTime) { toast('请填写活动地点、活动日期和开始时间', true); return; }
       const capacity = Number(capRaw || 0);
       if (!capacity) { toast('请填写有效的人数上限', true); return; }
       const minCapacity = minCapRaw === '' ? DEFAULT_MIN_CAPACITY : Number(minCapRaw);
@@ -848,11 +839,23 @@ async function renderAdmin() {
         return;
       }
 
-      const start = `${startDate} ${normalizeTimeStr(startTime, '19:00')}`;
-      const end = endTime ? `${endDate || startDate} ${normalizeTimeStr(endTime, '21:00')}` : '';
+      const start = `${startDate} ${startTime}`;
+      let endDate = startDate;
+      if (endTime <= startTime) {
+        const d = parse(`${startDate} 00:00:00`);
+        if (!isNaN(d)) {
+          const next = new Date(d.getTime() + 86400000);
+          endDate = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+        }
+      }
+      const end = `${endDate} ${endTime}`;
+
+      const rawTitle = formatOpenChatTitle(startDate, startTime, endTime, loc, '', String(capacity));
+      const newTitle = formatCardTitleWithoutMinCap({ title: rawTitle });
 
       const r = await api('updateActivity', {
         id,
+        title: newTitle,
         location: loc,
         start,
         end,
@@ -866,10 +869,11 @@ async function renderAdmin() {
         await loadState();
         const updated = state.db.acts.find(a => a.id === id);
         if (updated) {
+          updated.title = newTitle;
           updated.minCapacity = minCapacity;
           updated.cutoffTime = cutoffTime;
         }
-        writeNoteCache(id, formatCardTitleWithoutMinCap(updated || act || {}), note);
+        writeNoteCache(id, newTitle, note);
         EDITING.delete(id);
         await renderAdmin();
       }
