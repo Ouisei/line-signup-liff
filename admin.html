@@ -127,18 +127,31 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
     </div>`;
 
   if (editing) {
-    html += `<div style="margin-top:10px;padding:12px;background:#f8fafc;border:1px solid var(--line);border-radius:10px;">
+    html += `<div class="edit-box">
       <div class="create-form-grid">
-        <div class="create-form-row">
-          <input id="edit_title_${act.id}" value="${escapeHtml(act.title)}" style="flex:1;min-width:160px;">
-          <input id="edit_loc_${act.id}" value="${escapeHtml(act.location)}" style="flex:1;min-width:140px;">
+        <div class="edit-field">
+          <label>活动标题（自动生成，不可修改）</label>
+          <div class="edit-readonly">${escapeHtml(act.title)}</div>
+        </div>
+        <div class="edit-field">
+          <label for="edit_loc_${act.id}">活动地点</label>
+          <input id="edit_loc_${act.id}" value="${escapeHtml(act.location)}">
         </div>
         <div class="create-form-row">
-          <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime || act.start || '')}" style="flex:1;min-width:180px;">
-          <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}">
+          <div class="edit-field" style="flex:1;min-width:160px;">
+            <label for="edit_start_${act.id}">开始时间</label>
+            <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime || act.start || '')}">
+          </div>
+          <div class="edit-field" style="width:92px;">
+            <label for="edit_cap_${act.id}">人数上限</label>
+            <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}">
+          </div>
         </div>
-        <textarea id="edit_note_${act.id}" rows="2" style="width:100%;resize:vertical;">${escapeHtml(noteText)}</textarea>
-        <button class="btn primary" data-save="${act.id}" type="button">保存</button>
+        <div class="edit-field">
+          <label for="edit_note_${act.id}">活动说明 / 备注</label>
+          <textarea id="edit_note_${act.id}" rows="3" style="resize:vertical;">${escapeHtml(noteText)}</textarea>
+        </div>
+        <button class="btn primary" data-save="${act.id}" type="button">保存修改</button>
       </div>
     </div>`;
   }
