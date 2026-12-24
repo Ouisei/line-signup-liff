@@ -413,30 +413,44 @@ body {
 /* 方案 4：管理员后台折叠 & 吸顶工具栏 */
 .admin-toolbar {
   position: sticky;
-  top: 8px;
+  top: 12px;
   z-index: 25;
+  scroll-margin-top: 72px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 10px 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   border-radius: 12px;
   background: rgba(15, 23, 42, 0.96);
   color: #fff;
   border: 1px solid rgba(249, 115, 22, 0.4);
 }
 
-.admin-collapse > summary {
-  cursor: pointer;
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--navy);
-  list-style: none;
-  display: flex;
+.admin-collapse {
+  scroll-margin-top: 76px;
+}
+
+.range-pair-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
+}
+
+.range-pair-row:has(input[type="time"]) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.range-unit {
+  margin-left: -2px;
+  padding-right: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 /* 管理员创建活动表单 & 卡片操作组 */

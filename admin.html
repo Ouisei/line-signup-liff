@@ -287,7 +287,7 @@ async function renderAdmin() {
         <input id="newLocation" placeholder="请输入活动场馆/地点（如：蕨市立東中学校）" value="${escapeHtml(FORM_DRAFT.location)}">
       </div>
       <div class="edit-field">
-        <label>人数范围（名）</label>
+        <label for="newCapMin">人数范围</label>
         <div class="range-pair-row">
           <input id="newCapMin" type="number" min="1" placeholder="最少人数" value="${escapeHtml(FORM_DRAFT.capMin)}">
           <span class="range-sep">~</span>
