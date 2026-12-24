@@ -184,3 +184,36 @@ export function renderHeader(activePage, options = {}) {
     });
   }
 }
+
+export function skeletonHtml(variant = 'user') {
+  if (variant === 'admin') {
+    return `
+      <div class="card skeleton-card" aria-hidden="true">
+        <div class="skel-line skel-title" style="width:45%;"></div>
+        <div class="skel-block" style="height:38px;margin-bottom:10px;"></div>
+        <div class="skel-block" style="height:38px;"></div>
+      </div>
+      <div class="card skeleton-card" aria-hidden="true">
+        <div class="skel-line skel-title" style="width:65%;"></div>
+        <div class="skel-line" style="width:45%;"></div>
+        <div class="skel-bar"></div>
+        <div class="skel-block" style="height:38px;"></div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="card skeleton-card" aria-hidden="true">
+      <div class="skel-line skel-title" style="width:65%;"></div>
+      <div class="skel-line" style="width:45%;"></div>
+      <div class="skel-bar"></div>
+      <div class="skel-block" style="height:38px;"></div>
+    </div>
+    <div class="card skeleton-card" aria-hidden="true">
+      <div class="skel-line skel-title" style="width:58%;"></div>
+      <div class="skel-line" style="width:40%;"></div>
+      <div class="skel-bar"></div>
+      <div class="skel-block" style="height:38px;"></div>
+    </div>
+  `;
+}

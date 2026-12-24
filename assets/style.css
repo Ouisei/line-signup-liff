@@ -818,3 +818,29 @@ body {
   border-color: #fecaca;
   color: var(--danger-text);
 }
+
+.skeleton-card {
+  opacity: 0.72;
+}
+.skel-line {
+  height: 14px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  margin-bottom: 10px;
+}
+.skel-line.skel-title {
+  height: 20px;
+  background: #e2e8f0;
+}
+.skel-bar {
+  height: 7px;
+  width: 100%;
+  border-radius: 999px;
+  background: #e2e8f0;
+  margin-bottom: 14px;
+}
+.skel-block {
+  width: 100%;
+  border-radius: 10px;
+  background: #f1f5f9;
+}

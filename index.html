@@ -40,7 +40,7 @@ import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, loadState, initPage
 } from './assets/app.js';
-import { withLoading } from './assets/ui.js';
+import { withLoading, skeletonHtml } from './assets/ui.js';
 import { readNotesCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 
@@ -327,9 +327,14 @@ function closeCancelSheet() {
 async function renderUser() {
   const uid = state.currentUser;
   const app = document.getElementById('app');
+  if (!app) return;
+
   if (!state.db.acts.length) {
-    app.innerHTML = '<p class="empty">还没有活动，请联系管理员创建。</p>';
-    return;
+    const cached = loadStateCache();
+    if (!cached || !Array.isArray(cached.acts) || !cached.acts.length) {
+      app.innerHTML = '<p class="empty">还没有活动，请联系管理员创建。</p>';
+      return;
+    }
   }
 
   const cache = readNotesCache();
@@ -452,7 +457,8 @@ document.getElementById('cancelSheetConfirm').addEventListener('click', async ()
 
 document.addEventListener('bot:userchange', renderUser);
 initPage('user', async () => {
-  if (loadStateCache()) {
+  const cached = loadStateCache();
+  if (cached?.acts?.length) {
     await renderUser();
   }
   saveStateCache(state.db);

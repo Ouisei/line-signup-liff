@@ -9,14 +9,26 @@
 </head>
 <body>
 <header id="siteHeader"></header>
-<main id="app" class="wrap"><p class="empty">加载中…</p></main>
+<main id="app" class="wrap">
+  <div class="card" style="opacity:0.65;">
+    <div style="height:20px;width:45%;background:#e2e8f0;border-radius:6px;margin-bottom:12px;"></div>
+    <div style="height:38px;width:100%;background:#f1f5f9;border-radius:10px;margin-bottom:10px;"></div>
+    <div style="height:38px;width:100%;background:#f1f5f9;border-radius:10px;"></div>
+  </div>
+  <div class="card" style="opacity:0.5;">
+    <div style="height:20px;width:65%;background:#e2e8f0;border-radius:6px;margin-bottom:10px;"></div>
+    <div style="height:14px;width:45%;background:#f1f5f9;border-radius:6px;margin-bottom:12px;"></div>
+    <div style="height:7px;width:100%;background:#e2e8f0;border-radius:999px;margin-bottom:14px;"></div>
+    <div style="height:38px;width:100%;background:#f1f5f9;border-radius:10px;"></div>
+  </div>
+</main>
 <script type="module">
 import {
   CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
   occupied, waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
 } from './assets/app.js';
-import { renderHeader, withLoading } from './assets/ui.js';
+import { withLoading, skeletonHtml, renderHeader } from './assets/ui.js';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 import {
@@ -450,6 +462,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
 
 async function renderAdmin() {
   const app = document.getElementById('app');
+  if (!app) return;
   const cache = readNotesCache();
   const demoOn = isDemoEnabled();
   const demoUsers = getGeneratedDemoUsers();
@@ -933,7 +946,8 @@ initPage('admin', async () => {
     document.getElementById('app').innerHTML = '<p class="empty">未通过管理员验证。</p>';
     return;
   }
-  if (loadStateCache()) {
+  const cached = loadStateCache();
+  if (cached?.acts?.length) {
     await renderAdmin();
   }
   saveStateCache(state.db);
