@@ -38,9 +38,9 @@
 <script type="module">
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
-  statusBadge, quotaHtml, nowDate, parse, api, toast, loadState, initPage
+  statusBadge, quotaHtml, nowDate, parse, api, toast, initPage
 } from './assets/app.js';
-import { withLoading, skeletonHtml } from './assets/ui.js';
+import { withLoading } from './assets/ui.js';
 import { t } from './assets/i18n.js';
 import { readNotesCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
@@ -485,9 +485,11 @@ document.addEventListener('bot:langchange', () => {
 });
 initPage('user', async () => {
   pageReady = true;
-  const cached = loadStateCache();
-  if (cached?.acts?.length) {
-    await renderUser();
+  if (!state.db.now) {
+    const cached = loadStateCache();
+    if (cached?.acts?.length) {
+      await renderUser();
+    }
   }
   saveStateCache(state.db);
   await renderUser();

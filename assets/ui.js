@@ -90,9 +90,9 @@ function triggerLangBallSpin(btn) {
   btn.classList.add('is-spinning');
   const inner = btn.querySelector('.ball-lang-inner');
   if (inner) {
-    inner.addEventListener('animationend', () => {
+    inner.onanimationend = () => {
       btn.classList.remove('is-spinning');
-    }, { once: true });
+    };
   }
 }
 
@@ -102,7 +102,7 @@ let globalLoadingCount = 0;
 export function toast(msg, isError = false) {
   document.querySelectorAll('.toast').forEach(t => t.remove());
   const el = document.createElement('div');
-  el.className = 'toast' + (isError ? ' error' : '');
+  el.className = 'toast is-show' + (isError ? ' error' : '');
   el.textContent = msg;
   document.body.appendChild(el);
   clearTimeout(toastTimer);
@@ -222,6 +222,12 @@ export function renderHeader(activePage, options = {}) {
     document.getElementById('siteHeader') ||
     document.getElementById('header');
   if (!host) return;
+
+  if (langSwapTimer) {
+    clearTimeout(langSwapTimer);
+    langSwapTimer = null;
+  }
+  pendingLangTarget = null;
 
   const currentLang = getLang();
   const nextLang = getNextLang(currentLang);

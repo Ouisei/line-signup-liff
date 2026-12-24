@@ -709,6 +709,12 @@ body {
 
 .toast.is-show { display: block; }
 
+.toast.error {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: #f87171;
+}
+
 #app:not(.wrap) {
   max-width: 920px;
   margin: 0 auto;
@@ -894,6 +900,8 @@ body {
   align-items: center;
   justify-content: center;
   transform-style: preserve-3d;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
   will-change: transform;
 }
 
@@ -916,6 +924,7 @@ body {
   letter-spacing: 0.8px;
   line-height: 1;
   text-shadow: 0 2px 5px rgba(67, 20, 7, 0.85), 0 0 2px rgba(0, 0, 0, 0.65);
+  transform: translateZ(1px);
   pointer-events: none;
 }
 

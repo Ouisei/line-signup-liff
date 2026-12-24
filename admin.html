@@ -28,7 +28,7 @@ import {
   occupied, waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
 } from './assets/app.js';
-import { withLoading, skeletonHtml, renderHeader } from './assets/ui.js';
+import { withLoading, renderHeader } from './assets/ui.js';
 import { t } from './assets/i18n.js';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
@@ -981,9 +981,11 @@ initPage('admin', async () => {
     return;
   }
   adminAuthed = true;
-  const cached = loadStateCache();
-  if (cached?.acts?.length) {
-    await renderAdmin();
+  if (!state.db.now) {
+    const cached = loadStateCache();
+    if (cached?.acts?.length) {
+      await renderAdmin();
+    }
   }
   saveStateCache(state.db);
   await renderAdmin();
