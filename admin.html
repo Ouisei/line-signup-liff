@@ -93,6 +93,14 @@ function getActivityPhase(act) {
   return 'OPEN';
 }
 
+function rosterCellClass(status) {
+  if (status === 'RESERVED') return 'is-reserved';
+  if (status === 'CONFIRMED') return 'is-confirmed';
+  if (status === 'PENDING_CONTACT') return 'is-pending';
+  if (status === 'WAITLIST') return 'is-wait';
+  return '';
+}
+
 function renderAdminActivityCard(act, cache, phase, isPast) {
   const expanded = EXPANDED.has(act.id);
   const editing = EDITING.has(act.id);
@@ -127,6 +135,20 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
     </div>`;
 
   if (editing) {
+    const startVal = act.startTime || act.start || '';
+    const titleStr = String(act.title || '');
+    const timeMatch = titleStr.match(/(\d{1,2}:\d{2})\s*[〜~-]\s*(\d{1,2}:\d{2})/);
+    const startDatePart = String(startVal).slice(0, 10);
+    const endVal = act.endTime || act.end || (
+      timeMatch && /^\d{4}-\d{2}-\d{2}$/.test(startDatePart)
+        ? `${startDatePart} ${timeMatch[2]}`
+        : ''
+    );
+
+    const capMax = Number(act.capacity || act.maxCapacity || 12);
+    const capMatch = titleStr.match(/定員\s*(\d+)\s*[〜~-]\s*(\d+)/);
+    const capMin = act.minCapacity ?? act.capacityMin ?? (capMatch ? Number(capMatch[1]) : '');
+
     html += `<div class="edit-box">
       <div class="create-form-grid">
         <div class="edit-field">
@@ -135,16 +157,26 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         </div>
         <div class="edit-field">
           <label for="edit_loc_${act.id}">活动地点</label>
-          <input id="edit_loc_${act.id}" value="${escapeHtml(act.location)}">
+          <input id="edit_loc_${act.id}" value="${escapeHtml(act.location || '')}">
         </div>
-        <div class="create-form-row">
-          <div class="edit-field" style="flex:1;min-width:160px;">
+        <div class="edit-pair-row">
+          <div class="edit-field">
             <label for="edit_start_${act.id}">开始时间</label>
-            <input id="edit_start_${act.id}" value="${escapeHtml(act.startTime || act.start || '')}">
+            <input id="edit_start_${act.id}" value="${escapeHtml(startVal)}" placeholder="YYYY-MM-DD HH:mm">
           </div>
-          <div class="edit-field" style="width:92px;">
+          <div class="edit-field">
+            <label for="edit_end_${act.id}">结束时间</label>
+            <input id="edit_end_${act.id}" value="${escapeHtml(endVal)}" placeholder="YYYY-MM-DD HH:mm">
+          </div>
+        </div>
+        <div class="edit-pair-row">
+          <div class="edit-field">
+            <label for="edit_min_cap_${act.id}">人数下限</label>
+            <input id="edit_min_cap_${act.id}" type="number" min="0" value="${escapeHtml(String(capMin))}" placeholder="可选">
+          </div>
+          <div class="edit-field">
             <label for="edit_cap_${act.id}">人数上限</label>
-            <input id="edit_cap_${act.id}" type="number" min="1" value="${act.capacity}">
+            <input id="edit_cap_${act.id}" type="number" min="1" value="${escapeHtml(String(capMax))}">
           </div>
         </div>
         <div class="edit-field">
@@ -174,7 +206,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       regs.forEach(r => {
         const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
         const inBL = blacklistActive(r.userId);
-        html += `<div class="roster-cell ${r.status === 'WAITLIST' ? 'is-wait' : ''}">
+        html += `<div class="roster-cell ${rosterCellClass(r.status)}">
           <div style="min-width:0;">
             <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b>
             ${statusBadge(r.status, pos)}
@@ -247,30 +279,52 @@ async function renderAdmin() {
     </div>
   </details>`;
 
-  html += `<div class="card">
-    <h3 style="margin:0 0 10px;">➕ 创建活动</h3>
+  html += `<div class="card create-box">
+    <h3 style="margin:0 0 12px;">➕ 创建活动</h3>
     <div class="create-form-grid">
-      <input id="newLocation" placeholder="活动地点" value="${escapeHtml(FORM_DRAFT.location)}">
-      <div class="create-form-row">
-        <span class="hint">人数范围：</span>
-        <input id="newCapMin" type="number" min="1" placeholder="最少" value="${escapeHtml(FORM_DRAFT.capMin)}">
-        <span class="hint">〜</span>
-        <input id="newCapMax" type="number" min="1" placeholder="最多" value="${escapeHtml(FORM_DRAFT.capMax)}">
-        <span class="hint">名</span>
+      <div class="edit-field">
+        <label for="newLocation">活动地点</label>
+        <input id="newLocation" placeholder="请输入活动场馆/地点（如：蕨市立東中学校）" value="${escapeHtml(FORM_DRAFT.location)}">
       </div>
-      <input id="newDate" type="date" value="${escapeHtml(FORM_DRAFT.date)}" style="width:100%;">
-      <div class="create-form-row time-range-row">
-        <input id="newStart" type="time" value="${escapeHtml(FORM_DRAFT.startTime)}">
-        <span class="hint">〜</span>
-        <input id="newEnd" type="time" value="${escapeHtml(FORM_DRAFT.endTime)}">
+      <div class="edit-field">
+        <label>人数范围（名）</label>
+        <div class="range-pair-row">
+          <input id="newCapMin" type="number" min="1" placeholder="最少人数" value="${escapeHtml(FORM_DRAFT.capMin)}">
+          <span class="range-sep">~</span>
+          <input id="newCapMax" type="number" min="1" placeholder="最多人数" value="${escapeHtml(FORM_DRAFT.capMax)}">
+          <span class="range-unit">名</span>
+        </div>
       </div>
-      <div class="special-days-row">
-        <span class="hint">特殊日子：</span>
-        <label class="unreachable-toggle"><input type="checkbox" class="special-day-cb" value="halloween"> 万圣节</label>
-        <label class="unreachable-toggle"><input type="checkbox" class="special-day-cb" value="christmas"> 圣诞节</label>
-        <label class="unreachable-toggle"><input type="checkbox" class="special-day-cb" value="basketball_birthday"> 篮球生日</label>
+      <div class="edit-field">
+        <label for="newDate">活动日期</label>
+        <input id="newDate" type="date" value="${escapeHtml(FORM_DRAFT.date)}">
       </div>
-      <textarea id="newNote" rows="3" placeholder="活动说明 / 备注文案" style="width:100%;resize:vertical;">${escapeHtml(FORM_DRAFT.note)}</textarea>
+      <div class="edit-field">
+        <label>活动时间</label>
+        <div class="range-pair-row">
+          <input id="newStart" type="time" value="${escapeHtml(FORM_DRAFT.startTime)}">
+          <span class="range-sep">~</span>
+          <input id="newEnd" type="time" value="${escapeHtml(FORM_DRAFT.endTime)}">
+        </div>
+      </div>
+      <div class="edit-field">
+        <label>特殊日子</label>
+        <div class="special-days-row">
+          <label class="special-chip ${FORM_DRAFT.specialDay === 'halloween' ? 'is-checked' : ''}">
+            <input type="checkbox" class="special-day-cb" value="halloween"> 万圣节
+          </label>
+          <label class="special-chip ${FORM_DRAFT.specialDay === 'christmas' ? 'is-checked' : ''}">
+            <input type="checkbox" class="special-day-cb" value="christmas"> 圣诞节
+          </label>
+          <label class="special-chip ${FORM_DRAFT.specialDay === 'basketball_birthday' ? 'is-checked' : ''}">
+            <input type="checkbox" class="special-day-cb" value="basketball_birthday"> 篮球生日
+          </label>
+        </div>
+      </div>
+      <div class="edit-field">
+        <label for="newNote">活动说明 / 备注</label>
+        <textarea id="newNote" rows="3" placeholder="活动说明 / 备注文案" style="resize:vertical;">${escapeHtml(FORM_DRAFT.note)}</textarea>
+      </div>
       <button id="btnCreate" class="btn primary" type="button">创建活动</button>
     </div>
   </div>`;
@@ -427,6 +481,10 @@ async function renderAdmin() {
         FORM_DRAFT.specialDay = '';
         FORM_DRAFT.note = DEFAULT_NOTE_PRESET;
       }
+      app.querySelectorAll('.special-chip').forEach(chip => {
+        const input = chip.querySelector('.special-day-cb');
+        chip.classList.toggle('is-checked', Boolean(input?.checked));
+      });
       const noteEl = document.getElementById('newNote');
       if (noteEl) noteEl.value = FORM_DRAFT.note;
     });
@@ -451,6 +509,7 @@ async function renderAdmin() {
       if (capMin && capMax && Number(capMin) > Number(capMax)) { toast('最少人数不能大于最多人数', true); return; }
 
       const start = `${dateStr} ${startTime}`;
+      const end = `${dateStr} ${endTime}`;
       const capacity = Number(capMax || capMin || 0);
       if (!capacity) { toast('请填写人数上限', true); return; }
 
@@ -459,6 +518,8 @@ async function renderAdmin() {
         title,
         location: loc,
         start,
+        end,
+        minCapacity: capMin ? Number(capMin) : null,
         capacity,
         note,
         specialDay: FORM_DRAFT.specialDay
@@ -496,21 +557,38 @@ async function renderAdmin() {
   app.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
       const id = Number(b.dataset.save);
-      const title = document.getElementById('edit_title_' + id).value.trim();
+      const act = state.db.acts.find(a => a.id === id);
+      const loc = (document.getElementById('edit_loc_' + id)?.value || '').trim();
+      const start = (document.getElementById('edit_start_' + id)?.value || '').trim();
+      const end = (document.getElementById('edit_end_' + id)?.value || '').trim();
+      const minCapRaw = (document.getElementById('edit_min_cap_' + id)?.value || '').trim();
+      const capRaw = (document.getElementById('edit_cap_' + id)?.value || '').trim();
       const note = (document.getElementById('edit_note_' + id)?.value || '').trim();
+
+      if (!loc || !start) { toast('请填写活动地点和开始时间', true); return; }
+      const capacity = Number(capRaw || 0);
+      if (!capacity) { toast('请填写有效的人数上限', true); return; }
+      const minCapacity = minCapRaw === '' ? null : Number(minCapRaw);
+      if (minCapacity !== null && minCapacity > capacity) {
+        toast('人数下限不能大于人数上限', true);
+        return;
+      }
+
       const r = await api('updateActivity', {
         id,
-        title,
-        location: document.getElementById('edit_loc_' + id).value.trim(),
-        start: document.getElementById('edit_start_' + id).value.trim(),
-        capacity: document.getElementById('edit_cap_' + id).value.trim(),
+        location: loc,
+        start,
+        end,
+        minCapacity,
+        capacity,
         note
       });
       toast(r.msg, !r.ok);
       if (r.ok) {
-        writeNoteCache(id, title, note);
-        EDITING.delete(id);
         await loadState();
+        const updated = state.db.acts.find(a => a.id === id);
+        writeNoteCache(id, updated?.title || act?.title || '', note);
+        EDITING.delete(id);
         await renderAdmin();
       }
     });
