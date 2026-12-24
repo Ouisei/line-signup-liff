@@ -27,6 +27,7 @@ const EXPANDED = new Set();
 const EDITING = new Set();
 let PAST_EXPANDED = false;
 let PENDING_CREATE_DRAFT = null;
+let PENDING_DELETE_ACT = null;
 
 const SPECIAL_DAY_PRESETS = {
   halloween: '🎃 万圣节特别场：欢迎穿戴万圣节元素参加，注意场地安全与防滑，取消请于当天 18:30 前操作。',
@@ -189,6 +190,67 @@ function openCreatePreviewSheet(draft) {
         await loadState();
         const created = state.db.acts.find(a => a.title === current.title && a.start === current.start);
         if (created) writeNoteCache(created.id, current.title, current.note);
+        await renderAdmin();
+      }
+    });
+  });
+}
+
+function closeDeleteConfirmSheet() {
+  PENDING_DELETE_ACT = null;
+  const backdrop = document.getElementById('deleteConfirmSheet');
+  if (backdrop) {
+    backdrop.classList.remove('is-open');
+    backdrop.innerHTML = '';
+  }
+}
+
+function openDeleteConfirmSheet(act) {
+  PENDING_DELETE_ACT = act;
+  let backdrop = document.getElementById('deleteConfirmSheet');
+  if (!backdrop) {
+    backdrop = document.createElement('div');
+    backdrop.id = 'deleteConfirmSheet';
+    backdrop.className = 'sheet-backdrop';
+    document.body.appendChild(backdrop);
+  }
+
+  const activeCount = state.db.regs.filter(
+    r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status)
+  ).length;
+  const confirmText = activeCount > 0 ? `仍要删除（${activeCount}人）` : '确认删除';
+
+  backdrop.innerHTML = `<div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="deleteSheetTitle">
+    <h3 id="deleteSheetTitle" style="margin:0 0 10px;color:var(--danger-text);">确认删除活动</h3>
+    <div class="edit-field" style="margin-bottom:10px;">
+      <label>目标活动</label>
+      <div class="edit-readonly">${escapeHtml(act.title)}</div>
+    </div>
+    <div class="note-box" style="margin-bottom:12px;border-color:#fecaca;background:var(--danger-bg);color:var(--text);">
+      <div><b>当前有效报名：</b>${activeCount} 人（含正选与候补）</div>
+      <div style="margin-top:4px;">删除后活动及关联报名记录将无法恢复，请再次确认。</div>
+    </div>
+    <div class="card-footer-actions" style="border-top:none;margin-top:0;padding-top:0;">
+      <button type="button" class="btn" id="btnCancelDeleteSheet" style="flex:1;">取消</button>
+      <button type="button" class="btn danger" id="btnConfirmDeleteSheet">${escapeHtml(confirmText)}</button>
+    </div>
+  </div>`;
+
+  backdrop.classList.add('is-open');
+
+  backdrop.onclick = (e) => {
+    if (e.target === backdrop) closeDeleteConfirmSheet();
+  };
+  document.getElementById('btnCancelDeleteSheet')?.addEventListener('click', closeDeleteConfirmSheet);
+  document.getElementById('btnConfirmDeleteSheet')?.addEventListener('click', async (e) => {
+    if (!PENDING_DELETE_ACT) return;
+    const targetAct = PENDING_DELETE_ACT;
+    await runLocked(e.currentTarget, async () => {
+      const r = await api('deleteActivity', { id: Number(targetAct.id) });
+      toast(r.msg, !r.ok);
+      if (r.ok) {
+        closeDeleteConfirmSheet();
+        await loadState();
         await renderAdmin();
       }
     });
@@ -675,13 +737,11 @@ async function renderAdmin() {
     renderAdmin();
   }));
   app.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyOpenChatSummary(Number(b.dataset.copy))));
-  app.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', async (e) => {
-    if (!confirm('确定删除这个活动？')) return;
-    await runLocked(e.currentTarget, async () => {
-      const r = await api('deleteActivity', { id: Number(b.dataset.delete) });
-      toast(r.msg, !r.ok);
-      if (r.ok) { await loadState(); await renderAdmin(); }
-    });
+  app.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => {
+    const id = Number(b.dataset.delete);
+    const act = state.db.acts.find(a => a.id === id);
+    if (!act) return;
+    openDeleteConfirmSheet(act);
   }));
   app.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {
