@@ -342,13 +342,24 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
 
   if (editing) {
     const startVal = act.startTime || act.start || '';
+    const endRaw = act.endTime || act.end || '';
     const titleStr = String(act.title || '');
     const timeMatch = titleStr.match(/(\d{1,2}:\d{2})\s*[〜~-]\s*(\d{1,2}:\d{2})/);
-    const startDatePart = String(startVal).slice(0, 10);
-    const endVal = act.endTime || act.end || (
-      timeMatch && /^\d{4}-\d{2}-\d{2}$/.test(startDatePart)
-        ? `${startDatePart} ${timeMatch[2]}`
-        : ''
+
+    const parsedStartDate = String(startVal).match(/^(\d{4}-\d{2}-\d{2})/);
+    const startDateVal = parsedStartDate ? parsedStartDate[1] : datePart;
+    const parsedStartTime = String(startVal).match(/(\d{1,2}:\d{2})/);
+    const startTimeVal = normalizeTimeStr(
+      parsedStartTime ? parsedStartTime[1] : (timeMatch ? timeMatch[1] : '19:00'),
+      '19:00'
+    );
+
+    const parsedEndDate = String(endRaw).match(/^(\d{4}-\d{2}-\d{2})/);
+    const endDateVal = parsedEndDate ? parsedEndDate[1] : startDateVal;
+    const parsedEndTime = String(endRaw).match(/(\d{1,2}:\d{2})/);
+    const endTimeVal = normalizeTimeStr(
+      parsedEndTime ? parsedEndTime[1] : (timeMatch ? timeMatch[2] : '21:00'),
+      '21:00'
     );
 
     const capMax = Number(act.capacity || act.maxCapacity || 12);
@@ -366,12 +377,20 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         </div>
         <div class="edit-pair-row">
           <div class="edit-field">
-            <label for="edit_start_${act.id}">开始时间</label>
-            <input id="edit_start_${act.id}" value="${escapeHtml(startVal)}" placeholder="YYYY-MM-DD HH:mm">
+            <label for="edit_date_${act.id}">开始日期</label>
+            <input id="edit_date_${act.id}" type="date" value="${escapeHtml(startDateVal)}">
           </div>
           <div class="edit-field">
-            <label for="edit_end_${act.id}">结束时间</label>
-            <input id="edit_end_${act.id}" value="${escapeHtml(endVal)}" placeholder="YYYY-MM-DD HH:mm">
+            <label for="edit_end_date_${act.id}">结束日期</label>
+            <input id="edit_end_date_${act.id}" type="date" value="${escapeHtml(endDateVal)}">
+          </div>
+        </div>
+        <div class="edit-field">
+          <label>活动时间</label>
+          <div class="range-pair-row">
+            <input id="edit_start_time_${act.id}" type="time" value="${escapeHtml(startTimeVal)}">
+            <span class="range-sep">~</span>
+            <input id="edit_end_time_${act.id}" type="time" value="${escapeHtml(endTimeVal)}">
           </div>
         </div>
         <div class="edit-pair-row">
@@ -811,14 +830,16 @@ async function renderAdmin() {
       const id = Number(b.dataset.save);
       const act = state.db.acts.find(a => a.id === id);
       const loc = (document.getElementById('edit_loc_' + id)?.value || '').trim();
-      const start = (document.getElementById('edit_start_' + id)?.value || '').trim();
-      const end = (document.getElementById('edit_end_' + id)?.value || '').trim();
+      const startDate = (document.getElementById('edit_date_' + id)?.value || '').trim();
+      const endDate = (document.getElementById('edit_end_date_' + id)?.value || startDate).trim();
+      const startTime = (document.getElementById('edit_start_time_' + id)?.value || '').trim();
+      const endTime = (document.getElementById('edit_end_time_' + id)?.value || '').trim();
       const minCapRaw = (document.getElementById('edit_min_cap_' + id)?.value || '').trim();
       const capRaw = (document.getElementById('edit_cap_' + id)?.value || '').trim();
       const cutoffTime = normalizeTimeStr(document.getElementById('edit_cutoff_' + id)?.value, DEFAULT_CUTOFF_TIME);
       const note = (document.getElementById('edit_note_' + id)?.value || '').trim();
 
-      if (!loc || !start) { toast('请填写活动地点和开始时间', true); return; }
+      if (!loc || !startDate || !startTime) { toast('请填写活动地点、开始日期和开始时间', true); return; }
       const capacity = Number(capRaw || 0);
       if (!capacity) { toast('请填写有效的人数上限', true); return; }
       const minCapacity = minCapRaw === '' ? DEFAULT_MIN_CAPACITY : Number(minCapRaw);
@@ -826,6 +847,9 @@ async function renderAdmin() {
         toast('成团最低人数不能大于人数上限', true);
         return;
       }
+
+      const start = `${startDate} ${normalizeTimeStr(startTime, '19:00')}`;
+      const end = endTime ? `${endDate || startDate} ${normalizeTimeStr(endTime, '21:00')}` : '';
 
       const r = await api('updateActivity', {
         id,
