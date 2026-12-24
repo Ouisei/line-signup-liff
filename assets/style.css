@@ -762,3 +762,13 @@ body {
 @keyframes gl-spin {
   to { transform: rotate(360deg); }
 }
+
+.btn.ok {
+  background: var(--ok-bg);
+  border-color: #a7f3d0;
+  color: var(--ok-text);
+}
+
+.btn.ok:hover {
+  background: #d1fae5;
+}
