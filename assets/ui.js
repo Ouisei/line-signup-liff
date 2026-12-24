@@ -3,6 +3,7 @@ import { escapeHtml, nowDate, parse } from './format.js';
 import { isDemoEnabled, createOrSwitchDemoUser } from './demo.js';
 
 let toastTimer = null;
+let globalLoadingCount = 0;
 
 export function toast(msg, isError = false) {
   document.querySelectorAll('.toast').forEach(t => t.remove());
@@ -23,6 +24,51 @@ export function showLoading(on) {
     document.body.appendChild(el);
   } else if (!on && el) {
     el.remove();
+  }
+}
+
+function ensureGlobalLoadingEl() {
+  let el = document.getElementById('globalLoading');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'globalLoading';
+    el.className = 'global-loading-backdrop';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `<div class="global-loading-box" role="status" aria-live="polite">
+      <div class="global-loading-spinner"></div>
+      <div id="globalLoadingText">处理中…</div>
+    </div>`;
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+export function showGlobalLoading(text = '处理中…') {
+  globalLoadingCount += 1;
+  const el = ensureGlobalLoadingEl();
+  const textEl = document.getElementById('globalLoadingText');
+  if (textEl) textEl.textContent = text;
+  el.classList.add('is-open');
+  el.setAttribute('aria-hidden', 'false');
+}
+
+export function hideGlobalLoading() {
+  globalLoadingCount = Math.max(0, globalLoadingCount - 1);
+  if (globalLoadingCount === 0) {
+    const el = document.getElementById('globalLoading');
+    if (el) {
+      el.classList.remove('is-open');
+      el.setAttribute('aria-hidden', 'true');
+    }
+  }
+}
+
+export async function withLoading(fn, text = '处理中…') {
+  showGlobalLoading(text);
+  try {
+    return await fn();
+  } finally {
+    hideGlobalLoading();
   }
 }
 
@@ -71,6 +117,7 @@ export function quotaHtml(act) {
     </div>
   `;
 }
+
 export function renderHeader(activePage, options = {}) {
   const showUserBar = Boolean(options.showUserBar);
   const showDemoSwitcher = Boolean(options.showDemoSwitcher && isDemoEnabled());

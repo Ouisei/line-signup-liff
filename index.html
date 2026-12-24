@@ -27,6 +27,7 @@ import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, loadState, initPage
 } from './assets/app.js';
+import { withLoading } from './assets/ui.js';
 import { readNotesCache, getActivityNote } from './assets/notes.js';
 
 const EXPANDED_PARTICIPANTS = new Set();
@@ -366,15 +367,17 @@ async function renderUser() {
       }
       btn.disabled = true;
       try {
-        const kind = document.getElementById('unreachable_' + actId)?.checked ? 'UNREACHABLE' : 'NORMAL';
-        const r = await api('signup', {
-          actId,
-          uid: state.currentUser,
-          name: state.currentName || state.currentUser,
-          kind
-        });
-        toast(r.msg, !r.ok);
-        if (r.ok) { await loadState(); await renderUser(); }
+        await withLoading(async () => {
+          const kind = document.getElementById('unreachable_' + actId)?.checked ? 'UNREACHABLE' : 'NORMAL';
+          const r = await api('signup', {
+            actId,
+            uid: state.currentUser,
+            name: state.currentName || state.currentUser,
+            kind
+          });
+          toast(r.msg, !r.ok);
+          if (r.ok) { await loadState(); await renderUser(); }
+        }, '正在提交报名…');
       } finally {
         btn.disabled = false;
       }
@@ -390,9 +393,11 @@ async function renderUser() {
       if (btn.disabled) return;
       btn.disabled = true;
       try {
-        const r = await api(btn.dataset.action, { actId: Number(btn.dataset.act), uid: state.currentUser });
-        toast(r.msg, !r.ok);
-        if (r.ok) { await loadState(); await renderUser(); }
+        await withLoading(async () => {
+          const r = await api(btn.dataset.action, { actId: Number(btn.dataset.act), uid: state.currentUser });
+          toast(r.msg, !r.ok);
+          if (r.ok) { await loadState(); await renderUser(); }
+        }, '正在确认参加…');
       } finally {
         btn.disabled = false;
       }
@@ -408,9 +413,11 @@ document.getElementById('cancelSheetConfirm').addEventListener('click', async ()
   const actId = pendingCancelActId;
   if (!actId) return;
   closeCancelSheet();
-  const r = await api('cancel', { actId, uid: state.currentUser });
-  toast(r.msg, !r.ok);
-  if (r.ok) { await loadState(); await renderUser(); }
+  await withLoading(async () => {
+    const r = await api('cancel', { actId, uid: state.currentUser });
+    toast(r.msg, !r.ok);
+    if (r.ok) { await loadState(); await renderUser(); }
+  }, '正在取消报名…');
 });
 
 document.addEventListener('bot:userchange', renderUser);
