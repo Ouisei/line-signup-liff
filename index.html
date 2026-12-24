@@ -10,6 +10,18 @@
 <body>
 <header id="siteHeader"></header>
 <main id="app"><p class="empty">加载中…</p></main>
+
+<div id="cancelSheet" class="sheet-backdrop" aria-hidden="true">
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="cancelSheetTitle">
+    <h3 id="cancelSheetTitle" style="margin:0 0 8px;font-size:16px;">确认取消报名</h3>
+    <p id="cancelSheetDesc" style="margin:0 0 14px;font-size:13px;color:#475569;line-height:1.6;"></p>
+    <div style="display:flex;gap:8px;">
+      <button id="cancelSheetDismiss" type="button" class="btn" style="flex:1;">保留报名</button>
+      <button id="cancelSheetConfirm" type="button" class="btn danger" style="flex:1;">确认取消</button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, waitlistPosition,
@@ -19,6 +31,7 @@ import { readNotesCache, getActivityNote } from './assets/notes.js';
 
 const EXPANDED_PARTICIPANTS = new Set();
 let PAST_EXPANDED = false;
+let pendingCancelActId = null;
 
 function getActivityRange(act) {
   const startRaw = act.startTime || act.start || '';
@@ -50,6 +63,90 @@ function getActivityPhase(act) {
   return 'OPEN';
 }
 
+function isPastCutoff(act) {
+  const datePart = getActivityDatePart(act);
+  const cutoff = parse(`${datePart} 18:30`);
+  if (isNaN(cutoff)) return false;
+  return nowDate() >= cutoff;
+}
+
+function renderMyStatusBar(upcoming, uid) {
+  const mine = [];
+  upcoming.forEach(({ act, phase }) => {
+    if (phase === 'ENDED') return;
+    const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid);
+    if (!reg || !CONFIG.ACTIVE.includes(reg.status)) return;
+    const pos = reg.status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq) : 0;
+    const labelMap = {
+      RESERVED: '预留',
+      CONFIRMED: '已确认',
+      PENDING_CONTACT: '待确认',
+      WAITLIST: pos ? `候补#${pos}` : '候补'
+    };
+    mine.push({
+      actId: act.id,
+      text: `${getActivityDatePart(act)} ${labelMap[reg.status] || reg.status}`
+    });
+  });
+
+  if (!mine.length) {
+    return `<div class="my-status-sticky">
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;">
+        <span class="my-status-dot"></span>
+        <span>我的状态：当前暂无进行中报名</span>
+      </div>
+    </div>`;
+  }
+
+  return `<div class="my-status-sticky">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;">
+      <span class="my-status-dot"></span>
+      <span>我的状态：</span>
+      ${mine.map(m => `<button type="button" class="chip is-me" data-jump-act="${m.actId}" style="cursor:pointer;">${escapeHtml(m.text)}</button>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderChipsPreview(rows, uid) {
+  const seated = rows.filter(r => r.status !== 'WAITLIST');
+  if (!seated.length) return '';
+  const sorted = [...seated].sort((a, b) => (a.userId === uid ? -1 : b.userId === uid ? 1 : 0));
+  const shown = sorted.slice(0, 5);
+  const rest = sorted.length - shown.length;
+  return `<div class="chips-preview" aria-label="正选预览">
+    ${shown.map(r => `<span class="chip ${r.userId === uid ? 'is-me' : ''}">${escapeHtml(r.userName || r.userId)}</span>`).join('')}
+    ${rest > 0 ? `<span class="chip is-more">+${rest}</span>` : ''}
+  </div>`;
+}
+
+function renderRosterPanel(act, rows, expanded) {
+  if (!expanded) return '';
+  const seated = rows.filter(r => r.status !== 'WAITLIST');
+  const waitlist = rows.filter(r => r.status === 'WAITLIST');
+
+  const renderCell = (r, isWait) => {
+    const pos = isWait ? waitlistPosition(act.id, r.queueSeq) : 0;
+    const badge = r.status === 'RESERVED'
+      ? '<span class="roster-badge">预留</span>'
+      : r.status === 'PENDING_CONTACT'
+        ? '<span class="roster-badge">待确认</span>'
+        : '';
+    return `<div class="roster-cell ${isWait ? 'is-wait' : ''}">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isWait ? `#${pos || r.queueSeq || ''} ` : ''}${escapeHtml(r.userName || r.userId)}</span>
+      ${badge}
+    </div>`;
+  };
+
+  return `<div class="roster-panel">
+    <div class="roster-section-title">正选 / 占座（${seated.length}）</div>
+    <div class="roster-grid">${seated.map(r => renderCell(r, false)).join('') || '<span class="sub">暂无</span>'}</div>
+    ${waitlist.length ? `
+      <div class="roster-section-title" style="margin-top:10px;">候补队列（${waitlist.length}）</div>
+      <div class="roster-grid">${waitlist.map(r => renderCell(r, true)).join('')}</div>
+    ` : ''}
+  </div>`;
+}
+
 function renderActivityCard(act, uid, cache, phase, isPast) {
   const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid);
   const status = reg ? reg.status : null;
@@ -68,79 +165,87 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
 
   let actionHtml = '';
   if (phase === 'ENDED') {
-    actionHtml = `<div class="actions">
-      ${active ? `<div style="font-size:12px;color:var(--muted);">我的状态</div><div>${statusBadge(status, pos)}</div>` : ''}
-      <button class="btn" type="button" disabled style="background:#d1d5db;color:#4b5563;cursor:not-allowed;opacity:1;">終了</button>
-    </div>`;
+    actionHtml = `<button class="btn btn-status-locked" type="button" disabled>終了</button>`;
   } else if (!active) {
     if (phase === 'DEADLINE') {
-      actionHtml = `<div class="join-action">
-        <button class="btn" type="button" disabled style="background:#d1d5db;color:#4b5563;cursor:not-allowed;opacity:1;">締切</button>
-      </div>`;
+      actionHtml = `<button class="btn btn-status-locked" type="button" disabled>締切</button>`;
     } else {
-      actionHtml = `<div class="join-action">
+      actionHtml = `
         <button class="btn primary" data-join="${act.id}" type="button">参加</button>
-        <label style="font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
+        <label class="unreachable-toggle">
           <input type="checkbox" id="unreachable_${act.id}"> 无法联系
         </label>
-      </div>`;
+      `;
     }
   } else {
     const btns = [];
     if (status === 'PENDING_CONTACT') {
       btns.push(`<button class="btn ok" data-action="confirm" data-act="${act.id}" type="button">确认参加</button>`);
     }
-    btns.push(`<button class="btn danger" data-action="cancel" data-act="${act.id}" type="button">取消</button>`);
-    actionHtml = `<div class="actions">
-      <div style="font-size:12px;color:var(--muted);">我的状态</div>
-      <div>${statusBadge(status, pos)}</div>
-      ${btns.join('')}
-    </div>`;
+    btns.push(`<button class="btn danger" data-open-cancel="${act.id}" type="button">取消报名</button>`);
+    actionHtml = `${btns.join('')}`;
   }
 
   const noteText = getActivityNote(act, cache);
   const noteHtml = noteText
-    ? `<div style="margin-top:8px;padding:8px 10px;background:#f7f8fa;border-radius:8px;white-space:pre-wrap;font-size:13px;">${escapeHtml(noteText)}</div>`
+    ? `<div class="note-box">${escapeHtml(noteText)}</div>`
     : '';
 
   const isParticipantsExpanded = EXPANDED_PARTICIPANTS.has(act.id);
-  const participantsListHtml = participantRows.map(r => {
-    const label = escapeHtml(r.userName || r.userId);
-    let tag = '';
-    if (r.status === 'PENDING_CONTACT') tag = '（待确认）';
-    else if (r.status === 'RESERVED') tag = '（预留）';
-    else if (r.status === 'WAITLIST') {
-      const wlPos = waitlistPosition(act.id, r.queueSeq);
-      tag = wlPos ? `（候补第${wlPos}位）` : '（候补）';
-    }
-    return `<div style="line-height:1.6;">${label}${tag}</div>`;
-  }).join('');
-
+  const waitCount = participantRows.filter(r => r.status === 'WAITLIST').length;
   const participantsHtml = participantRows.length
-    ? `<div style="margin-top:8px;">
-         <button type="button" class="btn" data-toggle-participants="${act.id}">
-           参加者一览（${participantRows.length}） ${isParticipantsExpanded ? '▲' : '▼'}
+    ? `<div style="margin-top:6px;">
+         ${renderChipsPreview(participantRows, uid)}
+         <button type="button" class="roster-toggle" style="margin-top:8px;" data-toggle-participants="${act.id}">
+           <span>参加者一览（${participantRows.length}）</span>
+           <span>${isParticipantsExpanded ? '▲' : '▼'}</span>
          </button>
-         <div class="confirmed-list" style="display:${isParticipantsExpanded ? 'flex' : 'none'};flex-direction:column;gap:2px;margin-top:6px;">
-           ${participantsListHtml}
-         </div>
+         ${renderRosterPanel(act, participantRows, isParticipantsExpanded)}
        </div>`
     : '';
 
   const datePart = getActivityDatePart(act);
   const phaseBadge = phase === 'ENDED'
-    ? ' <span class="badge b-cancelled">終了</span>'
+    ? '<span class="pill pill-ended">終了</span>'
     : phase === 'DEADLINE'
-      ? ' <span class="badge b-pending">締切</span>'
-      : '';
+      ? '<span class="pill pill-deadline">締切</span>'
+      : '<span class="pill pill-open">报名中</span>';
 
-  return `<div class="card" style="${isPast ? 'opacity:0.9;' : ''}"><div class="card-head"><div style="flex:1;">
-    <h3>${escapeHtml(act.title)}${phaseBadge}</h3>
-    <div class="meta"><span style="color:#e53935;font-weight:600;">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span></div>
-    <div class="meta">${quotaHtml(act)}</div>
-    ${noteHtml}
-    ${participantsHtml}
-  </div>${actionHtml}</div></div>`;
+  const myBadge = active ? `<div style="margin-top:4px;">我的状态：${statusBadge(status, pos)}</div>` : '';
+
+  return `<div id="act_${act.id}" class="card ${isPast ? 'is-past' : ''}">
+    <div class="card-head-mobile">
+      <div class="card-title-row">
+        <h3>${escapeHtml(act.title)}</h3>
+        <div class="pill-row">${phaseBadge}</div>
+      </div>
+      <div class="pill-row">
+        <span class="pill pill-danger">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span>
+        ${waitCount ? `<span class="pill pill-warn">候补 ${waitCount} 人</span>` : ''}
+      </div>
+      <div class="meta">${quotaHtml(act)}</div>
+      ${myBadge}
+      ${noteHtml}
+      ${participantsHtml}
+    </div>
+    <div class="card-footer-actions">${actionHtml}</div>
+  </div>`;
+}
+
+function openCancelSheet(actId) {
+  const act = state.db.acts.find(a => a.id === actId);
+  if (!act) return;
+  pendingCancelActId = actId;
+  const late = isPastCutoff(act);
+  document.getElementById('cancelSheetDesc').textContent = late
+    ? `「${act.title}」已过当日 18:30 截止时间，取消后可能触发黑名单规则，确认取消吗？`
+    : `「${act.title}」仍在取消截止前，确认取消报名吗？`;
+  document.getElementById('cancelSheet').classList.add('is-open');
+}
+
+function closeCancelSheet() {
+  pendingCancelActId = null;
+  document.getElementById('cancelSheet').classList.remove('is-open');
 }
 
 async function renderUser() {
@@ -161,7 +266,8 @@ async function renderUser() {
     else upcoming.push({ act, phase });
   });
 
-  let html = '<h2>活动列表</h2>';
+  let html = renderMyStatusBar(upcoming, uid);
+  html += '<h2>活动列表</h2>';
   if (!upcoming.length) {
     html += '<p class="empty">当前没有进行中或即将开始的活动。</p>';
   } else {
@@ -172,8 +278,9 @@ async function renderUser() {
 
   if (past.length) {
     html += `<div style="margin-top:20px;">
-      <button type="button" class="btn" id="btnTogglePast">
-        过去活动（${past.length}） ${PAST_EXPANDED ? '▲' : '▼'}
+      <button type="button" class="roster-toggle" id="btnTogglePast">
+        <span>过去活动（${past.length}）</span>
+        <span>${PAST_EXPANDED ? '▲' : '▼'}</span>
       </button>
       <div id="pastActivitiesWrap" style="display:${PAST_EXPANDED ? 'block' : 'none'};margin-top:10px;">
         ${past.map(({ act, phase }) => renderActivityCard(act, uid, cache, phase, true)).join('')}
@@ -182,6 +289,12 @@ async function renderUser() {
   }
 
   app.innerHTML = html;
+
+  app.querySelectorAll('[data-jump-act]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById(`act_${btn.dataset.jumpAct}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
 
   document.getElementById('btnTogglePast')?.addEventListener('click', () => {
     PAST_EXPANDED = !PAST_EXPANDED;
@@ -218,6 +331,10 @@ async function renderUser() {
     });
   });
 
+  app.querySelectorAll('[data-open-cancel]').forEach(btn => {
+    btn.addEventListener('click', () => openCancelSheet(Number(btn.dataset.openCancel)));
+  });
+
   app.querySelectorAll('[data-action]').forEach(btn => {
     btn.addEventListener('click', async () => {
       if (btn.disabled) return;
@@ -232,6 +349,19 @@ async function renderUser() {
     });
   });
 }
+
+document.getElementById('cancelSheetDismiss').addEventListener('click', closeCancelSheet);
+document.getElementById('cancelSheet').addEventListener('click', e => {
+  if (e.target.id === 'cancelSheet') closeCancelSheet();
+});
+document.getElementById('cancelSheetConfirm').addEventListener('click', async () => {
+  const actId = pendingCancelActId;
+  if (!actId) return;
+  closeCancelSheet();
+  const r = await api('cancel', { actId, uid: state.currentUser });
+  toast(r.msg, !r.ok);
+  if (r.ok) { await loadState(); await renderUser(); }
+});
 
 document.addEventListener('bot:userchange', renderUser);
 initPage('user', renderUser, { showUserBar: false, showDemoSwitcher: true });
