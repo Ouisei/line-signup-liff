@@ -1,7 +1,27 @@
 import { CONFIG, state } from './config.js';
 import { escapeHtml, nowDate, parse } from './format.js';
 import { isDemoEnabled, createOrSwitchDemoUser } from './demo.js';
-import { getLang, setLang, SUPPORTED_LANGS, t } from './i18n.js';
+import { getLang, setLang, t } from './i18n.js';
+
+const LANG_CYCLE = ['ja', 'en', 'zh'];
+
+function getNextLang(current) {
+  const idx = LANG_CYCLE.indexOf(current);
+  return LANG_CYCLE[(idx + 1) % LANG_CYCLE.length];
+}
+
+function triggerLangBallSpin(btn) {
+  if (!btn) return;
+  btn.classList.remove('is-spinning');
+  void btn.offsetWidth;
+  btn.classList.add('is-spinning');
+  const ball = btn.querySelector('.lang-ball');
+  if (ball) {
+    ball.addEventListener('animationend', () => {
+      btn.classList.remove('is-spinning');
+    }, { once: true });
+  }
+}
 
 let toastTimer = null;
 let globalLoadingCount = 0;
@@ -131,9 +151,8 @@ export function renderHeader(activePage, options = {}) {
   if (!host) return;
 
   const currentLang = getLang();
-  const langOptionsHtml = SUPPORTED_LANGS.map(code =>
-    `<option value="${code}"${code === currentLang ? ' selected' : ''}>${escapeHtml(t(`lang.${code}`))}</option>`
-  ).join('');
+  const nextLang = getNextLang(currentLang);
+  const langAriaLabel = `${t('lang.label')}: ${t(`lang.${currentLang}`)} → ${t(`lang.${nextLang}`)}`;
 
   host.innerHTML = `
     <div class="top-bar">
@@ -146,9 +165,10 @@ export function renderHeader(activePage, options = {}) {
           </nav>
         </div>
         <div class="header-controls">
-          <select id="langSelect" class="lang-select" aria-label="${escapeHtml(t('lang.label'))}">
-            ${langOptionsHtml}
-          </select>
+          <button id="btnLangToggle" type="button" aria-label="${escapeHtml(langAriaLabel)}" title="${escapeHtml(langAriaLabel)}">
+            <span class="lang-ball" aria-hidden="true">🏀</span>
+            <span class="lang-code">${escapeHtml(currentLang.toUpperCase())}</span>
+          </button>
           ${showDemoSwitcher ? `
           <div class="demo-bar">
             <span class="hint" style="color:#cbd5e1;">${escapeHtml(t('header.demoSwitch'))}</span>
@@ -168,11 +188,16 @@ export function renderHeader(activePage, options = {}) {
     </div>
   `;
 
-  const langSelect = document.getElementById('langSelect');
-  langSelect?.addEventListener('change', () => {
-    setLang(langSelect.value);
+  const btnLangToggle = document.getElementById('btnLangToggle');
+  btnLangToggle?.addEventListener('click', () => {
+    const targetLang = getNextLang(getLang());
+    const appliedLang = setLang(targetLang);
     renderHeader(activePage, options);
-    document.getElementById('langSelect')?.focus({ preventScroll: true });
+    const nextBtn = document.getElementById('btnLangToggle');
+    const codeEl = nextBtn?.querySelector('.lang-code');
+    if (codeEl) codeEl.textContent = appliedLang.toUpperCase();
+    triggerLangBallSpin(nextBtn);
+    nextBtn?.focus({ preventScroll: true });
   });
 
   if (showDemoSwitcher) {
