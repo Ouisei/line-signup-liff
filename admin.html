@@ -16,7 +16,7 @@ import {
   occupied, waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
 } from './assets/app.js';
-import { renderHeader } from './assets/ui.js';
+import { renderHeader, withLoading} from './assets/ui.js';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js';
 import {
   isDemoEnabled, setDemoEnabled, resetDemoDb,
@@ -60,10 +60,11 @@ let FORM_DRAFT = {
   note: DEFAULT_NOTE_PRESET
 };
 
-async function runLocked(btn, fn) {
+async function runLocked(btn, fn, loadingText = '处理中…') {
+  if (btn?.disabled) return;
   if (btn) btn.disabled = true;
   try {
-    await fn();
+    await withLoading(fn, loadingText);
   } finally {
     if (btn) btn.disabled = false;
   }
