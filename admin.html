@@ -26,6 +26,7 @@ import {
 const EXPANDED = new Set();
 const EDITING = new Set();
 let PAST_EXPANDED = false;
+let PENDING_CREATE_DRAFT = null;
 
 const SPECIAL_DAY_PRESETS = {
   halloween: '🎃 万圣节特别场：欢迎穿戴万圣节元素参加，注意场地安全与防滑，取消请于当天 18:30 前操作。',
@@ -101,6 +102,82 @@ function rosterCellClass(status) {
   return '';
 }
 
+function closeCreatePreviewSheet() {
+  PENDING_CREATE_DRAFT = null;
+  const backdrop = document.getElementById('createPreviewSheet');
+  if (backdrop) {
+    backdrop.classList.remove('is-open');
+    backdrop.innerHTML = '';
+  }
+}
+
+function openCreatePreviewSheet(draft) {
+  PENDING_CREATE_DRAFT = draft;
+  let backdrop = document.getElementById('createPreviewSheet');
+  if (!backdrop) {
+    backdrop = document.createElement('div');
+    backdrop.id = 'createPreviewSheet';
+    backdrop.className = 'sheet-backdrop';
+    document.body.appendChild(backdrop);
+  }
+
+  const rangeText = draft.capMin
+    ? `${draft.capMin}〜${draft.capMax || draft.capMin} 名`
+    : `${draft.capacity} 名`;
+  const isCrossDay = draft.endTime <= draft.startTime;
+
+  backdrop.innerHTML = `<div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="previewSheetTitle">
+    <h3 id="previewSheetTitle" style="margin:0 0 10px;">确认创建活动</h3>
+    <div class="edit-field" style="margin-bottom:10px;">
+      <label>自动生成标题</label>
+      <div class="edit-readonly">${escapeHtml(draft.title)}</div>
+    </div>
+    <div class="note-box" style="margin-bottom:12px;">
+      <div><b>地点：</b>${escapeHtml(draft.location)}</div>
+      <div><b>时间：</b>${escapeHtml(draft.start)} 〜 ${escapeHtml(draft.end)}${isCrossDay ? ' <span class="pill pill-warn" style="margin-left:4px;">次日结束</span>' : ''}</div>
+      <div><b>定员：</b>${escapeHtml(rangeText)}</div>
+      <div><b>取消截止：</b>${escapeHtml(draft.date)} 18:30</div>
+      ${draft.note ? `<div style="margin-top:6px;"><b>说明：</b>${escapeHtml(draft.note)}</div>` : ''}
+    </div>
+    <div class="card-footer-actions" style="border-top:none;margin-top:0;padding-top:0;">
+      <button type="button" class="btn" id="btnCancelCreatePreview" style="flex:1;">返回修改</button>
+      <button type="button" class="btn primary" id="btnConfirmCreatePreview">确认创建</button>
+    </div>
+  </div>`;
+
+  backdrop.classList.add('is-open');
+
+  backdrop.onclick = (e) => {
+    if (e.target === backdrop) closeCreatePreviewSheet();
+  };
+  document.getElementById('btnCancelCreatePreview')?.addEventListener('click', closeCreatePreviewSheet);
+  document.getElementById('btnConfirmCreatePreview')?.addEventListener('click', async (e) => {
+    if (!PENDING_CREATE_DRAFT) return;
+    const current = PENDING_CREATE_DRAFT;
+    await runLocked(e.currentTarget, async () => {
+      const r = await api('createActivity', {
+        title: current.title,
+        location: current.location,
+        start: current.start,
+        end: current.end,
+        minCapacity: current.minCapacity,
+        capacity: current.capacity,
+        note: current.note,
+        specialDay: current.specialDay
+      });
+      toast(r.msg, !r.ok);
+      if (r.ok) {
+        closeCreatePreviewSheet();
+        writeNoteCache(r.id ?? r.actId ?? null, current.title, current.note);
+        await loadState();
+        const created = state.db.acts.find(a => a.title === current.title && a.start === current.start);
+        if (created) writeNoteCache(created.id, current.title, current.note);
+        await renderAdmin();
+      }
+    });
+  });
+}
+
 function renderAdminActivityCard(act, cache, phase, isPast) {
   const expanded = EXPANDED.has(act.id);
   const editing = EDITING.has(act.id);
@@ -124,7 +201,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         <span class="pill pill-danger">⏰ 取消截止 ${escapeHtml(datePart)} 18:30</span>
       </div>
       <div class="meta">${quotaHtml(act)}</div>
-      ${noteText ? `<div class="note-box">${escapeHtml(noteText)}</div>` : ''}
+      ${noteText ? `<div class="note-box">说明：${escapeHtml(noteText)}</div>` : ''}
     </div>
     <div class="admin-card-actions">
       ${isEnded ? `<button class="btn btn-status-locked" type="button" disabled>終了</button>` : ''}
@@ -495,43 +572,38 @@ async function renderAdmin() {
     noteEl.addEventListener('input', () => { FORM_DRAFT.note = noteEl.value; });
   }
 
-  document.getElementById('btnCreate')?.addEventListener('click', async (e) => {
-    await runLocked(e.currentTarget, async () => {
-      const loc = (document.getElementById('newLocation')?.value || '').trim();
-      const capMin = (document.getElementById('newCapMin')?.value || '').trim();
-      const capMax = (document.getElementById('newCapMax')?.value || '').trim();
-      const dateStr = (document.getElementById('newDate')?.value || '').trim();
-      const startTime = (document.getElementById('newStart')?.value || '19:00').trim();
-      const endTime = (document.getElementById('newEnd')?.value || '21:00').trim();
-      const note = (document.getElementById('newNote')?.value || '').trim();
+  document.getElementById('btnCreate')?.addEventListener('click', () => {
+    const loc = (document.getElementById('newLocation')?.value || '').trim();
+    const capMin = (document.getElementById('newCapMin')?.value || '').trim();
+    const capMax = (document.getElementById('newCapMax')?.value || '').trim();
+    const dateStr = (document.getElementById('newDate')?.value || '').trim();
+    const startTime = (document.getElementById('newStart')?.value || '19:00').trim();
+    const endTime = (document.getElementById('newEnd')?.value || '21:00').trim();
+    const note = (document.getElementById('newNote')?.value || '').trim();
 
-      if (!loc || !dateStr) { toast('请填写活动地点和日期', true); return; }
-      if (capMin && capMax && Number(capMin) > Number(capMax)) { toast('最少人数不能大于最多人数', true); return; }
+    if (!loc || !dateStr) { toast('请填写活动地点和日期', true); return; }
+    if (capMin && capMax && Number(capMin) > Number(capMax)) { toast('最少人数不能大于最多人数', true); return; }
 
-      const start = `${dateStr} ${startTime}`;
-      const end = `${dateStr} ${endTime}`;
-      const capacity = Number(capMax || capMin || 0);
-      if (!capacity) { toast('请填写人数上限', true); return; }
+    const start = `${dateStr} ${startTime}`;
+    const end = `${dateStr} ${endTime}`;
+    const capacity = Number(capMax || capMin || 0);
+    if (!capacity) { toast('请填写人数上限', true); return; }
 
-      const title = formatOpenChatTitle(dateStr, startTime, endTime, loc, capMin, capMax);
-      const r = await api('createActivity', {
-        title,
-        location: loc,
-        start,
-        end,
-        minCapacity: capMin ? Number(capMin) : null,
-        capacity,
-        note,
-        specialDay: FORM_DRAFT.specialDay
-      });
-      toast(r.msg, !r.ok);
-      if (r.ok) {
-        writeNoteCache(r.id ?? r.actId ?? null, title, note);
-        await loadState();
-        const created = state.db.acts.find(a => a.title === title && a.start === start);
-        if (created) writeNoteCache(created.id, title, note);
-        await renderAdmin();
-      }
+    const title = formatOpenChatTitle(dateStr, startTime, endTime, loc, capMin, capMax);
+    openCreatePreviewSheet({
+      title,
+      location: loc,
+      date: dateStr,
+      startTime,
+      endTime,
+      start,
+      end,
+      capMin,
+      capMax,
+      minCapacity: capMin ? Number(capMin) : null,
+      capacity,
+      note,
+      specialDay: FORM_DRAFT.specialDay
     });
   });
 
