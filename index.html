@@ -109,17 +109,25 @@ function renderMyStatusBar(upcoming, uid) {
 
 function renderRosterPanel(act, rows, expanded) {
   if (!expanded) return '';
+  const uid = state.currentUser;
   const seated = rows.filter(r => r.status !== 'WAITLIST');
   const waitlist = rows.filter(r => r.status === 'WAITLIST');
 
+  const statusMeta = {
+    RESERVED: { cls: 'is-reserved', label: '预留' },
+    CONFIRMED: { cls: 'is-confirmed', label: '已确认' },
+    PENDING_CONTACT: { cls: 'is-pending', label: '待确认' },
+    WAITLIST: { cls: 'is-wait', label: '候补' }
+  };
+
   const renderCell = (r, isWait) => {
     const pos = isWait ? waitlistPosition(act.id, r.queueSeq) : 0;
-    const badge = r.status === 'RESERVED'
-      ? '<span class="roster-badge">预留</span>'
-      : r.status === 'PENDING_CONTACT'
-        ? '<span class="roster-badge">待确认</span>'
-        : '';
-    return `<div class="roster-cell ${isWait ? 'is-wait' : ''}">
+    const meta = statusMeta[r.status] || { cls: '', label: '' };
+    const isMe = r.userId === uid ? 'is-me' : '';
+    const badge = meta.label
+      ? `<span class="roster-badge">${escapeHtml(meta.label)}</span>`
+      : '';
+    return `<div class="roster-cell ${meta.cls} ${isMe}">
       <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isWait ? `#${pos || r.queueSeq || ''} ` : ''}${escapeHtml(r.userName || r.userId)}</span>
       ${badge}
     </div>`;

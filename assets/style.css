@@ -501,6 +501,46 @@ body {
   display: none;
 }
 
+.roster-cell.is-reserved {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+.roster-cell.is-reserved .roster-badge {
+  background: var(--navy);
+  color: #fff;
+}
+
+.roster-cell.is-confirmed {
+  background: var(--ok-bg);
+  border-color: #a7f3d0;
+}
+.roster-cell.is-confirmed .roster-badge {
+  background: #d1fae5;
+  color: var(--ok-text);
+}
+
+.roster-cell.is-pending {
+  background: var(--orange-bg);
+  border-color: var(--orange-border);
+}
+.roster-cell.is-pending .roster-badge {
+  background: #ffedd5;
+  color: var(--orange-dark);
+}
+
+.roster-cell.is-wait {
+  background: var(--warn-bg);
+  border-color: #fde68a;
+}
+.roster-cell.is-wait .roster-badge {
+  background: #fef3c7;
+  color: var(--warn-text);
+}
+
+.roster-cell.is-me {
+  box-shadow: inset 0 0 0 1.5px var(--orange);
+}
+
 .toast.is-show { display: block; }
 
 #app:not(.wrap) {
