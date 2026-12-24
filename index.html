@@ -203,11 +203,15 @@ function renderRosterPanel(act, rows, expanded) {
     const pos = isWait ? waitlistPosition(act.id, r.queueSeq) : 0;
     const meta = statusMeta[r.status] || { cls: '', label: '' };
     const isMe = r.userId === uid ? 'is-me' : '';
+    const meTag = r.userId === uid ? '<span class="me-tag">自分</span>' : '';
     const badge = meta.label
       ? `<span class="roster-badge">${escapeHtml(meta.label)}</span>`
       : '';
     return `<div class="roster-cell ${meta.cls} ${isMe}">
-      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isWait ? `#${pos || r.queueSeq || ''} ` : ''}${escapeHtml(r.userName || r.userId)}</span>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+        ${isWait ? `#${pos || r.queueSeq || ''} ` : ''}${escapeHtml(r.userName || r.userId)}
+        ${meTag}
+      </span>
       ${badge}
     </div>`;
   };

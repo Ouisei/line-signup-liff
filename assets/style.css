@@ -372,6 +372,11 @@ h2{
 
 /* ---------- 我的状态 ---------- */
 .my-status-sticky{
+  position: -webkit-sticky;
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+
   background:var(--ink);
   color:#fff;
   border:var(--b);
@@ -405,11 +410,29 @@ h2{
   cursor:pointer;
 }
 
+.me-tag{
+  display:inline-block;
+  margin-left:6px;
+  font-size:10px;
+  font-weight:900;
+  padding:1px 5px;
+  background:var(--cyan);
+  border:2px solid var(--ink);
+  box-shadow:2px 2px 0 var(--ink);
+  vertical-align:1px;
+}
+
 /* ---------- 报名者列表 ---------- */
 .roster-panel{
   border-top:3px dashed var(--ink);
   margin-top:12px;
   padding-top:12px;
+
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
 }
 .roster-section-title{
   font-size:12px;
@@ -439,7 +462,10 @@ h2{
 .roster-cell.is-confirmed{ background:var(--lime); }
 .roster-cell.is-pending{ background:#fff0b8; }
 .roster-cell.is-wait{ background:var(--violet); }
-.roster-cell.is-me{ outline:3px solid var(--pink); outline-offset:1px; }
+.roster-cell.is-me{
+  border-left: 6px solid var(--cyan);
+  background-image: linear-gradient(90deg, rgba(76,201,240,.22), transparent 48%);
+}
 
 .roster-badge{
   font-size:10px;
