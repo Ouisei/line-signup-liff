@@ -9,9 +9,22 @@
 </head>
 <body>
 <header id="siteHeader"></header>
-<main id="app" class="wrap"><p class="empty">加载中…</p></main>
+<main id="app" class="wrap">
+  <div class="card" style="opacity:0.65;">
+    <div style="height:20px;width:65%;background:#e2e8f0;border-radius:6px;margin-bottom:10px;"></div>
+    <div style="height:14px;width:45%;background:#f1f5f9;border-radius:6px;margin-bottom:12px;"></div>
+    <div style="height:7px;width:100%;background:#e2e8f0;border-radius:999px;margin-bottom:14px;"></div>
+    <div style="height:38px;width:100%;background:#f1f5f9;border-radius:10px;"></div>
+  </div>
+  <div class="card" style="opacity:0.45;">
+    <div style="height:20px;width:58%;background:#e2e8f0;border-radius:6px;margin-bottom:10px;"></div>
+    <div style="height:14px;width:40%;background:#f1f5f9;border-radius:6px;margin-bottom:12px;"></div>
+    <div style="height:7px;width:100%;background:#e2e8f0;border-radius:999px;margin-bottom:14px;"></div>
+    <div style="height:38px;width:100%;background:#f1f5f9;border-radius:10px;"></div>
+  </div>
+</main>
 
-<div id="cancelSheet" class="sheet-backdrop" aria-hidden="true">
+<div id="cancelSheet" class="sheet-backdrop" aria-hidden="true" inert>
   <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="cancelSheetTitle">
     <h3 id="cancelSheetTitle" style="margin:0 0 8px;font-size:16px;">确认取消报名</h3>
     <p id="cancelSheetDesc" style="margin:0 0 14px;font-size:13px;color:#475569;line-height:1.6;"></p>
@@ -29,11 +42,12 @@ import {
 } from './assets/app.js';
 import { withLoading } from './assets/ui.js';
 import { readNotesCache, getActivityNote } from './assets/notes.js';
-import { syncAfterWrite } from './assets/sync.js';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 
 const EXPANDED_PARTICIPANTS = new Set();
 let PAST_EXPANDED = false;
 let pendingCancelActId = null;
+let lastCancelTrigger = null;
 
 const DEFAULT_MIN_CAPACITY = 10;
 const DEFAULT_CUTOFF_TIME = '15:30';
@@ -278,7 +292,6 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
   </div>`;
 }
 
-let lastCancelTrigger = null;
 function openCancelSheet(actId, triggerEl = null) {
   const act = state.db.acts.find(a => a.id === actId);
   if (!act) return;
@@ -402,7 +415,7 @@ async function renderUser() {
   });
 
   app.querySelectorAll('[data-open-cancel]').forEach(btn => {
-    btn.addEventListener('click', () => openCancelSheet(Number(btn.dataset.openCancel)));
+    btn.addEventListener('click', () => openCancelSheet(Number(btn.dataset.openCancel), btn));
   });
 
   app.querySelectorAll('[data-action]').forEach(btn => {
@@ -438,7 +451,13 @@ document.getElementById('cancelSheetConfirm').addEventListener('click', async ()
 });
 
 document.addEventListener('bot:userchange', renderUser);
-initPage('user', renderUser, { showUserBar: false, showDemoSwitcher: true });
+initPage('user', async () => {
+  if (loadStateCache()) {
+    await renderUser();
+  }
+  saveStateCache(state.db);
+  await renderUser();
+}, { showUserBar: false, showDemoSwitcher: true });
 </script>
 </body>
 </html>

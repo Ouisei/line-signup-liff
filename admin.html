@@ -18,7 +18,7 @@ import {
 } from './assets/app.js';
 import { renderHeader, withLoading } from './assets/ui.js';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js';
-import { syncAfterWrite } from './assets/sync.js';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 import {
   isDemoEnabled, setDemoEnabled, resetDemoDb,
   getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime
@@ -622,6 +622,7 @@ async function renderAdmin() {
       state.apiUrl = v;
       toast('已保存 API 设置');
       await loadState();
+      saveStateCache(state.db);
       await renderAdmin();
     }, '正在保存设置…');
   });
@@ -633,6 +634,7 @@ async function renderAdmin() {
       renderHeader('admin', { showUserBar: false });
       toast(isDemoEnabled() ? '已开启 Demo 模式' : '已关闭 Demo 模式');
       await loadState();
+      saveStateCache(state.db);
       await renderAdmin();
     }, '正在切换模式…');
   });
@@ -676,6 +678,7 @@ async function renderAdmin() {
         const r = deleteDemoUser(btn.dataset.uid);
         toast(r.msg, !r.ok);
         await loadState();
+        saveStateCache(state.db);
         await renderAdmin();
       }, '正在删除用户…');
     });
@@ -930,6 +933,10 @@ initPage('admin', async () => {
     document.getElementById('app').innerHTML = '<p class="empty">未通过管理员验证。</p>';
     return;
   }
+  if (loadStateCache()) {
+    await renderAdmin();
+  }
+  saveStateCache(state.db);
   await renderAdmin();
 }, { showUserBar: false });
 </script>
