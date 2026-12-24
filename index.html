@@ -180,9 +180,9 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
   } else {
     const btns = [];
     if (status === 'PENDING_CONTACT') {
-      btns.push(`<button class="btn ok" data-action="confirm" data-act="${act.id}" type="button">确认参加</button>`);
+      btns.push(`<button style="flex:1;" class="btn ok" data-action="confirm" data-act="${act.id}" type="button">确认参加</button>`);
     }
-    btns.push(`<button class="btn danger" data-open-cancel="${act.id}" type="button">取消报名</button>`);
+    btns.push(`<button style="flex:1;" class="btn danger" data-open-cancel="${act.id}" type="button">取消报名</button>`);
     actionHtml = `${btns.join('')}`;
   }
 

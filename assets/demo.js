@@ -66,8 +66,25 @@ function reindexWaitlist(db, actId) {
   });
 }
 
+function clampSeatedToCapacity(db, act, nowStr) {
+  const cap = Math.max(0, Number(act?.capacity || 0));
+  const seated = db.regs
+    .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  if (seated.length <= cap) return false;
+
+  const overflow = seated.slice(cap);
+  for (const reg of overflow) {
+    reg.status = 'WAITLIST';
+    reg.queueSeq = nextWaitlistSeq(db, act.id);
+    reg.demotedAt = nowStr;
+  }
+  reindexWaitlist(db, act.id);
+  return true;
+}
+
 function promoteWaitlist(db, act, nowStr) {
-  const cap = Number(act?.capacity || 0);
+  const cap = Math.max(0, Number(act?.capacity || 0));
   while (
     db.regs.filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status)).length < cap
   ) {
@@ -84,7 +101,7 @@ function promoteWaitlist(db, act, nowStr) {
 
 /**
  * 过 18:30 截止时间后，将 PENDING_CONTACT 降级到候补队尾并触发递补。
- * 默认不加入黑名单。
+ * 同时校准容量上限，默认不加入黑名单。
  */
 export function runDemoTick(db) {
   if (!db || !Array.isArray(db.acts) || !Array.isArray(db.regs)) return false;
@@ -95,24 +112,27 @@ export function runDemoTick(db) {
   let changed = false;
   for (const act of db.acts) {
     const deadline = getDeadlineDate(act);
-    if (!deadline || now <= deadline) continue;
+    if (deadline && now > deadline) {
+      const pending = db.regs
+        .filter(r => r.activityId === act.id && r.status === 'PENDING_CONTACT')
+        .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 
-    const pending = db.regs
-      .filter(r => r.activityId === act.id && r.status === 'PENDING_CONTACT')
-      .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
-
-    for (const reg of pending) {
-      reg.status = 'WAITLIST';
-      reg.queueSeq = nextWaitlistSeq(db, act.id);
-      reg.demotedAt = nowStr;
-      changed = true;
+      for (const reg of pending) {
+        reg.status = 'WAITLIST';
+        reg.queueSeq = nextWaitlistSeq(db, act.id);
+        reg.demotedAt = nowStr;
+        changed = true;
+      }
     }
 
     const beforeSeated = db.regs
       .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
       .map(r => `${r.userId}:${r.status}`)
       .join('|');
+
+    if (clampSeatedToCapacity(db, act, nowStr)) changed = true;
     promoteWaitlist(db, act, nowStr);
+
     const afterSeated = db.regs
       .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
       .map(r => `${r.userId}:${r.status}`)
@@ -205,6 +225,7 @@ export function deleteDemoUser(uid) {
   const db = loadDemoDb();
   db.regs = db.regs.filter(r => r.userId !== target);
   db.bl = db.bl.filter(b => b.userId !== target);
+  db.acts.forEach(act => promoteWaitlist(db, act, db.now));
   saveDemoDb(db);
 
   if (state.currentUser === target) {
@@ -256,7 +277,7 @@ export async function demoApi(action, payload = {}) {
     const seated = db.regs.filter(r => r.activityId === actId && CONFIG.SEATED.includes(r.status)).length;
     const status = kind === 'UNREACHABLE'
       ? 'PENDING_CONTACT'
-      : (seated < act.capacity ? 'CONFIRMED' : 'WAITLIST');
+      : (seated < Number(act.capacity || 0) ? 'CONFIRMED' : 'WAITLIST');
 
     db.regs = db.regs.filter(r => !(r.activityId === actId && r.userId === uid));
     db.regs.push({
@@ -319,6 +340,7 @@ export async function demoApi(action, payload = {}) {
     if (payload.note !== undefined) act.note = payload.note;
     const datePart = String(act.start || '').slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) act.deadline = `${datePart} 18:30:00`;
+    clampSeatedToCapacity(db, act, db.now);
     promoteWaitlist(db, act, db.now);
     saveDemoDb(db);
     return { ok: true, msg: '[Demo] 已保存修改' };
@@ -375,10 +397,24 @@ export async function demoApi(action, payload = {}) {
 
   if (action === 'openchatSummary') {
     const act = db.acts.find(a => a.id === payload.actId);
-    return {
-      ok: true,
-      data: { text: act ? `${act.title}\n${act.note || ''}`.trim() : '[Demo 摘要]' }
-    };
+    if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
+    const activeRegs = db.regs.filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status));
+    const seated = activeRegs.filter(r => r.status !== 'WAITLIST');
+    const waitlist = activeRegs
+      .filter(r => r.status === 'WAITLIST')
+      .sort((a, b) => (Number(a.queueSeq) || 0) - (Number(b.queueSeq) || 0));
+
+    const lines = [
+      act.title,
+      `正选（${seated.length}/${act.capacity}）：`,
+      ...seated.map((r, i) => `${i + 1}. ${r.userName || r.userId}`)
+    ];
+    if (waitlist.length) {
+      lines.push(`候补（${waitlist.length}）：`);
+      waitlist.forEach((r, i) => lines.push(`#${i + 1} ${r.userName || r.userId}`));
+    }
+    if (act.note) lines.push('', act.note);
+    return { ok: true, data: { text: lines.join('\n') } };
   }
 
   return { ok: true, msg: `[Demo] 已模拟 ${action}` };

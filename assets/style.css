@@ -462,6 +462,17 @@ body {
   flex: 1 1 130px;
 }
 
+.time-range-row input[type="time"] {
+  flex: 1 1 120px;
+}
+
+.special-days-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .admin-card-actions {
   display: flex;
   flex-wrap: wrap;

@@ -245,13 +245,13 @@ async function renderAdmin() {
         <input id="newCapMax" type="number" min="1" placeholder="最多" value="${escapeHtml(FORM_DRAFT.capMax)}">
         <span class="hint">名</span>
       </div>
-      <div class="create-form-row">
-        <input id="newDate" type="date" value="${escapeHtml(FORM_DRAFT.date)}">
+      <input id="newDate" type="date" value="${escapeHtml(FORM_DRAFT.date)}" style="width:100%;">
+      <div class="create-form-row time-range-row">
         <input id="newStart" type="time" value="${escapeHtml(FORM_DRAFT.startTime)}">
         <span class="hint">〜</span>
         <input id="newEnd" type="time" value="${escapeHtml(FORM_DRAFT.endTime)}">
       </div>
-      <div class="create-form-row">
+      <div class="special-days-row">
         <span class="hint">特殊日子：</span>
         <label class="unreachable-toggle"><input type="checkbox" class="special-day-cb" value="halloween"> 万圣节</label>
         <label class="unreachable-toggle"><input type="checkbox" class="special-day-cb" value="christmas"> 圣诞节</label>

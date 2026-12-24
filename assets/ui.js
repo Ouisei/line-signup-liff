@@ -59,10 +59,11 @@ export function quotaHtml(act) {
   const wl = waitlistCount(act.id);
   const cap = Number(act.capacity) || 0;
   const full = cap > 0 && occ >= cap;
+  const over = cap > 0 && occ > cap;
   const pct = cap > 0 ? Math.min(100, Math.round((occ / cap) * 100)) : 0;
   return `
     <div class="quota-head">
-      <span>名额 <b class="${full ? 'full' : ''}">${occ}/${cap}</b></span>
+      <span>名额 <b class="${full ? 'full' : ''}">${occ}/${cap}</b>${over ? ' <span class="pill pill-danger">超员</span>' : ''}</span>
       ${full ? `<span class="wait-badge">候补 ${wl} 人</span>` : ''}
     </div>
     <div class="quota-track" aria-hidden="true">
@@ -70,7 +71,6 @@ export function quotaHtml(act) {
     </div>
   `;
 }
-
 export function renderHeader(activePage, options = {}) {
   const showUserBar = Boolean(options.showUserBar);
   const showDemoSwitcher = Boolean(options.showDemoSwitcher && isDemoEnabled());
