@@ -278,21 +278,37 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
   </div>`;
 }
 
-function openCancelSheet(actId) {
+let lastCancelTrigger = null;
+function openCancelSheet(actId, triggerEl = null) {
   const act = state.db.acts.find(a => a.id === actId);
   if (!act) return;
   pendingCancelActId = actId;
+  lastCancelTrigger = triggerEl || document.activeElement;
   const late = isPastCutoff(act);
   const title = formatCardTitleWithoutMinCap(act);
   document.getElementById('cancelSheetDesc').textContent = late
     ? `「${title}」已过当日 18:30 截止时间，取消后可能触发黑名单规则，确认取消吗？`
     : `「${title}」仍在取消截止前，确认取消报名吗？`;
-  document.getElementById('cancelSheet').classList.add('is-open');
+  const sheet = document.getElementById('cancelSheet');
+  sheet.inert = false;
+  sheet.setAttribute('aria-hidden', 'false');
+  sheet.classList.add('is-open');
 }
 
 function closeCancelSheet() {
   pendingCancelActId = null;
-  document.getElementById('cancelSheet').classList.remove('is-open');
+  const sheet = document.getElementById('cancelSheet');
+  if (sheet.contains(document.activeElement)) {
+    if (lastCancelTrigger && document.contains(lastCancelTrigger)) {
+      lastCancelTrigger.focus({ preventScroll: true });
+    } else {
+      document.activeElement.blur();
+    }
+  }
+  lastCancelTrigger = null;
+  sheet.classList.remove('is-open');
+  sheet.inert = true;
+  sheet.setAttribute('aria-hidden', 'true');
 }
 
 async function renderUser() {
