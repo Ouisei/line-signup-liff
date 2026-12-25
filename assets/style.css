@@ -422,15 +422,11 @@ h2{
   box-shadow:none;
 }
 .formation-recruiting::before{
-  width:auto;
-  height:auto;
-  background:none;
-  border:none;
-  color:var(--ink);
-  content:"■";
-  font-size:12px;
-  line-height:1;
-  animation:none;
+  width:7px;
+  height:7px;
+  background:var(--orange);
+  border:1.5px solid var(--ink);
+  animation:bot-step-blink 1.4s steps(2, end) infinite;
 }
 .card.is-emergency{
   position:relative;
@@ -504,13 +500,19 @@ h2{
 .formation-deadline{
   margin-top:0;
 }
+.formation-status-panel{
+  border:var(--b2);
+  border-left:6px solid var(--red);
+  box-shadow:var(--sh-sm);
+  background:var(--paper);
+  overflow:hidden;
+}
 .formation-progress,
 .formation-hint{
-  border:var(--b2);
   padding:12px;
 }
 .formation-progress{
-  background:var(--paper);
+  background:var(--white);
 }
 .formation-progress-head,
 .formation-progress-foot{
@@ -559,12 +561,9 @@ h2{
   flex-direction:column;
   gap:4px;
   background:var(--yellow-bg);
-  box-shadow:var(--sh-sm);
+  border-top:2px dashed var(--ink);
   font-size:12px;
   line-height:1.55;
-}
-.formation-hint{
-  border-left:6px solid var(--red);
 }
 .formation-hint strong{
   display:flex;

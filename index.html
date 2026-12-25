@@ -353,8 +353,9 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
     ? `<div class="note-box" style="border-color:var(--red);background:var(--danger-bg);color:var(--danger-text);">${escapeHtml(t('user.abortHint', { time: cutoffTime }))}</div>`
     : '';
 
-  const formationProgressHtml = formedUnderMin
-    ? `<div class="formation-progress">
+  const formationStatusHtml = formedUnderMin
+    ? `<div class="formation-status-panel">
+       <div class="formation-progress">
          <div class="formation-progress-head">
            <span>${escapeHtml(t('user.minimumRequired', { min: minCap }))}</span>
          </div>
@@ -363,14 +364,12 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
            <span>${escapeHtml(t('user.recoveryHint', { gap }))}</span>
            <span>${escapeHtml(t('user.recoverySlot'))}</span>
          </div>
-       </div>`
-    : '';
-
-  const formationHintHtml = formedUnderMin
-    ? `<div class="formation-hint">
+       </div>
+       <div class="formation-hint">
          <strong><span aria-hidden="true">⚠</span> ${escapeHtml(t('user.riskTitle'))}</strong>
          <span>${escapeHtml(t('user.riskBody', { min: minCap }))}</span>
-       </div>`
+       </div>
+     </div>`
     : '';
 
   const cancelDeadlineHtml = formedUnderMin
@@ -403,8 +402,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
       ${cancelDeadlineHtml}
       ${formedUnderMin
         ? `<div class="formation-card-body">
-             ${formationProgressHtml}
-             ${formationHintHtml}
+             ${formationStatusHtml}
            </div>`
         : `<div class="pill-row">
              <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
