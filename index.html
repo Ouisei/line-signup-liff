@@ -59,6 +59,8 @@ import { readNotesCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 
 let PAST_EXPANDED = false;
+let emergencyResolvedPending = null;
+let syncPendingToastShown = false;
 let pendingCancelActId = null;
 let lastCancelTrigger = null;
 let activeRosterActId = null;
@@ -75,6 +77,36 @@ function isPastCutoff(act) {
   const cutoff = parse(`${datePart} 18:30`);
   if (isNaN(cutoff)) return false;
   return nowDate() >= cutoff;
+}
+
+function isEmergencyAct(act) {
+  return isFormedUnderMin(act);
+}
+
+function captureCardRects(app) {
+  const rects = new Map();
+  app.querySelectorAll('[data-act-id]').forEach(card => {
+    rects.set(card.dataset.actId, card.getBoundingClientRect());
+  });
+  return rects;
+}
+
+function animateCardReorder(app, previousRects) {
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    app.querySelectorAll('[data-act-id]').forEach(card => {
+      const previous = previousRects.get(card.dataset.actId);
+      if (!previous) return;
+      const current = card.getBoundingClientRect();
+      const deltaY = previous.top - current.top;
+      if (Math.abs(deltaY) < 1) return;
+      card.classList.add('is-reordering');
+      const animation = card.animate(
+        [{ transform: `translateY(${deltaY}px)` }, { transform: 'translateY(0)' }],
+        { duration: 380, easing: 'cubic-bezier(0.22,1,0.36,1)', fill: 'both' }
+      );
+      animation.finished.finally(() => card.classList.remove('is-reordering'));
+    });
+  }
 }
 
 function updateCancelSheetText() {
@@ -240,13 +272,19 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
     state.db.regs.filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
   );
 
+  const formedUnderMin = isEmergencyAct(act) && cardIdx === 1;
+  const minCap = getActivityMinCapacity(act);
+  const occNow = occupied(act.id);
+  const maxCap = Number(act.capacity || 0);
+  const deadlinePassed = isPastCutoff(act);
+
   let actionHtml = '';
   if (phase === 'ENDED') {
     actionHtml = `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.ENDED'))}</button>`;
   } else if (phase === 'ABORTED') {
     actionHtml = `<button class="btn danger" type="button" disabled>${escapeHtml(t('user.btnAborted'))}</button>`;
   } else if (!active) {
-    if (phase === 'DEADLINE') {
+    if (phase === 'DEADLINE' || deadlinePassed || (maxCap > 0 && occNow >= maxCap)) {
       actionHtml = `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.DEADLINE'))}</button>`;
     } else {
       actionHtml = `
@@ -267,7 +305,6 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   }
 
   const noteText = getActivityNote(act, cache);
-  const formedUnderMin = isFormedUnderMin(act);
   const noteHtml = formedUnderMin
     ? `<div class="note-box">${escapeHtml(t('user.standardNote'))}</div>`
     : noteText
@@ -286,8 +323,6 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
 
   const datePart = getActivityDatePart(act);
   const { cutoffTime } = getActivityCutoffDate(act);
-  const minCap = getActivityMinCapacity(act);
-  const occNow = occupied(act.id);
   const gap = Math.max(0, minCap - occNow);
   const segTotal = formedUnderMin ? Math.max(1, minCap) : 5;
   const segFilled = formedUnderMin
@@ -298,7 +333,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   const segCls = occNow >= minCap ? 'is-green' : 'is-orange';
   const segHtml = Array.from({ length: segTotal }, (_, i) =>
     formedUnderMin
-      ? `<span class="formation-seg${i < segFilled ? ' is-filled' : i === segFilled ? ' is-recovery' : ''}"></span>`
+      ? `<span class="formation-seg${i < segFilled ? ' is-filled' : i === segFilled ? ' is-recovery' : ' is-missing'}"></span>`
       : `<span class="seg${i < segFilled ? ' ' + segCls : ''}"></span>`
   ).join('');
   const phaseBadge = formedUnderMin
@@ -333,6 +368,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
 
   const formationHintHtml = formedUnderMin
     ? `<div class="formation-hint">
+         <strong><span aria-hidden="true">⚠</span> ${escapeHtml(t('user.riskTitle'))}</strong>
          <span>${escapeHtml(t('user.riskBody', { min: minCap }))}</span>
        </div>`
     : '';
@@ -344,12 +380,14 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   const indexSticker = `#${String(cardIdx).padStart(2, '0')}`;
   const indexAltCls = cardIdx % 2 === 0 ? ' is-alt' : '';
 
-  return `<div id="act_${act.id}" class="card ${isPast ? 'is-past' : ''}">
+  return `<div id="act_${act.id}" class="card ${isPast ? 'is-past' : ''} ${formedUnderMin ? 'is-emergency' : ''}" data-act-id="${act.id}">
+    ${formedUnderMin ? `<span class="emergency-pin" aria-hidden="true"><span class="pin-head"></span><span class="pin-needle"></span></span><span class="emergency-warning-bar" aria-hidden="true"></span>` : ''}
     <div class="card-head-mobile">
       <div class="card-title-row">
         <div style="min-width:0;flex:1 1 210px;">
           <div class="card-index-row">
             <span class="index-sticker${indexAltCls}">${indexSticker}</span>
+            ${formedUnderMin ? '<span class="emergency-label">EMERGENCY</span>' : ''}
             ${formedUnderMin ? '' : `<span class="phase-code">${escapeHtml(phase)}</span>`}
           </div>
           <h3>${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
@@ -416,6 +454,15 @@ async function renderUser() {
   const app = document.getElementById('app');
   if (!app) return;
 
+  if (state.loadFailed) {
+    if (!syncPendingToastShown) {
+      toast(t('user.syncPending'), true);
+      syncPendingToastShown = true;
+    }
+  } else {
+    syncPendingToastShown = false;
+  }
+
   if (!state.db.acts.length) {
     const cached = loadStateCache();
     if (!cached || !Array.isArray(cached.acts) || !cached.acts.length) {
@@ -430,9 +477,37 @@ async function renderUser() {
 
   state.db.acts.forEach(act => {
     const phase = getActivityPhase(act);
-    if (phase === 'ENDED') past.push({ act, phase });
+    if (phase === 'ENDED' || phase === 'ABORTED') past.push({ act, phase });
     else upcoming.push({ act, phase });
   });
+
+  const currentEmergencyActId = upcoming.find(({ act }) => isEmergencyAct(act))?.act.id;
+  const previousEmergencyCard = app.querySelector('.card.is-emergency');
+  const previousEmergencyActId = previousEmergencyCard?.dataset.actId;
+  const resolvingEmergency = previousEmergencyActId && !currentEmergencyActId;
+  if (resolvingEmergency) {
+    emergencyResolvedPending = previousEmergencyActId;
+  } else if (emergencyResolvedPending && !previousEmergencyCard) {
+    emergencyResolvedPending = null;
+  }
+  const topActId = currentEmergencyActId || emergencyResolvedPending;
+  if (topActId) {
+    upcoming.sort((a, b) =>
+      Number(String(b.act.id) === String(topActId)) -
+      Number(String(a.act.id) === String(topActId))
+    );
+  }
+  const previousRects = captureCardRects(app);
+
+  if (previousEmergencyActId && !currentEmergencyActId) {
+    const pin = previousEmergencyCard?.querySelector('.emergency-pin');
+    if (pin) {
+      await pin.animate(
+        [{ opacity: 1 }, { opacity: 0 }],
+        { duration: 160, easing: 'ease-out', fill: 'forwards' }
+      ).finished.catch(() => {});
+    }
+  }
 
   let html = renderMyStatusBar(upcoming, uid);
   html += `<h2>${escapeHtml(t('user.heading'))}</h2>`;
@@ -457,6 +532,11 @@ async function renderUser() {
   }
 
   app.innerHTML = html;
+
+  animateCardReorder(app, previousRects);
+  if (previousEmergencyActId && !currentEmergencyActId) {
+    toast(t('user.emergencyResolved'));
+  }
 
   app.querySelectorAll('[data-jump-act]').forEach(btn => {
     btn.addEventListener('click', () => {

@@ -44,7 +44,9 @@ export async function loadState() {
   const res = await api('state');
   if (res.ok && res.data) {
     state.db = res.data;
+    state.loadFailed = false;
   } else if (!res.ok) {
+    state.loadFailed = true;
     toast(res.msg || t('api.loadFailed'), true);
   }
   const nowEl = document.getElementById('nowLabel');

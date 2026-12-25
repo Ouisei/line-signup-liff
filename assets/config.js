@@ -20,5 +20,6 @@ export const state = {
   currentUser: localStorage.getItem(CONFIG.USER_KEY) || 'U1',
   currentName: '',
   authMode: 'manual',
+  loadFailed: false,
   db: { acts: [], regs: [], bl: [], now: '' }
 };

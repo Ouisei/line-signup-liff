@@ -4,7 +4,7 @@ import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklis
 import { liffAutoLogin, ensureAdminAuth } from './auth.js';
 import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js';
 import { isDemoEnabled, demoApi } from './demo.js';
-import { t } from './i18n.js';
+import { t } from './i18n.js?v=20261225-6';
 
 export const ACTIVE = CONFIG.ACTIVE;
 

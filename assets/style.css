@@ -421,7 +421,80 @@ h2{
   border-color:var(--yellow);
   box-shadow:none;
 }
-.formation-recruiting::before{ background:var(--yellow); }
+.formation-recruiting::before{
+  width:auto;
+  height:auto;
+  background:none;
+  border:none;
+  color:var(--ink);
+  content:"■";
+  font-size:12px;
+  line-height:1;
+  animation:none;
+}
+.card.is-emergency{
+  padding-top:16px;
+  overflow:visible;
+}
+.card.is-emergency .card-head-mobile{
+  padding-top:4px;
+}
+.emergency-pin{
+  position:absolute;
+  top:-10px;
+  left:50%;
+  width:28px;
+  height:28px;
+  transform:translateX(-50%);
+  z-index:4;
+}
+.pin-head{
+  position:absolute;
+  top:0;
+  left:3px;
+  width:22px;
+  height:22px;
+  background:var(--red);
+  border:2px solid var(--ink);
+  border-radius:50%;
+  box-shadow:3px 3px 0 var(--ink);
+}
+.pin-needle{
+  position:absolute;
+  top:18px;
+  left:13px;
+  width:3px;
+  height:14px;
+  background:var(--ink);
+  box-shadow:2px 2px 0 var(--orange);
+  transform:rotate(12deg);
+  transform-origin:top center;
+}
+.emergency-warning-bar{
+  position:absolute;
+  top:0;
+  left:0;
+  bottom:0;
+  width:7px;
+  background:var(--red);
+  border-right:2px solid var(--ink);
+}
+.emergency-label{
+  display:inline-flex;
+  align-items:center;
+  padding:2px 5px;
+  background:var(--red);
+  color:#fff;
+  border:2px solid var(--ink);
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:10px;
+  font-weight:900;
+  letter-spacing:.04em;
+  box-shadow:2px 2px 0 var(--ink);
+}
+.card.is-reordering{
+  z-index:5;
+}
 .formation-card-body{
   display:flex;
   flex-direction:column;
@@ -467,6 +540,11 @@ h2{
   border-style:dashed;
   border-color:var(--ink);
 }
+.formation-seg.is-missing{
+  background:repeating-linear-gradient(135deg,var(--yellow-bg) 0 3px,var(--white) 3px 7px);
+  border-style:dashed;
+  border-color:var(--muted);
+}
 .formation-progress-foot{
   margin-top:8px;
   font-size:11px;
@@ -485,6 +563,15 @@ h2{
   box-shadow:var(--sh-sm);
   font-size:12px;
   line-height:1.55;
+}
+.formation-hint{
+  border-left:6px solid var(--red);
+}
+.formation-hint strong{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:13px;
 }
 .formation-cta-hint{
   margin-top:12px;
