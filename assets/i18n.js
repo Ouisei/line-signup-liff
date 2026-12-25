@@ -60,6 +60,7 @@ const zh = {
 
   'user.myStatusLabel': '我的状态：',
   'user.myStatusEmpty': '我的状态：当前暂无进行中报名',
+  'user.meTag': '自己',
   'user.abortedSuffix': ' · 已中止',
   'user.heading': '活动列表',
   'user.emptyAll': '还没有活动，请联系管理员创建。',
@@ -278,6 +279,7 @@ const ja = {
 
   'user.myStatusLabel': '自分の状況：',
   'user.myStatusEmpty': '自分の状況：現在進行中の申込はありません',
+  'user.meTag': '自分',
   'user.abortedSuffix': ' · 中止',
   'user.heading': 'イベント一覧',
   'user.emptyAll': 'イベントがありません。管理者に作成を依頼してください。',
@@ -496,6 +498,7 @@ const en = {
 
   'user.myStatusLabel': 'My status: ',
   'user.myStatusEmpty': 'My status: no active signup',
+  'user.meTag': 'Me',
   'user.abortedSuffix': ' · Aborted',
   'user.heading': 'Events',
   'user.emptyAll': 'No events yet. Please ask admin to create one.',

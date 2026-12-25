@@ -50,9 +50,9 @@ const DEFAULT_MIN_CAPACITY = 10;
 const DEFAULT_CUTOFF_TIME = '15:30';
 
 const SPECIAL_DAY_PRESETS = {
-  halloween: '🎃 万圣节特别场：欢迎穿戴万圣节元素参加，注意场地安全与防滑，取消请于当天 18:30 前操作。',
-  christmas: '🎄 圣诞节特别场：现场有小礼物/互动环节，欢迎自带圣诞小饰品，取消请于当天 18:30 前操作。',
-  basketball_birthday: '🏀 篮球生日场：今天是篮球纪念日/生日局，欢迎大家一起来打球庆祝，取消请于当天 18:30 前操作。'
+  halloween: '万圣节特别场：欢迎穿戴万圣节元素参加，注意场地安全与防滑，取消请于当天 18:30 前操作。',
+  christmas: '圣诞节特别场：现场有小礼物/互动环节，欢迎自带圣诞小饰品，取消请于当天 18:30 前操作。',
+  basketball_birthday: '篮球生日场：今天是篮球纪念日/生日局，欢迎大家一起来打球庆祝，取消请于当天 18:30 前操作。'
 };
 
 const DEFAULT_NOTE_PRESET = '请提前10分钟到场热身，如需取消报名请于活动当天 18:30 前操作。';
@@ -451,7 +451,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
     if (!regs.length) {
       html += `<p class="hint">${escapeHtml(t('roster.empty'))}</p>`;
     } else {
-      html += '<div class="roster-grid">';
+      html += '<div class="roster-grid admin-roster-grid">';
       regs.forEach(r => {
         const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
         const inBL = blacklistActive(r.userId);
@@ -565,13 +565,16 @@ async function renderAdmin() {
         <label>${escapeHtml(t('admin.field.specialDay'))}</label>
         <div class="special-days-row">
           <label class="special-chip ${FORM_DRAFT.specialDay === 'halloween' ? 'is-checked' : ''}">
-            <input type="checkbox" class="special-day-cb" value="halloween"> ${escapeHtml(t('admin.special.halloween'))}
+            <input type="checkbox" class="special-day-cb" value="halloween">
+            <span>${escapeHtml(t('admin.special.halloween'))}</span>
           </label>
           <label class="special-chip ${FORM_DRAFT.specialDay === 'christmas' ? 'is-checked' : ''}">
-            <input type="checkbox" class="special-day-cb" value="christmas"> ${escapeHtml(t('admin.special.christmas'))}
+            <input type="checkbox" class="special-day-cb" value="christmas">
+            <span>${escapeHtml(t('admin.special.christmas'))}</span>
           </label>
           <label class="special-chip ${FORM_DRAFT.specialDay === 'basketball_birthday' ? 'is-checked' : ''}">
-            <input type="checkbox" class="special-day-cb" value="basketball_birthday"> ${escapeHtml(t('admin.special.basketball_birthday'))}
+            <input type="checkbox" class="special-day-cb" value="basketball_birthday">
+            <span>${escapeHtml(t('admin.special.basketball_birthday'))}</span>
           </label>
         </div>
       </div>
@@ -620,7 +623,7 @@ async function renderAdmin() {
   if (!state.db.bl.length) {
     html += `<p class="empty">${escapeHtml(t('admin.blEmpty'))}</p>`;
   } else {
-    html += '<div class="card"><div class="roster-grid">';
+    html += '<div class="card"><div class="admin-roster-grid">';
     state.db.bl.forEach(b => {
       const active = nowDate() < parse(b.until);
       html += `<div class="roster-cell">

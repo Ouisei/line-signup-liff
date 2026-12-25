@@ -370,7 +370,7 @@ h2{
 }
 .link{ color:var(--ink); font-weight:900; text-decoration:underline; }
 
-/* ---------- 我的状态 ---------- */
+/* ---------- 我的状态：吸顶 ---------- */
 .my-status-sticky{
   position: -webkit-sticky;
   position: sticky;
@@ -410,29 +410,11 @@ h2{
   cursor:pointer;
 }
 
-.me-tag{
-  display:inline-block;
-  margin-left:6px;
-  font-size:10px;
-  font-weight:900;
-  padding:1px 5px;
-  background:var(--cyan);
-  border:2px solid var(--ink);
-  box-shadow:2px 2px 0 var(--ink);
-  vertical-align:1px;
-}
-
-/* ---------- 报名者列表 ---------- */
+/* ---------- 报名者列表：2 列紧凑网格 ---------- */
 .roster-panel{
   border-top:3px dashed var(--ink);
   margin-top:12px;
   padding-top:12px;
-
-  max-height: 240px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  padding-right: 4px;
 }
 .roster-section-title{
   font-size:12px;
@@ -440,31 +422,62 @@ h2{
   margin-bottom:8px;
 }
 .roster-grid{
-  display:flex;
-  flex-direction:column;
+  display:grid;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
   gap:8px;
 }
 .roster-cell{
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:8px;
+  gap:6px;
   border:var(--b2);
   box-shadow:3px 3px 0 var(--ink);
   background:#fff;
-  padding:9px 11px;
+  padding:8px 9px;
+  min-width:0;
   font-size:12px;
   font-weight:800;
-  min-width:0;
   overflow-wrap:anywhere;
 }
+.roster-cell .roster-name{
+  min-width:0;
+  flex:1 1 auto;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
 .roster-cell.is-reserved{ background:var(--cyan); }
 .roster-cell.is-confirmed{ background:var(--lime); }
 .roster-cell.is-pending{ background:#fff0b8; }
 .roster-cell.is-wait{ background:var(--violet); }
+
+/* 自己：青色左条 + 淡青底，绝不使用红/粉框圈名字 */
 .roster-cell.is-me{
-  border-left: 6px solid var(--cyan);
-  background-image: linear-gradient(90deg, rgba(76,201,240,.22), transparent 48%);
+  border-left:6px solid var(--cyan);
+  background-image:linear-gradient(90deg, rgba(76,201,240,.22), transparent 60%);
+}
+
+.wait-no{
+  display:inline-block;
+  font-size:10px;
+  font-weight:900;
+  padding:1px 4px;
+  margin-right:2px;
+  border:2px solid var(--ink);
+  background:#fff;
+}
+.me-tag{
+  display:inline-block;
+  margin-left:5px;
+  font-size:10px;
+  font-weight:900;
+  padding:1px 4px;
+  background:var(--cyan);
+  border:2px solid var(--ink);
+  box-shadow:2px 2px 0 var(--ink);
+  vertical-align:1px;
 }
 
 .roster-badge{
@@ -474,6 +487,7 @@ h2{
   padding:1px 5px;
   background:#fff;
   white-space:nowrap;
+  flex:none;
 }
 .roster-badge.is-reserved{ background:var(--cyan); }
 .roster-badge.is-confirmed{ background:var(--lime); }
@@ -495,6 +509,23 @@ h2{
   padding:10px 12px;
   cursor:pointer;
   overflow-wrap:anywhere;
+  touch-action:manipulation;
+}
+.roster-toggle:active{
+  transform:translate(3px,3px);
+  box-shadow:0 0 0 var(--ink);
+}
+
+/* 管理后台：带取消按钮，用单列可滚动避免误触 */
+.admin-roster-grid{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  max-height:260px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  padding-right:4px;
 }
 
 /* ---------- 按钮 ---------- */
@@ -756,6 +787,41 @@ input.is-invalid, textarea.is-invalid{
 }
 .sheet-panel p{ font-size:13px; line-height:1.6; }
 
+/* 参加者弹窗 */
+.roster-sheet{
+  max-height:78vh;
+  display:flex;
+  flex-direction:column;
+}
+.roster-sheet-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding-bottom:10px;
+  border-bottom:3px dashed var(--ink);
+  flex:none;
+}
+.roster-sheet-head h3{
+  margin:0;
+  font-size:16px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.roster-sheet-body{
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  padding-top:12px;
+  padding-right:4px;
+  min-height:0;
+}
+.roster-sheet-body .roster-panel{
+  border-top:0;
+  margin-top:0;
+  padding-top:0;
+}
+
 /* ---------- 轻提示 / Loading ---------- */
 .toast{
   position:fixed;
@@ -810,6 +876,9 @@ input.is-invalid, textarea.is-invalid{
 .sk-sm{ height:38px; }
 
 /* ---------- 响应式 ---------- */
+@media (max-width:340px){
+  .roster-grid{ grid-template-columns:1fr; }
+}
 @media (max-width:380px){
   .card-footer-actions{ flex-direction:column; }
   .unreachable-toggle{ width:100%; }

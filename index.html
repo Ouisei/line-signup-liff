@@ -35,6 +35,16 @@
   </div>
 </div>
 
+<div id="rosterSheet" class="sheet-backdrop" aria-hidden="true" inert>
+  <div class="sheet-panel roster-sheet" role="dialog" aria-modal="true" aria-labelledby="rosterSheetTitle">
+    <div class="roster-sheet-head">
+      <h3 id="rosterSheetTitle" style="margin:0;font-size:16px;"></h3>
+      <button id="rosterSheetClose" type="button" class="btn" style="min-height:36px;padding:6px 10px;font-size:12px;"></button>
+    </div>
+    <div id="rosterSheetBody" class="roster-sheet-body"></div>
+  </div>
+</div>
+
 <script type="module">
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
@@ -45,10 +55,11 @@ import { t } from './assets/i18n.js';
 import { readNotesCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 
-const EXPANDED_PARTICIPANTS = new Set();
 let PAST_EXPANDED = false;
 let pendingCancelActId = null;
 let lastCancelTrigger = null;
+let activeRosterActId = null;
+let lastRosterTrigger = null;
 let pageReady = false;
 
 const DEFAULT_MIN_CAPACITY = 10;
@@ -80,28 +91,6 @@ function getActivityCutoffDate(act) {
 function formatCardTitleWithoutMinCap(act) {
   const raw = String(act.title || '');
   return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, (_, max) => t('title.capacity', { max })).trim();
-}
-
-function updateCancelSheetText() {
-  if (pendingCancelActId == null) return;
-  const act = state.db.acts.find(a => a.id === pendingCancelActId);
-  if (!act) return;
-  const late = isPastCutoff(act);
-  const title = formatCardTitleWithoutMinCap(act);
-  document.getElementById('cancelSheetDesc').textContent = late
-    ? t('user.cancelSheet.descLate', { title })
-    : t('user.cancelSheet.descNormal', { title });
-}
-
-function applyStaticTexts() {
-  document.title = t('page.user.title');
-  const titleEl = document.getElementById('cancelSheetTitle');
-  if (titleEl) titleEl.textContent = t('user.cancelSheet.title');
-  const dismissEl = document.getElementById('cancelSheetDismiss');
-  if (dismissEl) dismissEl.textContent = t('user.cancelSheet.keep');
-  const confirmEl = document.getElementById('cancelSheetConfirm');
-  if (confirmEl) confirmEl.textContent = t('user.cancelSheet.confirm');
-  if (pendingCancelActId != null) updateCancelSheetText();
 }
 
 function getActivityRange(act) {
@@ -148,6 +137,40 @@ function isPastCutoff(act) {
   return nowDate() >= cutoff;
 }
 
+function updateCancelSheetText() {
+  if (pendingCancelActId == null) return;
+  const act = state.db.acts.find(a => a.id === pendingCancelActId);
+  if (!act) return;
+  const late = isPastCutoff(act);
+  const title = formatCardTitleWithoutMinCap(act);
+  document.getElementById('cancelSheetDesc').textContent = late
+    ? t('user.cancelSheet.descLate', { title })
+    : t('user.cancelSheet.descNormal', { title });
+}
+
+function applyStaticTexts() {
+  document.title = t('page.user.title');
+  const titleEl = document.getElementById('cancelSheetTitle');
+  if (titleEl) titleEl.textContent = t('user.cancelSheet.title');
+  const dismissEl = document.getElementById('cancelSheetDismiss');
+  if (dismissEl) dismissEl.textContent = t('user.cancelSheet.keep');
+  const confirmEl = document.getElementById('cancelSheetConfirm');
+  if (confirmEl) confirmEl.textContent = t('user.cancelSheet.confirm');
+  const rosterClose = document.getElementById('rosterSheetClose');
+  if (rosterClose) rosterClose.textContent = t('common.close');
+  if (pendingCancelActId != null) updateCancelSheetText();
+}
+
+function sortParticipants(rows) {
+  return [...rows].sort((a, b) => {
+    const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };
+    const oa = (order[a.status] ?? 9) - (order[b.status] ?? 9);
+    if (oa !== 0) return oa;
+    if (a.status === 'WAITLIST') return (a.queueSeq || 0) - (b.queueSeq || 0);
+    return (a.createdAt || '').localeCompare(b.createdAt || '');
+  });
+}
+
 function renderMyStatusBar(upcoming, uid) {
   const mine = [];
   upcoming.forEach(({ act, phase }) => {
@@ -170,24 +193,19 @@ function renderMyStatusBar(upcoming, uid) {
 
   if (!mine.length) {
     return `<div class="my-status-sticky">
-      <div style="display:flex;align-items:center;gap:8px;font-size:13px;">
-        <span class="my-status-dot"></span>
-        <span>${escapeHtml(t('user.myStatusEmpty'))}</span>
-      </div>
+      <span class="my-status-dot"></span>
+      <span>${escapeHtml(t('user.myStatusEmpty'))}</span>
     </div>`;
   }
 
   return `<div class="my-status-sticky">
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;">
-      <span class="my-status-dot"></span>
-      <span>${escapeHtml(t('user.myStatusLabel'))}</span>
-      ${mine.map(m => `<button type="button" class="chip is-me" data-jump-act="${m.actId}" style="cursor:pointer;">${escapeHtml(m.text)}</button>`).join('')}
-    </div>
+    <span class="my-status-dot"></span>
+    <span>${escapeHtml(t('user.myStatusLabel'))}</span>
+    ${mine.map(m => `<button type="button" class="chip is-me" data-jump-act="${m.actId}">${escapeHtml(m.text)}</button>`).join('')}
   </div>`;
 }
 
-function renderRosterPanel(act, rows, expanded) {
-  if (!expanded) return '';
+function renderRosterPanel(act, rows) {
   const uid = state.currentUser;
   const seated = rows.filter(r => r.status !== 'WAITLIST');
   const waitlist = rows.filter(r => r.status === 'WAITLIST');
@@ -202,16 +220,20 @@ function renderRosterPanel(act, rows, expanded) {
   const renderCell = (r, isWait) => {
     const pos = isWait ? waitlistPosition(act.id, r.queueSeq) : 0;
     const meta = statusMeta[r.status] || { cls: '', label: '' };
-    const isMe = r.userId === uid ? 'is-me' : '';
-    const meTag = r.userId === uid ? '<span class="me-tag">自分</span>' : '';
+    const isMe = r.userId === uid;
     const badge = meta.label
-      ? `<span class="roster-badge">${escapeHtml(meta.label)}</span>`
+      ? `<span class="roster-badge ${meta.cls}">${escapeHtml(meta.label)}</span>`
       : '';
-    return `<div class="roster-cell ${meta.cls} ${isMe}">
-      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-        ${isWait ? `#${pos || r.queueSeq || ''} ` : ''}${escapeHtml(r.userName || r.userId)}
-        ${meTag}
-      </span>
+    const waitNo = isWait
+      ? `<span class="wait-no">#${pos || r.queueSeq || ''}</span>`
+      : '';
+    const meTag = isMe
+      ? `<span class="me-tag">${escapeHtml(t('user.meTag'))}</span>`
+      : '';
+
+    return `<div class="roster-cell ${meta.cls} ${isMe ? 'is-me' : ''}"
+                 title="${escapeHtml(r.userName || r.userId)}">
+      <span class="roster-name">${waitNo}${escapeHtml(r.userName || r.userId)}${meTag}</span>
       ${badge}
     </div>`;
   };
@@ -220,10 +242,52 @@ function renderRosterPanel(act, rows, expanded) {
     <div class="roster-section-title">${escapeHtml(t('roster.seatedTitle', { count: seated.length }))}</div>
     <div class="roster-grid">${seated.map(r => renderCell(r, false)).join('') || `<span class="sub">${escapeHtml(t('common.none'))}</span>`}</div>
     ${waitlist.length ? `
-      <div class="roster-section-title" style="margin-top:10px;">${escapeHtml(t('roster.waitlistTitle', { count: waitlist.length }))}</div>
+      <div class="roster-section-title" style="margin-top:12px;">${escapeHtml(t('roster.waitlistTitle', { count: waitlist.length }))}</div>
       <div class="roster-grid">${waitlist.map(r => renderCell(r, true)).join('')}</div>
     ` : ''}
   </div>`;
+}
+
+function openRosterSheet(actId, triggerEl = null) {
+  const act = state.db.acts.find(a => a.id === actId);
+  if (!act) return;
+
+  const rows = sortParticipants(
+    state.db.regs.filter(r => r.activityId === actId && CONFIG.ACTIVE.includes(r.status))
+  );
+
+  activeRosterActId = actId;
+  lastRosterTrigger = triggerEl || document.activeElement;
+
+  const sheet = document.getElementById('rosterSheet');
+  const body = document.getElementById('rosterSheetBody');
+  const titleEl = document.getElementById('rosterSheetTitle');
+  const closeEl = document.getElementById('rosterSheetClose');
+
+  if (titleEl) titleEl.textContent = t('roster.toggle', { count: rows.length });
+  if (closeEl) closeEl.textContent = t('common.close');
+  if (body) body.innerHTML = renderRosterPanel(act, rows);
+
+  sheet.inert = false;
+  sheet.setAttribute('aria-hidden', 'false');
+  sheet.classList.add('is-open');
+}
+
+function closeRosterSheet() {
+  activeRosterActId = null;
+  const sheet = document.getElementById('rosterSheet');
+  if (!sheet) return;
+  if (sheet.contains(document.activeElement)) {
+    if (lastRosterTrigger && document.contains(lastRosterTrigger)) {
+      lastRosterTrigger.focus({ preventScroll: true });
+    } else {
+      document.activeElement.blur();
+    }
+  }
+  lastRosterTrigger = null;
+  sheet.classList.remove('is-open');
+  sheet.inert = true;
+  sheet.setAttribute('aria-hidden', 'true');
 }
 
 function renderActivityCard(act, uid, cache, phase, isPast) {
@@ -232,15 +296,9 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
   const active = status && CONFIG.ACTIVE.includes(status);
   const pos = status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq) : 0;
 
-  const participantRows = state.db.regs
-    .filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
-    .sort((a, b) => {
-      const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };
-      const oa = (order[a.status] ?? 9) - (order[b.status] ?? 9);
-      if (oa !== 0) return oa;
-      if (a.status === 'WAITLIST') return (a.queueSeq || 0) - (b.queueSeq || 0);
-      return (a.createdAt || '').localeCompare(b.createdAt || '');
-    });
+  const participantRows = sortParticipants(
+    state.db.regs.filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
+  );
 
   let actionHtml = '';
   if (phase === 'ENDED') {
@@ -254,7 +312,8 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
       actionHtml = `
         <button class="btn primary" data-join="${act.id}" type="button">${escapeHtml(t('user.btnJoin'))}</button>
         <label class="unreachable-toggle">
-          <input type="checkbox" id="unreachable_${act.id}"> ${escapeHtml(t('user.unreachable'))}
+          <input type="checkbox" id="unreachable_${act.id}">
+          <span>${escapeHtml(t('user.unreachable'))}</span>
         </label>
       `;
     }
@@ -264,7 +323,7 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
       btns.push(`<button style="flex:1;" class="btn ok" data-action="confirm" data-act="${act.id}" type="button">${escapeHtml(t('user.btnConfirm'))}</button>`);
     }
     btns.push(`<button style="flex:1;" class="btn danger" data-open-cancel="${act.id}" type="button">${escapeHtml(t('user.btnCancel'))}</button>`);
-    actionHtml = `${btns.join('')}`;
+    actionHtml = btns.join('');
   }
 
   const noteText = getActivityNote(act, cache);
@@ -272,15 +331,13 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
     ? `<div class="note-box">${escapeHtml(noteText)}</div>`
     : '';
 
-  const isParticipantsExpanded = EXPANDED_PARTICIPANTS.has(act.id);
   const waitCount = participantRows.filter(r => r.status === 'WAITLIST').length;
   const participantsHtml = participantRows.length
     ? `<div style="margin-top:6px;">
-         <button type="button" class="roster-toggle" style="margin-top:0;" data-toggle-participants="${act.id}">
+         <button type="button" class="roster-toggle" data-open-roster="${act.id}">
            <span>${escapeHtml(t('roster.toggle', { count: participantRows.length }))}</span>
-           <span>${isParticipantsExpanded ? '▲' : '▼'}</span>
+           <span>▸</span>
          </button>
-         ${renderRosterPanel(act, participantRows, isParticipantsExpanded)}
        </div>`
     : '';
 
@@ -294,7 +351,9 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
         ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
         : `<span class="pill pill-open">${escapeHtml(t('phase.OPEN'))}</span>`;
 
-  const myBadge = active ? `<div style="margin-top:4px;">${escapeHtml(t('user.myStatusLabel'))}${statusBadge(status, pos)}</div>` : '';
+  const myBadge = active
+    ? `<div style="margin-top:4px;">${escapeHtml(t('user.myStatusLabel'))}${statusBadge(status, pos)}</div>`
+    : '';
   const abortHint = phase === 'ABORTED'
     ? `<div class="note-box" style="border-color:#fecaca;background:var(--danger-bg);color:var(--danger-text);">${escapeHtml(t('user.abortHint', { time: cutoffTime }))}</div>`
     : '';
@@ -406,12 +465,9 @@ async function renderUser() {
     renderUser();
   });
 
-  app.querySelectorAll('[data-toggle-participants]').forEach(btn => {
+  app.querySelectorAll('[data-open-roster]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const actId = Number(btn.dataset.toggleParticipants);
-      if (EXPANDED_PARTICIPANTS.has(actId)) EXPANDED_PARTICIPANTS.delete(actId);
-      else EXPANDED_PARTICIPANTS.add(actId);
-      renderUser();
+      openRosterSheet(Number(btn.dataset.openRoster), btn);
     });
   });
 
@@ -435,7 +491,11 @@ async function renderUser() {
             kind
           });
           toast(r.msg, !r.ok);
-          if (r.ok) { await syncAfterWrite(r); await renderUser(); }
+          if (r.ok) {
+            await syncAfterWrite(r);
+            await renderUser();
+            if (activeRosterActId === actId) openRosterSheet(actId);
+          }
         }, t('user.loadingSignup'));
       } finally {
         btn.disabled = false;
@@ -455,13 +515,20 @@ async function renderUser() {
         await withLoading(async () => {
           const r = await api(btn.dataset.action, { actId: Number(btn.dataset.act), uid: state.currentUser });
           toast(r.msg, !r.ok);
-          if (r.ok) { await syncAfterWrite(r); await renderUser(); }
+          if (r.ok) {
+            await syncAfterWrite(r);
+            await renderUser();
+            const actId = Number(btn.dataset.act);
+            if (activeRosterActId === actId) openRosterSheet(actId);
+          }
         }, t('user.loadingConfirm'));
       } finally {
         btn.disabled = false;
       }
     });
   });
+
+  if (activeRosterActId != null) openRosterSheet(activeRosterActId);
 }
 
 document.getElementById('cancelSheetDismiss').addEventListener('click', closeCancelSheet);
@@ -475,8 +542,22 @@ document.getElementById('cancelSheetConfirm').addEventListener('click', async ()
   await withLoading(async () => {
     const r = await api('cancel', { actId, uid: state.currentUser });
     toast(r.msg, !r.ok);
-    if (r.ok) { await syncAfterWrite(r); await renderUser(); }
+    if (r.ok) {
+      await syncAfterWrite(r);
+      await renderUser();
+      if (activeRosterActId === actId) openRosterSheet(actId);
+    }
   }, t('user.loadingCancel'));
+});
+
+document.getElementById('rosterSheetClose')?.addEventListener('click', closeRosterSheet);
+document.getElementById('rosterSheet')?.addEventListener('click', e => {
+  if (e.target.id === 'rosterSheet') closeRosterSheet();
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (document.getElementById('rosterSheet')?.classList.contains('is-open')) closeRosterSheet();
+  if (document.getElementById('cancelSheet')?.classList.contains('is-open')) closeCancelSheet();
 });
 
 applyStaticTexts();
@@ -487,6 +568,7 @@ document.addEventListener('bot:langchange', () => {
   applyStaticTexts();
   if (pageReady) renderUser();
 });
+
 initPage('user', async () => {
   pageReady = true;
   if (!state.db.now) {

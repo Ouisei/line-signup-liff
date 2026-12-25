@@ -9,18 +9,18 @@
 </head>
 <body>
 <header id="siteHeader"></header>
-<main id="app"></main>
+<main id="app" class="wrap"></main>
 <script type="module">
 import { CONFIG, state, escapeHtml, toast, loadState, initPage } from './assets/app.js';
 
 initPage('settings', async () => {
   document.getElementById('app').innerHTML = `
     <div class="card">
-      <h3>⚙️ Apps Script Web App URL</h3>
+      <h3>Apps Script Web App URL</h3>
       <p class="hint">部署 → 网页应用 → 任何人可访问，复制执行地址。</p>
       <div class="form-row">
         <input id="apiUrlInput" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;">
-        <button class="btn primary" id="btnSaveApi">保存</button>
+        <button class="btn primary" id="btnSaveApi" type="button">保存</button>
       </div>
     </div>
   `;
