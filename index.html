@@ -290,7 +290,7 @@ function closeRosterSheet() {
   sheet.setAttribute('aria-hidden', 'true');
 }
 
-function renderActivityCard(act, uid, cache, phase, isPast) {
+function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid);
   const status = reg ? reg.status : null;
   const active = status && CONFIG.ACTIVE.includes(status);
@@ -343,6 +343,16 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
 
   const datePart = getActivityDatePart(act);
   const { cutoffTime } = getActivityCutoffDate(act);
+  const minCap = getActivityMinCapacity(act);
+  const occNow = occupied(act.id);
+  const segTotal = 5;
+  const segFilled = minCap > 0
+    ? Math.min(segTotal, Math.round((occNow / minCap) * segTotal))
+    : segTotal;
+  const segCls = occNow >= minCap ? 'is-green' : 'is-orange';
+  const segHtml = Array.from({ length: segTotal }, (_, i) =>
+    `<span class="seg${i < segFilled ? ' ' + segCls : ''}"></span>`
+  ).join('');
   const phaseBadge = phase === 'ENDED'
     ? `<span class="pill pill-ended">${escapeHtml(t('phase.ENDED'))}</span>`
     : phase === 'ABORTED'
@@ -358,15 +368,27 @@ function renderActivityCard(act, uid, cache, phase, isPast) {
     ? `<div class="note-box" style="border-color:#fecaca;background:var(--danger-bg);color:var(--danger-text);">${escapeHtml(t('user.abortHint', { time: cutoffTime }))}</div>`
     : '';
 
+  const indexSticker = `#${String(cardIdx).padStart(2, '0')}`;
+  const indexAltCls = cardIdx % 2 === 0 ? ' is-alt' : '';
+
   return `<div id="act_${act.id}" class="card ${isPast ? 'is-past' : ''}">
     <div class="card-head-mobile">
       <div class="card-title-row">
-        <h3>${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
+        <div style="min-width:0;flex:1 1 210px;">
+          <div class="card-index-row">
+            <span class="index-sticker${indexAltCls}">${indexSticker}</span>
+            <span class="phase-code">${escapeHtml(phase)}</span>
+          </div>
+          <h3>${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
+        </div>
         <div class="pill-row">${phaseBadge}</div>
       </div>
       <div class="pill-row">
         <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
-        <span class="pill pill-warn">${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
+        <span class="pill pill-warn pill-mech">
+          <span>${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
+          <span class="seg-row" aria-hidden="true">${segHtml}</span>
+        </span>
         ${waitCount ? `<span class="pill pill-warn">${escapeHtml(t('user.waitCountPill', { count: waitCount }))}</span>` : ''}
       </div>
       <div class="meta">${quotaHtml(act)}</div>
@@ -435,8 +457,8 @@ async function renderUser() {
   if (!upcoming.length) {
     html += `<p class="empty">${escapeHtml(t('user.emptyUpcoming'))}</p>`;
   } else {
-    upcoming.forEach(({ act, phase }) => {
-      html += renderActivityCard(act, uid, cache, phase, false);
+    upcoming.forEach(({ act, phase }, idx) => {
+      html += renderActivityCard(act, uid, cache, phase, false, idx + 1);
     });
   }
 
@@ -447,7 +469,7 @@ async function renderUser() {
         <span>${PAST_EXPANDED ? '▲' : '▼'}</span>
       </button>
       <div id="pastActivitiesWrap" style="display:${PAST_EXPANDED ? 'block' : 'none'};margin-top:10px;">
-        ${past.map(({ act, phase }) => renderActivityCard(act, uid, cache, phase, true)).join('')}
+        ${past.map(({ act, phase }, idx) => renderActivityCard(act, uid, cache, phase, true, idx + 1)).join('')}
       </div>
     </div>`;
   }
