@@ -39,8 +39,18 @@ function clearStateCache() {
 }
 
 /* ================== 初期化（初回のみ） ================== */
-function initSheets() {
+function initSheets(confirmToken) {
+  if (confirmToken !== 'RESET_ALL_SHEETS') {
+    throw new Error('安全のため initSheets の実行を中止しました（confirmToken が必要です）');
+  }
   const ss = SpreadsheetApp.openById(getSheetId());
+  const sheetNames = ['Activities', 'Registrations', 'Blacklist', 'Seq'];
+  for (const name of sheetNames) {
+    const existing = ss.getSheetByName(name);
+    if (existing && existing.getLastRow() > 1) {
+      throw new Error(`既存データが存在するため初期化を中止しました（${name}）`);
+    }
+  }
   const ensure = (name, headers) => {
     let sh = ss.getSheetByName(name);
     if (!sh) sh = ss.insertSheet(name);
@@ -693,7 +703,7 @@ function doPost(e) {
     }
   } catch (err) {
     console.error('doPost error:', err);
-    res = {ok:false, msg: err.toString()};
+    res = {ok:false, msg:'サーバーエラーが発生しました。しばらくしてから再度お試しください'};
   }
   return json(res);
 }
