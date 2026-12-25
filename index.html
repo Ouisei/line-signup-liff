@@ -327,8 +327,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   ).join('');
   const phaseBadge = formedUnderMin
     ? `<div class="formation-main-badge">
-         <strong>${escapeHtml(t('user.formedMain'))}</strong>
-         <span>${escapeHtml(t('user.formedLock'))}</span>
+         <strong>${escapeHtml(t('user.recruitingStatus'))}</strong>
        </div>`
     : phase === 'ENDED'
       ? `<span class="pill pill-ended">${escapeHtml(t('phase.ENDED'))}</span>`
@@ -345,19 +344,14 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
     ? `<div class="note-box" style="border-color:var(--red);background:var(--danger-bg);color:var(--danger-text);">${escapeHtml(t('user.abortHint', { time: cutoffTime }))}</div>`
     : '';
 
-  const cap = Number(act.capacity || 0);
   const cancelledAfterFormation = Math.max(1, minCap - occNow);
   const formationProgressHtml = formedUnderMin
     ? `<div class="formation-progress">
-         <div class="formation-status-row">
-           <span class="formation-status-pill">${escapeHtml(t('user.recoveryStatus', { occ: occNow, min: minCap }))}</span>
-           ${cap > 0 ? `<span class="formation-capacity">${escapeHtml(t('user.formationCapacity', { cap }))}</span>` : ''}
-         </div>
          <div class="formation-progress-head">
-           <span>${escapeHtml(t('user.formationLine', { min: minCap }))}</span>
+           <span>${escapeHtml(t('user.minimumRequired', { min: minCap }))}</span>
            <strong>${occNow} / ${minCap}</strong>
          </div>
-         <div class="formation-seg-row" aria-label="${escapeHtml(t('user.recoveryStatus', { occ: occNow, min: minCap }))}">${segHtml}</div>
+         <div class="formation-seg-row" aria-label="${escapeHtml(t('user.recoveryHint'))}">${segHtml}</div>
          <div class="formation-progress-foot">
            <span>${escapeHtml(t('user.recoveryHint'))}</span>
            <span>${escapeHtml(t('user.recoverySlot'))}</span>
@@ -387,13 +381,12 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   const formationHintHtml = formedUnderMin
     ? `<div class="formation-hint">
          <strong>${escapeHtml(t('user.formationHintLead'))}</strong>
-         <span>${escapeHtml(t('user.formationHintCancelled', {
+         <span>${escapeHtml(t('user.formationHintBody', {
            cancelled: cancelledAfterFormation,
            occ: occNow,
            min: minCap
          }))}</span>
-         <span>${escapeHtml(t('user.formationHintOpen'))}</span>
-         <strong>${escapeHtml(t('user.formationHintNoAbort'))}</strong>
+         <span class="formation-action">${escapeHtml(t('user.formationHintAction', { min: minCap }))}</span>
        </div>`
     : '';
 

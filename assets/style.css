@@ -428,10 +428,10 @@ h2{
   align-items:flex-end;
   gap:2px;
   padding:7px 10px;
-  background:var(--green-bg);
-  color:var(--green);
+  background:var(--yellow-bg);
+  color:var(--ink);
   border:var(--b2);
-  border-color:var(--green);
+  border-color:var(--ink);
   box-shadow:var(--sh-sm);
   font-size:13px;
   line-height:1.2;
@@ -439,11 +439,6 @@ h2{
 .formation-main-badge strong{
   font-size:15px;
   letter-spacing:.02em;
-}
-.formation-main-badge span{
-  font-size:10px;
-  font-weight:900;
-  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
 }
 .formation-card-body{
   display:flex;
@@ -459,7 +454,6 @@ h2{
 .formation-progress{
   background:var(--paper);
 }
-.formation-status-row,
 .formation-progress-head,
 .formation-progress-foot{
   display:flex;
@@ -467,21 +461,6 @@ h2{
   justify-content:space-between;
   gap:8px;
   flex-wrap:wrap;
-}
-.formation-status-pill{
-  display:inline-flex;
-  padding:5px 9px;
-  background:var(--yellow-bg);
-  color:var(--ink);
-  border:var(--b2);
-  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:13px;
-  font-weight:900;
-}
-.formation-capacity{
-  font-size:12px;
-  font-weight:900;
-  color:var(--muted);
 }
 .formation-progress-head{
   margin-top:10px;
@@ -570,7 +549,7 @@ h2{
   display:flex;
   flex-direction:column;
   gap:4px;
-  background:var(--green-bg);
+  background:var(--yellow-bg);
   box-shadow:var(--sh-sm);
   font-size:12px;
   line-height:1.55;
@@ -578,8 +557,10 @@ h2{
 .formation-hint strong{
   font-size:14px;
 }
-.formation-hint strong:last-child{
-  color:var(--green);
+.formation-hint .formation-action{
+  border-top:1px dashed var(--ink);
+  padding-top:6px;
+  font-weight:900;
 }
 .card-note-details{
   border:1px solid var(--ink);
