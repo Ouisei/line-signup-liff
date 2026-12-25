@@ -30,6 +30,11 @@ import {
 } from './assets/app.js';
 import { withLoading, renderHeader } from './assets/ui.js';
 import { t } from './assets/i18n.js';
+import {
+  DEFAULT_MIN_CAPACITY, DEFAULT_CUTOFF_TIME, normalizeTimeStr,
+  getActivityMinCapacity, getActivityCutoffDate, getActivityPhase,
+  getCutoffResult, isFormedUnderMin
+} from './assets/activity.js';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 import {
@@ -45,9 +50,6 @@ let PENDING_DELETE_ACT = null;
 let pageReady = false;
 let adminAuthed = false;
 let settingsOpen = false;
-
-const DEFAULT_MIN_CAPACITY = 10;
-const DEFAULT_CUTOFF_TIME = '15:30';
 
 const SPECIAL_DAY_PRESETS = {
   halloween: '万圣节特别场：欢迎穿戴万圣节元素参加，注意场地安全与防滑，取消请于当天 18:30 前操作。',
@@ -104,29 +106,6 @@ function markFieldError(el, msg) {
   }
 }
 
-function normalizeTimeStr(val, fallback = DEFAULT_CUTOFF_TIME) {
-  const s = String(val || '').trim();
-  const m = s.match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return fallback;
-  return `${String(Number(m[1])).padStart(2, '0')}:${m[2]}`;
-}
-
-function getActivityCutoffDate(act) {
-  const datePart = getActivityDatePart(act);
-  const cutoffTime = normalizeTimeStr(act.cutoffTime || act.checkTime, DEFAULT_CUTOFF_TIME);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return { cutoffTime, date: new Date(NaN) };
-  return { cutoffTime, date: parse(`${datePart} ${cutoffTime}:00`) };
-}
-
-function getActivityMinCapacity(act) {
-  const raw = act.minCapacity ?? act.capacityMin;
-  if (raw !== undefined && raw !== null && raw !== '') {
-    const n = Number(raw);
-    if (!isNaN(n) && n >= 0) return n;
-  }
-  return DEFAULT_MIN_CAPACITY;
-}
-
 function formatCardTitleWithoutMinCap(act) {
   const raw = String(act.title || '');
   return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, ' 定员$1名').trim();
@@ -139,44 +118,6 @@ function formatDisplayTitle(act) {
 
 function applyStaticTexts() {
   document.title = t('page.admin.title');
-}
-
-function getActivityRange(act) {
-  const startRaw = act.startTime || act.start || '';
-  const start = parse(startRaw);
-  let end = parse(act.endTime || act.end || '');
-
-  if (isNaN(end) && !isNaN(start)) {
-    const title = String(act.title || '');
-    const m = title.match(/(\d{1,2}:\d{2})\s*[〜~-]\s*(\d{1,2}:\d{2})/);
-    if (m) {
-      const datePart = getActivityDatePart(act);
-      const candidate = parse(`${datePart} ${m[2]}`);
-      if (!isNaN(candidate)) {
-        end = candidate <= start ? new Date(candidate.getTime() + 86400000) : candidate;
-      }
-    }
-    if (isNaN(end)) {
-      end = new Date(start.getTime() + 2 * 3600 * 1000);
-    }
-  }
-  return { start, end };
-}
-
-function getActivityPhase(act) {
-  const now = nowDate();
-  const { start, end } = getActivityRange(act);
-  if (!isNaN(end) && now >= end) return 'ENDED';
-
-  const { date: cutoffDate } = getActivityCutoffDate(act);
-  const minCap = getActivityMinCapacity(act);
-  const currentOcc = occupied(act.id);
-  if (!isNaN(cutoffDate) && now >= cutoffDate && currentOcc < minCap) {
-    return 'ABORTED';
-  }
-
-  if (!isNaN(start) && now >= start) return 'DEADLINE';
-  return 'OPEN';
 }
 
 function rosterCellClass(status) {
@@ -338,6 +279,10 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
   const isEnded = phase === 'ENDED';
   const isAborted = phase === 'ABORTED';
   const isLocked = isEnded || isAborted;
+  const formedUnderMin = isFormedUnderMin(act);
+  const occNow = occupied(act.id);
+  const minCap = getActivityMinCapacity(act);
+  const cutoffResult = getCutoffResult(act);
 
   const phaseBadge = isEnded
     ? `<span class="pill pill-ended">${escapeHtml(t('phase.ENDED'))}</span>`
@@ -346,23 +291,31 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       : phase === 'DEADLINE'
         ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
         : `<span class="pill pill-open">${escapeHtml(t('phase.OPEN'))}</span>`;
+  const formedBadge = (!isEnded && !isAborted && cutoffResult === 'FORMED')
+    ? `<span class="pill pill-warn">${escapeHtml(t('phase.FORMED'))}</span>`
+    : '';
+  const underMinHint = formedUnderMin
+    ? `<div class="note-box" style="border-color:var(--ink);background:var(--yellow-bg);color:var(--ink);">${escapeHtml(t('user.formedUnderMin', { occ: occNow, min: minCap }))}</div>`
+    : '';
 
   let html = `<div class="card ${isPast ? 'is-past' : ''}">
     <div class="card-head-mobile">
       <div class="card-title-row">
         <h3>${escapeHtml(formatDisplayTitle(act))}</h3>
-        <div class="pill-row">${phaseBadge}</div>
+        <div class="pill-row">${phaseBadge}${formedBadge}</div>
       </div>
       <div class="pill-row">
         <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
         <span class="pill pill-warn">${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
       </div>
       <div class="meta">${quotaHtml(act)}</div>
+      ${underMinHint}
       ${noteText ? `<div class="note-box">${escapeHtml(t('admin.noteLabel', { note: noteText }))}</div>` : ''}
     </div>
     <div class="admin-card-actions">
       ${isEnded ? `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.ENDED'))}</button>` : ''}
       ${isAborted ? `<button class="btn danger" type="button" disabled>${escapeHtml(t('phase.ABORTED'))}</button>` : ''}
+      ${formedUnderMin ? `<button class="btn danger" data-abort="${act.id}" type="button">${escapeHtml(t('admin.btnManualAbort'))}</button>` : ''}
       <button class="btn" data-edit="${act.id}" type="button">${escapeHtml(editing ? t('admin.btnCancelEdit') : t('admin.btnEdit'))}</button>
       <button class="btn" data-expand="${act.id}" type="button">${escapeHtml(expanded ? t('admin.btnCollapse') : t('admin.btnExpand'))}</button>
       <button class="btn btn-copy" data-copy="${act.id}" type="button">${escapeHtml(t('admin.btnCopySummary'))}</button>
@@ -856,6 +809,18 @@ async function renderAdmin() {
     const act = state.db.acts.find(a => a.id === id);
     if (!act) return;
     openDeleteConfirmSheet(act);
+  }));
+  app.querySelectorAll('[data-abort]').forEach(b => b.addEventListener('click', async (e) => {
+    const id = Number(b.dataset.abort);
+    const act = state.db.acts.find(a => a.id === id);
+    if (!act) return;
+    const ok = confirm(t('admin.manualAbortConfirm', { title: formatDisplayTitle(act) }));
+    if (!ok) return;
+    await runLocked(e.currentTarget, async () => {
+      const r = await api('abortActivity', { id });
+      toast(r.msg, !r.ok);
+      if (r.ok) { await syncAfterWrite(r); await renderAdmin(); }
+    }, t('admin.loadingAbort'));
   }));
   app.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', async (e) => {
     await runLocked(e.currentTarget, async () => {

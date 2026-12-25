@@ -197,8 +197,14 @@ const zh = {
   'admin.loadingCancelReg': '正在取消报名…',
   'admin.loadingReserve': '正在预留名额…',
   'admin.loadingRemoveBl': '正在移除黑名单…',
+  'admin.loadingAbort': '正在中止活动…',
+  'admin.btnManualAbort': '手动中止',
+  'admin.manualAbortConfirm': '确定要手动中止「{title}」吗？中止后将禁止报名、确认与候补递补，且不可恢复。',
   'admin.reserveEnded': '活动已结束，无法操作',
   'admin.reserveAborted': '活动已中止，无法操作',
+  'phase.FORMED': '已成团',
+  'user.formedUnderMin': '已成团，但当前人数低于最低成团数（{occ}/{min}）',
+  'user.confirmAbortedToast': '活动已中止，无法确认',
   'admin.reserveUidRequired': '请输入用户名',
   'admin.reserveWaitlistConfirm': '当前名额已满，继续添加预留将加入候补队列，是否确认？',
   'admin.auth.prompt': '请输入管理员密码',
@@ -416,8 +422,14 @@ const ja = {
   'admin.loadingCancelReg': '申込をキャンセル中…',
   'admin.loadingReserve': '枠を確保中…',
   'admin.loadingRemoveBl': 'ブラックリストを解除中…',
+  'admin.loadingAbort': 'イベントを中止中…',
+  'admin.btnManualAbort': '手動中止',
+  'admin.manualAbortConfirm': '「{title}」を手動中止しますか？中止後は申込・確定・繰り上げができなくなり、元に戻せません。',
   'admin.reserveEnded': '終了済みのため操作不可',
   'admin.reserveAborted': '中止のため操作不可',
+  'phase.FORMED': '開催確定',
+  'user.formedUnderMin': '開催確定済みですが、現在の人数が最低開催人数を下回っています（{occ}/{min}）',
+  'user.confirmAbortedToast': '中止のため確定できません',
   'admin.reserveUidRequired': 'ユーザー名を入力',
   'admin.reserveWaitlistConfirm': '満員です。キャンセル待ちに追加しますか？',
   'admin.auth.prompt': '管理者パスワード',
@@ -635,8 +647,14 @@ const en = {
   'admin.loadingCancelReg': 'Cancelling signup...',
   'admin.loadingReserve': 'Reserving seat...',
   'admin.loadingRemoveBl': 'Removing from blacklist...',
+  'admin.loadingAbort': 'Aborting event...',
+  'admin.btnManualAbort': 'Abort Event',
+  'admin.manualAbortConfirm': 'Manually abort "{title}"? Signups, confirmations, and waitlist promotions will be permanently disabled.',
   'admin.reserveEnded': 'Event ended',
   'admin.reserveAborted': 'Event aborted',
+  'phase.FORMED': 'Confirmed',
+  'user.formedUnderMin': 'Confirmed, but headcount is below min capacity ({occ}/{min})',
+  'user.confirmAbortedToast': 'Event aborted; cannot confirm',
   'admin.reserveUidRequired': 'User name is required',
   'admin.reserveWaitlistConfirm': 'Event is full. Add to waitlist?',
   'admin.auth.prompt': 'Admin password',
@@ -669,6 +687,7 @@ export function setLang(lang){
   if (!SUPPORTED_LANGS.includes(lang)) return getLang();
   localStorage.setItem(LANG_KEY, lang);
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+  document.dispatchEvent(new CustomEvent('bot:langchange', { detail: { lang } }));
   return lang;
 }
 

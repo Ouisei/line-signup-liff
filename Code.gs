@@ -20,7 +20,7 @@ const SEATED = ['RESERVED','CONFIRMED','PENDING_CONTACT'];
 const ACTIVE = ['RESERVED','CONFIRMED','PENDING_CONTACT','WAITLIST'];
 const DEFAULT_MIN_CAPACITY = 10;
 const DEFAULT_CUTOFF_TIME = '15:30';
-const SCHEMA_CACHE_KEY = 'activities_schema_v1';
+const SCHEMA_CACHE_KEY = 'activities_schema_v2';
 const STATE_CACHE_KEY = 'gas_state_snap_v1';
 
 const STATUS_JA = {
@@ -59,7 +59,7 @@ function initSheets(confirmToken) {
     sh.setFrozenRows(1);
     return sh;
   };
-  ensure('Activities',    ['id','title','location','startTime','endTime','deadline','cutoffTime','minCapacity','capacity','note']);
+  ensure('Activities',    ['id','title','location','startTime','endTime','deadline','cutoffTime','minCapacity','capacity','note','cutoffResult','cutoffJudgedAt']);
   ensure('Registrations', ['id','activityId','userId','status','kind','queueSeq','createdAt','userName']);
   ensure('Blacklist',     ['userId','until']);
   const seqSh = ensure('Seq', ['key','value']);
@@ -151,7 +151,7 @@ function writeSheet(sh, rows) {
 function ensureActivityColumns(sh) {
   const cache = CacheService.getScriptCache();
   if (cache.get(SCHEMA_CACHE_KEY)) return;
-  const required = ['endTime', 'cutoffTime', 'minCapacity', 'note'];
+  const required = ['endTime', 'cutoffTime', 'minCapacity', 'note', 'cutoffResult', 'cutoffJudgedAt'];
   let lastCol = Math.max(sh.getLastColumn(), 1);
   const headers = sh.getRange(1, 1, 1, lastCol).getValues()[0];
   required.forEach(col => {
@@ -181,6 +181,13 @@ function loadDB(ss) {
     a.minCapacity = (a.minCapacity === '' || a.minCapacity == null) ? DEFAULT_MIN_CAPACITY : Number(a.minCapacity);
     a.cutoffTime = normalizeTimeStr(a.cutoffTime, DEFAULT_CUTOFF_TIME);
     a.note = a.note ? String(a.note) : '';
+    const cr = String(a.cutoffResult || '').trim().toUpperCase();
+    a.cutoffResult = (cr === 'FORMED' || cr === 'ABORTED') ? cr : '';
+    if (a.cutoffJudgedAt instanceof Date && !isNaN(a.cutoffJudgedAt)) {
+      a.cutoffJudgedAt = fmtDateTime(a.cutoffJudgedAt);
+    } else {
+      a.cutoffJudgedAt = a.cutoffJudgedAt ? String(a.cutoffJudgedAt) : '';
+    }
     if (a.startTime instanceof Date && !isNaN(a.startTime)) a.startTime = fmtDateTime(a.startTime);
     if (a.endTime instanceof Date && !isNaN(a.endTime)) a.endTime = fmtDateTime(a.endTime);
     if (a.deadline instanceof Date && !isNaN(a.deadline)) a.deadline = fmtDateTime(a.deadline);
@@ -217,7 +224,11 @@ function saveDB(db, dirty) {
   clearStateCache();
 }
 function buildStateSnapshot(db) {
-  const actsWithPhase = db.acts.map(a => Object.assign({}, a, { phase: getActivityPhaseServer(db, a) }));
+  const actsWithPhase = db.acts.map(a => Object.assign({}, a, {
+    cutoffResult: a.cutoffResult || '',
+    cutoffJudgedAt: a.cutoffJudgedAt || '',
+    phase: getActivityPhaseServer(db, a)
+  }));
   return {
     acts: actsWithPhase,
     regs: db.regs,
@@ -250,10 +261,28 @@ function blacklistActive(db, uid) {
   const b = db.bl.find(x => x.userId === uid);
   return !!(b && nowDate() < parseDateTime(b.until));
 }
+function judgeActivityCutoff(db, act) {
+  if (!act) return false;
+  if (act.cutoffResult === 'FORMED' || act.cutoffResult === 'ABORTED') return false;
+  const now = nowDate();
+  const { date: cutoffDate } = getActivityCutoffDate(act);
+  if (isNaN(cutoffDate) || now < cutoffDate) return false;
+  const minCap = (act.minCapacity === '' || act.minCapacity == null) ? DEFAULT_MIN_CAPACITY : Number(act.minCapacity);
+  act.cutoffResult = occupied(db, act.id) < minCap ? 'ABORTED' : 'FORMED';
+  act.cutoffJudgedAt = fmtDateTime(now);
+  return true;
+}
 function getActivityPhaseServer(db, act) {
   const now = nowDate();
   const endDate = getActivityEndDate(act);
   if (!isNaN(endDate) && now >= endDate) return 'ENDED';
+
+  if (act.cutoffResult === 'ABORTED') return 'ABORTED';
+  const startDate = parseDateTime(act.startTime);
+  if (act.cutoffResult === 'FORMED') {
+    if (!isNaN(startDate) && now >= startDate) return 'DEADLINE';
+    return 'OPEN';
+  }
 
   const { date: cutoffDate } = getActivityCutoffDate(act);
   const minCap = (act.minCapacity === '' || act.minCapacity == null) ? DEFAULT_MIN_CAPACITY : Number(act.minCapacity);
@@ -261,13 +290,13 @@ function getActivityPhaseServer(db, act) {
     return 'ABORTED';
   }
 
-  const startDate = parseDateTime(act.startTime);
   if (!isNaN(startDate) && now >= startDate) return 'DEADLINE';
   return 'OPEN';
 }
 
 /* ================== キュー操作 ================== */
 function promote(db, act) {
+  if (!act || act.cutoffResult === 'ABORTED') return [];
   const promoted = [];
   while (occupied(db, act.id) < act.capacity) {
     const w = db.regs.filter(r => r.activityId === act.id && r.status === 'WAITLIST')
@@ -281,6 +310,7 @@ function promote(db, act) {
 function demote(db, reg, act) {
   let seqChanged = false;
   reg.status = 'CANCELLED'; reg.queueSeq = null;
+  if (act.cutoffResult === 'ABORTED') return false;
   const occ = occupied(db, act.id), wl = waitlistCount(db, act.id);
   if (occ < act.capacity && wl === 0) {
     reg.status = 'CONFIRMED'; reg.createdAt = fmtDateTime(nowDate());
@@ -292,8 +322,12 @@ function demote(db, reg, act) {
   return seqChanged;
 }
 function tickInternal(db) {
+  let actsChanged = false;
   let regsChanged = false;
   let seqChanged = false;
+  db.acts.forEach(act => {
+    if (judgeActivityCutoff(db, act)) actsChanged = true;
+  });
   db.regs.forEach(r => {
     if (r.status === 'PENDING_CONTACT') {
       const act = db.acts.find(a => a.id === r.activityId);
@@ -306,7 +340,13 @@ function tickInternal(db) {
   const before = db.bl.length;
   db.bl = db.bl.filter(b => nowDate() < parseDateTime(b.until));
   const blChanged = db.bl.length !== before;
-  return { changed: regsChanged || blChanged || seqChanged, regs: regsChanged, bl: blChanged, seq: seqChanged };
+  return {
+    changed: actsChanged || regsChanged || blChanged || seqChanged,
+    acts: actsChanged,
+    regs: regsChanged,
+    bl: blChanged,
+    seq: seqChanged
+  };
 }
 
 /* ================== コア業務（日本語メッセージ） ================== */
@@ -351,7 +391,7 @@ function signup(actId, uid, kind, userName) {
         createdAt: fmtDateTime(nowDate())
       });
     }
-    saveDB(db, { acts: false, regs: true, bl: tickRes.bl, seq: (status === 'WAITLIST') || tickRes.seq });
+    saveDB(db, { acts: tickRes.acts, regs: true, bl: tickRes.bl, seq: (status === 'WAITLIST') || tickRes.seq });
     let msg;
     if (status === 'WAITLIST') {
       msg = `キャンセル待ち${waitlistPosition(db, actId, seq)}番目になりました${inBL ? '（ブラックリスト期間中のため末尾）' : ''}`;
@@ -386,7 +426,7 @@ function cancelReg(actId, uid) {
       msg += '（18:30以降のためブラックリスト7日間登録）';
     }
     const promoted = promote(db, act);
-    saveDB(db, { acts: false, regs: true, bl: blDirty, seq: tickRes.seq });
+    saveDB(db, { acts: tickRes.acts, regs: true, bl: blDirty, seq: tickRes.seq });
     if (promoted.length) msg += `／${promoted.join('、')} が繰り上がりました`;
     return {ok:true, msg, data:{promoted, state: buildStateSnapshot(db)}};
   });
@@ -407,7 +447,7 @@ function confirmReg(actId, uid) {
     if (nowDate() > parseDateTime(act.deadline))
       return {ok:false, msg:'締切時刻を過ぎているため確定できません'};
     reg.status = 'CONFIRMED'; reg.createdAt = fmtDateTime(nowDate());
-    saveDB(db, { acts: false, regs: true, bl: tickRes.bl, seq: tickRes.seq });
+    saveDB(db, { acts: tickRes.acts, regs: true, bl: tickRes.bl, seq: tickRes.seq });
     return {ok:true, msg:'参加を確定しました', data:{state: buildStateSnapshot(db)}};
   });
 }
@@ -445,7 +485,7 @@ function reserveSpot(actId, uid, toWaitlist) {
         status, kind: overCap ? 'WAITLIST' : 'RESERVED', queueSeq: seq, createdAt: fmtDateTime(nowDate())
       });
     }
-    saveDB(db, { acts: false, regs: true, bl: tickRes.bl, seq: overCap || tickRes.seq });
+    saveDB(db, { acts: tickRes.acts, regs: true, bl: tickRes.bl, seq: overCap || tickRes.seq });
     const snap = buildStateSnapshot(db);
     if (overCap) {
       return {ok:true, msg:`満員のため ${uid} をキャンセル待ち${waitlistPosition(db, actId, seq)}番に追加しました`, data:{state: snap}};
@@ -470,7 +510,7 @@ function tick() {
   return withLock(() => {
     const db = loadDB();
     const tickRes = tickInternal(db);
-    if (tickRes.changed) saveDB(db, { acts: false, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
+    if (tickRes.changed) saveDB(db, { acts: tickRes.acts, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
     return {ok:true, data:{changed: tickRes.changed, state: buildStateSnapshot(db)}};
   });
 }
@@ -506,7 +546,9 @@ function createActivity(title, location, start, cap, note, opts) {
       cutoffTime,
       minCapacity: minCapN,
       capacity: capN,
-      note: String(note || '').trim()
+      note: String(note || '').trim(),
+      cutoffResult: '',
+      cutoffJudgedAt: ''
     };
     db.acts.push(act);
     saveDB(db, { acts: true, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
@@ -551,8 +593,28 @@ function updateActivity(id, title, location, start, cap, note, opts) {
     }
     act.capacity = capN;
     if (note !== undefined) act.note = String(note).trim();
+    if (opts.forceAborted === true) {
+      act.cutoffResult = 'ABORTED';
+      act.cutoffJudgedAt = fmtDateTime(nowDate());
+    }
     saveDB(db, { acts: true, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
     return {ok:true, msg:'イベントを更新しました', data:{act, state: buildStateSnapshot(db)}};
+  });
+}
+
+function abortActivity(id) {
+  return withLock(() => {
+    const db = loadDB();
+    const tickRes = tickInternal(db);
+    const act = db.acts.find(a => a.id === id);
+    if (!act) return {ok:false, msg:'イベントが見つかりません'};
+    if (act.cutoffResult === 'ABORTED') {
+      return {ok:false, msg:'すでに中止されています'};
+    }
+    act.cutoffResult = 'ABORTED';
+    act.cutoffJudgedAt = fmtDateTime(nowDate());
+    saveDB(db, { acts: true, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
+    return {ok:true, msg:'イベントを中止しました', data:{act, state: buildStateSnapshot(db)}};
   });
 }
 
@@ -601,7 +663,7 @@ function getState() {
   return withLock(() => {
     const db = loadDB();
     const tickRes = tickInternal(db);
-    if (tickRes.changed) saveDB(db, { acts: false, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
+    if (tickRes.changed) saveDB(db, { acts: tickRes.acts, regs: tickRes.regs, bl: tickRes.bl, seq: tickRes.seq });
     const res = {ok:true, data: buildStateSnapshot(db)};
     try { cache.put(STATE_CACHE_KEY, JSON.stringify(res), 10); }
     catch (err) { console.warn('state cache put failed:', err); }
@@ -683,8 +745,15 @@ function doPost(e) {
         res = updateActivity(id, body.title, body.location, body.start, body.capacity, body.note, {
           end: body.end,
           minCapacity: body.minCapacity,
-          cutoffTime: body.cutoffTime
+          cutoffTime: body.cutoffTime,
+          forceAborted: Boolean(body.forceAborted)
         });
+        break;
+      }
+      case 'abortActivity': {
+        const id = parsePosInt(body.id);
+        if (!id) { res = {ok:false, msg:'イベントIDが不正です'}; break; }
+        res = abortActivity(id);
         break;
       }
       case 'deleteActivity': {

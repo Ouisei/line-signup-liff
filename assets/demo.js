@@ -51,6 +51,39 @@ function getDeadlineDate(act) {
   return isNaN(d) ? null : d;
 }
 
+function getDemoMinCapacity(act) {
+  const raw = act?.minCapacity ?? act?.capacityMin;
+  if (raw !== undefined && raw !== null && raw !== '') {
+    const n = Number(raw);
+    if (!isNaN(n) && n >= 0) return n;
+  }
+  return 10;
+}
+
+function getDemoCutoffDate(act) {
+  const startRaw = act?.start || act?.startTime || '';
+  const datePart = String(startRaw).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return null;
+  const rawTime = String(act?.cutoffTime || act?.checkTime || '15:30').trim();
+  const m = rawTime.match(/^(\d{1,2}):(\d{2})$/);
+  const hhmm = m ? `${String(Number(m[1])).padStart(2, '0')}:${m[2]}` : '15:30';
+  const d = parse(`${datePart} ${hhmm}:00`);
+  return isNaN(d) ? null : d;
+}
+
+function judgeDemoActivityCutoff(db, act, now, nowStr) {
+  if (!act) return false;
+  const cur = String(act.cutoffResult || '').trim().toUpperCase();
+  if (cur === 'FORMED' || cur === 'ABORTED') return false;
+  const cutoffDate = getDemoCutoffDate(act);
+  if (!cutoffDate || now < cutoffDate) return false;
+  const occ = db.regs.filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status)).length;
+  const minCap = getDemoMinCapacity(act);
+  act.cutoffResult = occ < minCap ? 'ABORTED' : 'FORMED';
+  act.cutoffJudgedAt = nowStr;
+  return true;
+}
+
 function nextWaitlistSeq(db, actId) {
   return db.regs
     .filter(r => r.activityId === actId && r.status === 'WAITLIST')
@@ -84,6 +117,7 @@ function clampSeatedToCapacity(db, act, nowStr) {
 }
 
 function promoteWaitlist(db, act, nowStr) {
+  if (!act || act.cutoffResult === 'ABORTED') return;
   const cap = Math.max(0, Number(act?.capacity || 0));
   while (
     db.regs.filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status)).length < cap
@@ -100,8 +134,9 @@ function promoteWaitlist(db, act, nowStr) {
 }
 
 /**
- * 过 18:30 截止时间后，将 PENDING_CONTACT 降级到候补队尾并触发递补。
- * 同时校准容量上限，默认不加入黑名单。
+ * 1. 对尚未判定的活动在过 cutoffTime 后执行一次性成团判定（FORMED / ABORTED）并落库；
+ * 2. 过 18:30 截止时间后，将 PENDING_CONTACT 降级到候补队尾；
+ * 3. 非 ABORTED 活动校准容量上限并触发递补。
  */
 export function runDemoTick(db) {
   if (!db || !Array.isArray(db.acts) || !Array.isArray(db.regs)) return false;
@@ -111,6 +146,8 @@ export function runDemoTick(db) {
 
   let changed = false;
   for (const act of db.acts) {
+    if (judgeDemoActivityCutoff(db, act, now, nowStr)) changed = true;
+
     const deadline = getDeadlineDate(act);
     if (deadline && now > deadline) {
       const pending = db.regs
@@ -118,26 +155,33 @@ export function runDemoTick(db) {
         .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 
       for (const reg of pending) {
-        reg.status = 'WAITLIST';
-        reg.queueSeq = nextWaitlistSeq(db, act.id);
+        if (act.cutoffResult === 'ABORTED') {
+          reg.status = 'CANCELLED';
+          reg.queueSeq = null;
+        } else {
+          reg.status = 'WAITLIST';
+          reg.queueSeq = nextWaitlistSeq(db, act.id);
+        }
         reg.demotedAt = nowStr;
         changed = true;
       }
     }
 
-    const beforeSeated = db.regs
-      .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
-      .map(r => `${r.userId}:${r.status}`)
-      .join('|');
+    if (act.cutoffResult !== 'ABORTED') {
+      const beforeSeated = db.regs
+        .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
+        .map(r => `${r.userId}:${r.status}`)
+        .join('|');
 
-    if (clampSeatedToCapacity(db, act, nowStr)) changed = true;
-    promoteWaitlist(db, act, nowStr);
+      if (clampSeatedToCapacity(db, act, nowStr)) changed = true;
+      promoteWaitlist(db, act, nowStr);
 
-    const afterSeated = db.regs
-      .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
-      .map(r => `${r.userId}:${r.status}`)
-      .join('|');
-    if (beforeSeated !== afterSeated) changed = true;
+      const afterSeated = db.regs
+        .filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status))
+        .map(r => `${r.userId}:${r.status}`)
+        .join('|');
+      if (beforeSeated !== afterSeated) changed = true;
+    }
   }
   return changed;
 }
@@ -274,6 +318,7 @@ export async function demoApi(action, payload = {}) {
     const { actId, uid, name, kind } = payload;
     const act = db.acts.find(a => a.id === actId);
     if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
+    if (act.cutoffResult === 'ABORTED') return { ok: false, msg: '[Demo] 活动已中止，无法报名' };
     const seated = db.regs.filter(r => r.activityId === actId && CONFIG.SEATED.includes(r.status)).length;
     const status = kind === 'UNREACHABLE'
       ? 'PENDING_CONTACT'
@@ -290,14 +335,17 @@ export async function demoApi(action, payload = {}) {
     });
     reindexWaitlist(db, actId);
     saveDemoDb(db);
-    return { ok: true, msg: `[Demo] 已提交（${status}）` };
+    return { ok: true, msg: `[Demo] 已提交（${status}）`, data: { status, state: clone(db) } };
   }
 
   if (action === 'confirm') {
+    const act = db.acts.find(a => a.id === payload.actId);
+    if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
+    if (act.cutoffResult === 'ABORTED') return { ok: false, msg: '[Demo] 活动已中止，无法确认参加' };
     const reg = db.regs.find(r => r.activityId === payload.actId && r.userId === payload.uid);
     if (reg) reg.status = 'CONFIRMED';
     saveDemoDb(db);
-    return { ok: true, msg: '[Demo] 已确认参加' };
+    return { ok: true, msg: '[Demo] 已确认参加', data: { state: clone(db) } };
   }
 
   if (action === 'cancel') {
@@ -307,9 +355,9 @@ export async function demoApi(action, payload = {}) {
       reg.status = 'CANCELLED';
       reg.queueSeq = null;
     }
-    if (act) promoteWaitlist(db, act, db.now);
+    if (act && act.cutoffResult !== 'ABORTED') promoteWaitlist(db, act, db.now);
     saveDemoDb(db);
-    return { ok: true, msg: '[Demo] 已取消' };
+    return { ok: true, msg: '[Demo] 已取消', data: { state: clone(db) } };
   }
 
   if (action === 'createActivity') {
@@ -321,42 +369,76 @@ export async function demoApi(action, payload = {}) {
       location: payload.location,
       start: payload.start,
       startTime: payload.start,
+      endTime: payload.end || '',
       deadline: /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? `${datePart} 18:30:00` : '',
+      cutoffTime: payload.cutoffTime || '15:30',
+      minCapacity: payload.minCapacity !== undefined && payload.minCapacity !== '' ? Number(payload.minCapacity) : 10,
       capacity: Number(payload.capacity) || 10,
-      note: payload.note || ''
+      note: payload.note || '',
+      cutoffResult: '',
+      cutoffJudgedAt: ''
     });
     saveDemoDb(db);
-    return { ok: true, id: nextId, msg: '[Demo] 已创建活动' };
+    return { ok: true, id: nextId, msg: '[Demo] 已创建活动', data: { state: clone(db) } };
   }
 
   if (action === 'updateActivity') {
     const act = db.acts.find(a => a.id === payload.id);
     if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
+    const startChanged = payload.start && payload.start !== act.startTime;
     act.title = payload.title ?? act.title;
     act.location = payload.location ?? act.location;
     act.start = payload.start ?? act.start;
     act.startTime = payload.start ?? act.startTime;
+    if (payload.end !== undefined) act.endTime = payload.end;
+    if (payload.minCapacity !== undefined && payload.minCapacity !== '') {
+      act.minCapacity = Number(payload.minCapacity);
+    }
+    if (payload.cutoffTime !== undefined && payload.cutoffTime !== '') {
+      act.cutoffTime = payload.cutoffTime;
+    }
     act.capacity = Number(payload.capacity) || act.capacity;
     if (payload.note !== undefined) act.note = payload.note;
+    if (payload.forceAborted === true) {
+      act.cutoffResult = 'ABORTED';
+      act.cutoffJudgedAt = db.now;
+    } else if (startChanged && !act.cutoffResult) {
+      // 未判定前修改日期/开始时间时保持未判定状态，等待新判定时间触发
+      act.cutoffResult = '';
+      act.cutoffJudgedAt = '';
+    }
     const datePart = String(act.start || '').slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) act.deadline = `${datePart} 18:30:00`;
-    clampSeatedToCapacity(db, act, db.now);
-    promoteWaitlist(db, act, db.now);
+    if (act.cutoffResult !== 'ABORTED') {
+      clampSeatedToCapacity(db, act, db.now);
+      promoteWaitlist(db, act, db.now);
+    }
     saveDemoDb(db);
-    return { ok: true, msg: '[Demo] 已保存修改' };
+    return { ok: true, msg: '[Demo] 已保存修改', data: { act, state: clone(db) } };
+  }
+
+  if (action === 'abortActivity') {
+    const act = db.acts.find(a => a.id === payload.id);
+    if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
+    if (act.cutoffResult === 'ABORTED') return { ok: false, msg: '[Demo] 活动已中止' };
+    act.cutoffResult = 'ABORTED';
+    act.cutoffJudgedAt = db.now;
+    saveDemoDb(db);
+    return { ok: true, msg: '[Demo] 已手动中止活动', data: { act, state: clone(db) } };
   }
 
   if (action === 'deleteActivity') {
     db.acts = db.acts.filter(a => a.id !== payload.id);
     db.regs = db.regs.filter(r => r.activityId !== payload.id);
     saveDemoDb(db);
-    return { ok: true, msg: '[Demo] 已删除活动' };
+    return { ok: true, msg: '[Demo] 已删除活动', data: { state: clone(db) } };
   }
 
   if (action === 'reserve') {
     const uid = payload.uid || 'U0';
     const act = db.acts.find(a => a.id === payload.actId);
     if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
+    if (act.cutoffResult === 'ABORTED') return { ok: false, msg: '[Demo] 活动已中止，无法预留名额' };
 
     const seated = db.regs.filter(
       r => r.activityId === payload.actId && CONFIG.SEATED.includes(r.status)

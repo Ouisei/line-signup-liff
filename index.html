@@ -52,6 +52,9 @@ import {
 } from './assets/app.js';
 import { withLoading } from './assets/ui.js';
 import { t } from './assets/i18n.js';
+import {
+  getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
+} from './assets/activity.js';
 import { readNotesCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 
@@ -62,72 +65,9 @@ let activeRosterActId = null;
 let lastRosterTrigger = null;
 let pageReady = false;
 
-const DEFAULT_MIN_CAPACITY = 10;
-const DEFAULT_CUTOFF_TIME = '15:30';
-
-function normalizeTimeStr(val, fallback = DEFAULT_CUTOFF_TIME) {
-  const s = String(val || '').trim();
-  const m = s.match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return fallback;
-  return `${String(Number(m[1])).padStart(2, '0')}:${m[2]}`;
-}
-
-function getActivityMinCapacity(act) {
-  const raw = act.minCapacity ?? act.capacityMin;
-  if (raw !== undefined && raw !== null && raw !== '') {
-    const n = Number(raw);
-    if (!isNaN(n) && n >= 0) return n;
-  }
-  return DEFAULT_MIN_CAPACITY;
-}
-
-function getActivityCutoffDate(act) {
-  const datePart = getActivityDatePart(act);
-  const cutoffTime = normalizeTimeStr(act.cutoffTime || act.checkTime, DEFAULT_CUTOFF_TIME);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return { cutoffTime, date: new Date(NaN) };
-  return { cutoffTime, date: parse(`${datePart} ${cutoffTime}:00`) };
-}
-
 function formatCardTitleWithoutMinCap(act) {
   const raw = String(act.title || '');
   return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, (_, max) => t('title.capacity', { max })).trim();
-}
-
-function getActivityRange(act) {
-  const startRaw = act.startTime || act.start || '';
-  const start = parse(startRaw);
-  let end = parse(act.endTime || act.end || '');
-
-  if (isNaN(end) && !isNaN(start)) {
-    const title = String(act.title || '');
-    const m = title.match(/(\d{1,2}:\d{2})\s*[〜~-]\s*(\d{1,2}:\d{2})/);
-    if (m) {
-      const datePart = getActivityDatePart(act);
-      const candidate = parse(`${datePart} ${m[2]}`);
-      if (!isNaN(candidate)) {
-        end = candidate <= start ? new Date(candidate.getTime() + 86400000) : candidate;
-      }
-    }
-    if (isNaN(end)) {
-      end = new Date(start.getTime() + 2 * 3600 * 1000);
-    }
-  }
-  return { start, end };
-}
-
-function getActivityPhase(act) {
-  const now = nowDate();
-  const { start, end } = getActivityRange(act);
-  if (!isNaN(end) && now >= end) return 'ENDED';
-
-  const { date: cutoffDate } = getActivityCutoffDate(act);
-  const minCap = getActivityMinCapacity(act);
-  if (!isNaN(cutoffDate) && now >= cutoffDate && occupied(act.id) < minCap) {
-    return 'ABORTED';
-  }
-
-  if (!isNaN(start) && now >= start) return 'DEADLINE';
-  return 'OPEN';
 }
 
 function isPastCutoff(act) {
@@ -365,8 +305,10 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
     ? `<div style="margin-top:4px;">${escapeHtml(t('user.myStatusLabel'))}${statusBadge(status, pos)}</div>`
     : '';
   const abortHint = phase === 'ABORTED'
-    ? `<div class="note-box" style="border-color:#fecaca;background:var(--danger-bg);color:var(--danger-text);">${escapeHtml(t('user.abortHint', { time: cutoffTime }))}</div>`
-    : '';
+    ? `<div class="note-box" style="border-color:var(--red);background:var(--danger-bg);color:var(--danger-text);">${escapeHtml(t('user.abortHint', { time: cutoffTime }))}</div>`
+    : isFormedUnderMin(act)
+      ? `<div class="note-box" style="border-color:var(--ink);background:var(--yellow-bg);color:var(--ink);">${escapeHtml(t('user.formedUnderMin', { occ: occNow, min: minCap }))}</div>`
+      : '';
 
   const indexSticker = `#${String(cardIdx).padStart(2, '0')}`;
   const indexAltCls = cardIdx % 2 === 0 ? ' is-alt' : '';
@@ -532,15 +474,20 @@ async function renderUser() {
   app.querySelectorAll('[data-action]').forEach(btn => {
     btn.addEventListener('click', async () => {
       if (btn.disabled) return;
+      const actId = Number(btn.dataset.act);
+      const act = state.db.acts.find(a => a.id === actId);
+      if (btn.dataset.action === 'confirm' && act && getActivityPhase(act) === 'ABORTED') {
+        toast(t('user.confirmAbortedToast'), true);
+        return;
+      }
       btn.disabled = true;
       try {
         await withLoading(async () => {
-          const r = await api(btn.dataset.action, { actId: Number(btn.dataset.act), uid: state.currentUser });
+          const r = await api(btn.dataset.action, { actId, uid: state.currentUser });
           toast(r.msg, !r.ok);
           if (r.ok) {
             await syncAfterWrite(r);
             await renderUser();
-            const actId = Number(btn.dataset.act);
             if (activeRosterActId === actId) openRosterSheet(actId);
           }
         }, t('user.loadingConfirm'));
