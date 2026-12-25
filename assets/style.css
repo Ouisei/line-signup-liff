@@ -415,38 +415,19 @@ h2{
 .meta{ margin-top:8px; }
 
 /* ---------- 成团判定 / 补位状态 ---------- */
-.server-time{
-  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:11px;
-  font-weight:800;
-  color:var(--muted);
-  letter-spacing:.04em;
-}
-.formation-main-badge{
-  display:flex;
-  flex-direction:column;
-  align-items:flex-end;
-  gap:2px;
-  padding:7px 10px;
+.formation-recruiting{
   background:var(--yellow-bg);
   color:var(--ink);
-  border:var(--b2);
-  border-color:var(--ink);
-  box-shadow:var(--sh-sm);
-  font-size:13px;
-  line-height:1.2;
+  border-color:var(--yellow);
+  box-shadow:none;
 }
-.formation-main-badge strong{
-  font-size:15px;
-  letter-spacing:.02em;
-}
+.formation-recruiting::before{ background:var(--yellow); }
 .formation-card-body{
   display:flex;
   flex-direction:column;
   gap:12px;
 }
 .formation-progress,
-.formation-timeline,
 .formation-hint{
   border:var(--b2);
   padding:12px;
@@ -466,10 +447,6 @@ h2{
   margin-top:10px;
   font-size:12px;
   font-weight:900;
-}
-.formation-progress-head strong{
-  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:18px;
 }
 .formation-seg-row{
   display:grid;
@@ -500,51 +477,6 @@ h2{
   color:var(--ink);
   font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
 }
-.formation-timeline{
-  display:flex;
-  flex-direction:column;
-  gap:10px;
-  background:var(--white);
-}
-.formation-time-node{
-  display:grid;
-  grid-template-columns:22px 1fr;
-  gap:8px;
-  align-items:start;
-}
-.formation-time-node + .formation-time-node{
-  border-top:1px dashed var(--ink);
-  padding-top:10px;
-}
-.formation-time-dot{
-  display:inline-flex;
-  width:20px;
-  height:20px;
-  align-items:center;
-  justify-content:center;
-  border:2px solid var(--ink);
-  background:var(--panel);
-  font-size:12px;
-  font-weight:900;
-}
-.formation-time-node.is-passed .formation-time-dot{
-  background:var(--green);
-  color:#fff;
-}
-.formation-time-node div{
-  display:flex;
-  flex-direction:column;
-  gap:2px;
-  font-size:12px;
-  line-height:1.45;
-}
-.formation-time-node strong{
-  font-size:13px;
-}
-.formation-time-node div span{
-  color:var(--muted);
-  font-size:11px;
-}
 .formation-hint{
   display:flex;
   flex-direction:column;
@@ -552,40 +484,6 @@ h2{
   background:var(--yellow-bg);
   box-shadow:var(--sh-sm);
   font-size:12px;
-  line-height:1.55;
-}
-.formation-hint strong{
-  font-size:14px;
-}
-.formation-hint .formation-action{
-  border-top:1px dashed var(--ink);
-  padding-top:6px;
-  font-weight:900;
-}
-.card-note-details{
-  border:1px solid var(--ink);
-  background:var(--white);
-  font-size:12px;
-}
-.card-note-details summary{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:9px 10px;
-  cursor:pointer;
-  font-weight:900;
-  list-style:none;
-}
-.card-note-details summary::-webkit-details-marker{ display:none; }
-.card-note-details summary span{
-  transition:transform 140ms ease-out;
-}
-.card-note-details[open] summary span{
-  transform:rotate(90deg);
-}
-.card-note-details > div{
-  border-top:1px dashed var(--ink);
-  padding:10px;
   line-height:1.55;
 }
 .formation-cta-hint{
