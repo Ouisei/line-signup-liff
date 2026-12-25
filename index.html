@@ -77,6 +77,28 @@ function isPastCutoff(act) {
   return nowDate() >= cutoff;
 }
 
+function formatClock(date) {
+  if (isNaN(date)) return '--:--';
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatCancelDeadlineRemaining(act) {
+  const datePart = getActivityDatePart(act);
+  const deadline = parse(`${datePart} 18:30`);
+  const remainingMs = deadline - nowDate();
+  if (isNaN(remainingMs) || remainingMs <= 0) return t('user.cancelDeadlineClosed');
+
+  const totalMinutes = Math.ceil(remainingMs / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const remaining = hours && minutes
+    ? `${hours}h${minutes}m`
+    : hours
+      ? `${hours}h`
+      : `${minutes}m`;
+  return t('user.cancelDeadlineRemaining', { remaining });
+}
+
 function updateCancelSheetText() {
   if (pendingCancelActId == null) return;
   const act = state.db.acts.find(a => a.id === pendingCancelActId);
@@ -267,8 +289,14 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   }
 
   const noteText = getActivityNote(act, cache);
+  const formedUnderMin = isFormedUnderMin(act);
   const noteHtml = noteText
-    ? `<div class="note-box">${escapeHtml(noteText)}</div>`
+    ? formedUnderMin
+      ? `<details class="card-note-details">
+           <summary>${escapeHtml(t('user.attentionDetails'))}<span aria-hidden="true">▸</span></summary>
+           <div>${escapeHtml(noteText)}</div>
+         </details>`
+      : `<div class="note-box">${escapeHtml(noteText)}</div>`
     : '';
 
   const waitCount = participantRows.filter(r => r.status === 'WAITLIST').length;
@@ -285,30 +313,97 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   const { cutoffTime } = getActivityCutoffDate(act);
   const minCap = getActivityMinCapacity(act);
   const occNow = occupied(act.id);
-  const segTotal = 5;
-  const segFilled = minCap > 0
-    ? Math.min(segTotal, Math.round((occNow / minCap) * segTotal))
-    : segTotal;
+  const segTotal = formedUnderMin ? Math.max(1, minCap) : 5;
+  const segFilled = formedUnderMin
+    ? Math.min(segTotal, Math.max(0, occNow))
+    : minCap > 0
+      ? Math.min(segTotal, Math.round((occNow / minCap) * segTotal))
+      : segTotal;
   const segCls = occNow >= minCap ? 'is-green' : 'is-orange';
   const segHtml = Array.from({ length: segTotal }, (_, i) =>
-    `<span class="seg${i < segFilled ? ' ' + segCls : ''}"></span>`
+    formedUnderMin
+      ? `<span class="formation-seg${i < segFilled ? ' is-filled' : i === segFilled ? ' is-recovery' : ''}"></span>`
+      : `<span class="seg${i < segFilled ? ' ' + segCls : ''}"></span>`
   ).join('');
-  const phaseBadge = phase === 'ENDED'
-    ? `<span class="pill pill-ended">${escapeHtml(t('phase.ENDED'))}</span>`
-    : phase === 'ABORTED'
-      ? `<span class="pill pill-danger">${escapeHtml(t('phase.ABORTED'))}</span>`
-      : phase === 'DEADLINE'
-        ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
-        : `<span class="pill pill-open">${escapeHtml(t('phase.OPEN'))}</span>`;
+  const phaseBadge = formedUnderMin
+    ? `<div class="formation-main-badge">
+         <strong>${escapeHtml(t('user.formedMain'))}</strong>
+         <span>${escapeHtml(t('user.formedLock'))}</span>
+       </div>`
+    : phase === 'ENDED'
+      ? `<span class="pill pill-ended">${escapeHtml(t('phase.ENDED'))}</span>`
+      : phase === 'ABORTED'
+        ? `<span class="pill pill-danger">${escapeHtml(t('phase.ABORTED'))}</span>`
+        : phase === 'DEADLINE'
+          ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
+          : `<span class="pill pill-open">${escapeHtml(t('phase.OPEN'))}</span>`;
 
   const myBadge = active
     ? `<div style="margin-top:4px;">${escapeHtml(t('user.myStatusLabel'))}${statusBadge(status, pos)}</div>`
     : '';
   const abortHint = phase === 'ABORTED'
     ? `<div class="note-box" style="border-color:var(--red);background:var(--danger-bg);color:var(--danger-text);">${escapeHtml(t('user.abortHint', { time: cutoffTime }))}</div>`
-    : isFormedUnderMin(act)
-      ? `<div class="note-box" style="border-color:var(--ink);background:var(--yellow-bg);color:var(--ink);">${escapeHtml(t('user.formedUnderMin', { occ: occNow, min: minCap }))}</div>`
-      : '';
+    : '';
+
+  const cap = Number(act.capacity || 0);
+  const cancelledAfterFormation = Math.max(1, minCap - occNow);
+  const formationProgressHtml = formedUnderMin
+    ? `<div class="formation-progress">
+         <div class="formation-status-row">
+           <span class="formation-status-pill">${escapeHtml(t('user.recoveryStatus', { occ: occNow, min: minCap }))}</span>
+           ${cap > 0 ? `<span class="formation-capacity">${escapeHtml(t('user.formationCapacity', { cap }))}</span>` : ''}
+         </div>
+         <div class="formation-progress-head">
+           <span>${escapeHtml(t('user.formationLine', { min: minCap }))}</span>
+           <strong>${occNow} / ${minCap}</strong>
+         </div>
+         <div class="formation-seg-row" aria-label="${escapeHtml(t('user.recoveryStatus', { occ: occNow, min: minCap }))}">${segHtml}</div>
+         <div class="formation-progress-foot">
+           <span>${escapeHtml(t('user.recoveryHint'))}</span>
+           <span>${escapeHtml(t('user.recoverySlot'))}</span>
+         </div>
+       </div>`
+    : '';
+
+  const formationTimelineHtml = formedUnderMin
+    ? `<div class="formation-timeline">
+         <div class="formation-time-node is-passed">
+           <span class="formation-time-dot" aria-hidden="true">✓</span>
+           <div>
+             <strong>${escapeHtml(cutoffTime)} ${escapeHtml(t('user.formationDecision'))}</strong>
+             <span>${escapeHtml(t('user.formationDecisionDetail', { min: minCap }))}</span>
+           </div>
+         </div>
+         <div class="formation-time-node">
+           <span class="formation-time-dot" aria-hidden="true"></span>
+           <div>
+             <strong>18:30 ${escapeHtml(t('user.cancelDeadlineLabel'))}</strong>
+             <span>${escapeHtml(formatCancelDeadlineRemaining(act))}</span>
+           </div>
+         </div>
+       </div>`
+    : '';
+
+  const formationHintHtml = formedUnderMin
+    ? `<div class="formation-hint">
+         <strong>${escapeHtml(t('user.formationHintLead'))}</strong>
+         <span>${escapeHtml(t('user.formationHintCancelled', {
+           cancelled: cancelledAfterFormation,
+           occ: occNow,
+           min: minCap
+         }))}</span>
+         <span>${escapeHtml(t('user.formationHintOpen'))}</span>
+         <strong>${escapeHtml(t('user.formationHintNoAbort'))}</strong>
+       </div>`
+    : '';
+
+  const ctaHintHtml = formedUnderMin && !active
+    ? `<div class="formation-cta-hint">${escapeHtml(t('user.ctaRecoveryHint'))}</div>`
+    : '';
+
+  const serverTimeHtml = formedUnderMin
+    ? `<div class="server-time">${escapeHtml(t('user.serverTime', { time: formatClock(nowDate()) }))}</div>`
+    : '';
 
   const indexSticker = `#${String(cardIdx).padStart(2, '0')}`;
   const indexAltCls = cardIdx % 2 === 0 ? ' is-alt' : '';
@@ -319,26 +414,34 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
         <div style="min-width:0;flex:1 1 210px;">
           <div class="card-index-row">
             <span class="index-sticker${indexAltCls}">${indexSticker}</span>
-            <span class="phase-code">${escapeHtml(phase)}</span>
+            ${formedUnderMin ? '' : `<span class="phase-code">${escapeHtml(phase)}</span>`}
           </div>
           <h3>${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
         </div>
         <div class="pill-row">${phaseBadge}</div>
       </div>
-      <div class="pill-row">
-        <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
-        <span class="pill pill-warn pill-mech">
-          <span>${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
-          <span class="seg-row" aria-hidden="true">${segHtml}</span>
-        </span>
-        ${waitCount ? `<span class="pill pill-warn">${escapeHtml(t('user.waitCountPill', { count: waitCount }))}</span>` : ''}
-      </div>
-      <div class="meta">${quotaHtml(act)}</div>
+      ${serverTimeHtml}
+      ${formedUnderMin
+        ? `<div class="formation-card-body">
+             ${formationProgressHtml}
+             ${formationTimelineHtml}
+             ${formationHintHtml}
+           </div>`
+        : `<div class="pill-row">
+             <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
+             <span class="pill pill-warn pill-mech">
+               <span>${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
+               <span class="seg-row" aria-hidden="true">${segHtml}</span>
+             </span>
+             ${waitCount ? `<span class="pill pill-warn">${escapeHtml(t('user.waitCountPill', { count: waitCount }))}</span>` : ''}
+           </div>
+           <div class="meta">${quotaHtml(act)}</div>`}
       ${myBadge}
       ${abortHint}
       ${noteHtml}
       ${participantsHtml}
     </div>
+    ${ctaHintHtml}
     <div class="card-footer-actions">${actionHtml}</div>
   </div>`;
 }

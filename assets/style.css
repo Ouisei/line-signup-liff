@@ -414,6 +414,207 @@ h2{
 }
 .meta{ margin-top:8px; }
 
+/* ---------- 成团判定 / 补位状态 ---------- */
+.server-time{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:11px;
+  font-weight:800;
+  color:var(--muted);
+  letter-spacing:.04em;
+}
+.formation-main-badge{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:2px;
+  padding:7px 10px;
+  background:var(--green-bg);
+  color:var(--green);
+  border:var(--b2);
+  border-color:var(--green);
+  box-shadow:var(--sh-sm);
+  font-size:13px;
+  line-height:1.2;
+}
+.formation-main-badge strong{
+  font-size:15px;
+  letter-spacing:.02em;
+}
+.formation-main-badge span{
+  font-size:10px;
+  font-weight:900;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.formation-card-body{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.formation-progress,
+.formation-timeline,
+.formation-hint{
+  border:var(--b2);
+  padding:12px;
+}
+.formation-progress{
+  background:var(--paper);
+}
+.formation-status-row,
+.formation-progress-head,
+.formation-progress-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.formation-status-pill{
+  display:inline-flex;
+  padding:5px 9px;
+  background:var(--yellow-bg);
+  color:var(--ink);
+  border:var(--b2);
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:13px;
+  font-weight:900;
+}
+.formation-capacity{
+  font-size:12px;
+  font-weight:900;
+  color:var(--muted);
+}
+.formation-progress-head{
+  margin-top:10px;
+  font-size:12px;
+  font-weight:900;
+}
+.formation-progress-head strong{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:18px;
+}
+.formation-seg-row{
+  display:grid;
+  grid-template-columns:repeat(10,minmax(0,1fr));
+  gap:4px;
+  margin-top:8px;
+}
+.formation-seg{
+  height:18px;
+  background:var(--white);
+  border:2px solid var(--ink);
+}
+.formation-seg.is-filled{
+  background:var(--green);
+}
+.formation-seg.is-recovery{
+  background:var(--yellow-bg);
+  border-style:dashed;
+  border-color:var(--ink);
+}
+.formation-progress-foot{
+  margin-top:8px;
+  font-size:11px;
+  font-weight:900;
+  color:var(--muted);
+}
+.formation-progress-foot span:last-child{
+  color:var(--ink);
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.formation-timeline{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  background:var(--white);
+}
+.formation-time-node{
+  display:grid;
+  grid-template-columns:22px 1fr;
+  gap:8px;
+  align-items:start;
+}
+.formation-time-node + .formation-time-node{
+  border-top:1px dashed var(--ink);
+  padding-top:10px;
+}
+.formation-time-dot{
+  display:inline-flex;
+  width:20px;
+  height:20px;
+  align-items:center;
+  justify-content:center;
+  border:2px solid var(--ink);
+  background:var(--panel);
+  font-size:12px;
+  font-weight:900;
+}
+.formation-time-node.is-passed .formation-time-dot{
+  background:var(--green);
+  color:#fff;
+}
+.formation-time-node div{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  font-size:12px;
+  line-height:1.45;
+}
+.formation-time-node strong{
+  font-size:13px;
+}
+.formation-time-node div span{
+  color:var(--muted);
+  font-size:11px;
+}
+.formation-hint{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  background:var(--green-bg);
+  box-shadow:var(--sh-sm);
+  font-size:12px;
+  line-height:1.55;
+}
+.formation-hint strong{
+  font-size:14px;
+}
+.formation-hint strong:last-child{
+  color:var(--green);
+}
+.card-note-details{
+  border:1px solid var(--ink);
+  background:var(--white);
+  font-size:12px;
+}
+.card-note-details summary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:9px 10px;
+  cursor:pointer;
+  font-weight:900;
+  list-style:none;
+}
+.card-note-details summary::-webkit-details-marker{ display:none; }
+.card-note-details summary span{
+  transition:transform 140ms ease-out;
+}
+.card-note-details[open] summary span{
+  transform:rotate(90deg);
+}
+.card-note-details > div{
+  border-top:1px dashed var(--ink);
+  padding:10px;
+  line-height:1.55;
+}
+.formation-cta-hint{
+  margin-top:12px;
+  font-size:11px;
+  font-weight:900;
+  text-align:center;
+  color:var(--muted);
+}
+
 /* ---------- 名额进度 ---------- */
 .quota{
   display:flex;
@@ -706,30 +907,22 @@ h2{
   align-items:center;
   justify-content:center;
   gap:6px;
-  min-height:46px;
-  padding:0 12px;
-  font-size:12px;
-  font-weight:900;
-  background:var(--paper);
-  color:var(--ink);
-  border:var(--b);
-  box-shadow:var(--sh-sm);
+  min-height:32px;
+  padding:0 8px;
+  font-size:11px;
+  font-weight:800;
+  background:transparent;
+  color:var(--muted);
+  border:1px solid var(--ink);
+  box-shadow:none;
   cursor:pointer;
   user-select:none;
   white-space:nowrap;
   -webkit-tap-highlight-color:transparent;
   transition:transform 160ms ease-out, box-shadow 160ms ease-out, background-color 140ms ease-out;
 }
-.unreachable-toggle:hover{
-  transform:translate(-2px,-2px);
-  box-shadow:var(--sh);
-  transition:transform 140ms ease-out, box-shadow 140ms ease-out;
-}
-.unreachable-toggle:active{
-  transform:translate(4px,4px);
-  box-shadow:0 0 0 var(--ink);
-  transition:transform 100ms linear, box-shadow 100ms linear;
-}
+.unreachable-toggle:hover{ background:var(--panel); }
+.unreachable-toggle:active{ background:var(--gray); }
 .unreachable-toggle input{
   width:16px;
   height:16px;
@@ -741,8 +934,8 @@ h2{
   accent-color:var(--ink);
 }
 .unreachable-toggle:has(input:checked){
-  background:var(--ink);
-  color:var(--paper);
+  background:var(--panel);
+  color:var(--ink);
 }
 
 /* ---------- 表单 ---------- */
