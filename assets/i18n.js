@@ -311,7 +311,7 @@ const ja = {
   'user.recoverySlot': '空き枠',
   'user.formationCancelDeadline': 'キャンセル・変更締切 {date} 18:30',
   'user.riskTitle': '現在人数が不足しています',
-  'user.riskBody': '現在人数が不足しています。補充がない場合、主催者の判断で中止となる場合があります。{min}名まで補うと開催基準を満たします。',
+  'user.riskBody': '補充がない場合、主催者の判断で中止となる場合があります。{min}名まで補うと開催基準を満たします。',
   'user.ctaRecoveryHint': '未達の場合は中止の可能性があります。参加して空き枠を埋めてください。',
   'user.standardNote': '開始10分前までに会場へお越しください。キャンセルする場合は、活動当日18:30までに操作してください。',
   'user.emergencyResolved': '最少催行人数に回復しました。次回更新で元の位置へ戻ります',

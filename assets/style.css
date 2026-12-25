@@ -441,19 +441,19 @@ h2{
 }
 .emergency-pin{
   position:absolute;
-  top:-10px;
+  top:-14px;
   left:50%;
-  width:28px;
-  height:28px;
+  width:36px;
+  height:36px;
   transform:translateX(-50%);
   z-index:4;
 }
 .pin-head{
   position:absolute;
   top:0;
-  left:3px;
-  width:22px;
-  height:22px;
+  left:5px;
+  width:26px;
+  height:26px;
   background:var(--red);
   border:2px solid var(--ink);
   border-radius:50%;
@@ -461,10 +461,10 @@ h2{
 }
 .pin-needle{
   position:absolute;
-  top:18px;
-  left:13px;
+  top:22px;
+  left:17px;
   width:3px;
-  height:14px;
+  height:18px;
   background:var(--ink);
   box-shadow:2px 2px 0 var(--orange);
   transform:rotate(12deg);
@@ -475,7 +475,7 @@ h2{
   top:0;
   left:0;
   bottom:0;
-  width:7px;
+  width:9px;
   background:var(--red);
   border-right:2px solid var(--ink);
 }
@@ -487,7 +487,7 @@ h2{
   color:#fff;
   border:2px solid var(--ink);
   font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:10px;
+  font-size:11px;
   font-weight:900;
   letter-spacing:.04em;
   box-shadow:2px 2px 0 var(--ink);
@@ -499,6 +499,9 @@ h2{
   display:flex;
   flex-direction:column;
   gap:12px;
+}
+.formation-deadline{
+  margin-top:0;
 }
 .formation-progress,
 .formation-hint{
@@ -534,11 +537,6 @@ h2{
 }
 .formation-seg.is-filled{
   background:var(--green);
-}
-.formation-seg.is-recovery{
-  background:var(--yellow-bg);
-  border-style:dashed;
-  border-color:var(--ink);
 }
 .formation-seg.is-missing{
   background:repeating-linear-gradient(135deg,var(--yellow-bg) 0 3px,var(--white) 3px 7px);

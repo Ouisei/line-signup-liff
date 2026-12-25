@@ -333,7 +333,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   const segCls = occNow >= minCap ? 'is-green' : 'is-orange';
   const segHtml = Array.from({ length: segTotal }, (_, i) =>
     formedUnderMin
-      ? `<span class="formation-seg${i < segFilled ? ' is-filled' : i === segFilled ? ' is-recovery' : ' is-missing'}"></span>`
+      ? `<span class="formation-seg${i < segFilled ? ' is-filled' : ' is-missing'}"></span>`
       : `<span class="seg${i < segFilled ? ' ' + segCls : ''}"></span>`
   ).join('');
   const phaseBadge = formedUnderMin
@@ -373,6 +373,12 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
        </div>`
     : '';
 
+  const cancelDeadlineHtml = formedUnderMin
+    ? `<div class="pill-row formation-deadline">
+         <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
+       </div>`
+    : '';
+
   const ctaHintHtml = formedUnderMin && !active
     ? `<div class="formation-cta-hint">${escapeHtml(t('user.ctaRecoveryHint', { gap }))}</div>`
     : '';
@@ -394,13 +400,11 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
         </div>
         <div class="pill-row">${phaseBadge}</div>
       </div>
+      ${cancelDeadlineHtml}
       ${formedUnderMin
         ? `<div class="formation-card-body">
              ${formationProgressHtml}
              ${formationHintHtml}
-             <div class="pill-row">
-               <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
-             </div>
            </div>`
         : `<div class="pill-row">
              <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
