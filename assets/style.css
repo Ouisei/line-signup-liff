@@ -433,6 +433,7 @@ h2{
   animation:none;
 }
 .card.is-emergency{
+  position:relative;
   padding-top:16px;
   overflow:visible;
 }
