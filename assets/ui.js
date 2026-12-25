@@ -174,7 +174,6 @@ export function renderHeader(pageName, headerOptions = {}){
   host.querySelector('#btnLangSwitch')?.addEventListener('click', () => {
     setLang(nextLang);
     renderHeader(pageName, headerOptions);
-    document.dispatchEvent(new CustomEvent('bot:langchange'));
   });
 
   host.querySelector('#btnDemoSwitch')?.addEventListener('click', () => {

@@ -764,21 +764,23 @@ input.is-invalid, textarea.is-invalid{
   box-shadow:2px 2px 0 var(--ink);
 }
 
-/* ---------- 底部弹层 ---------- */
+/* ---------- 居中弹层 ---------- */
 .sheet-backdrop{
   position:fixed;
   inset:0;
   background:rgba(17,17,17,.55);
   display:none;
-  align-items:flex-end;
+  align-items:center;
   justify-content:center;
-  padding:12px;
+  padding:16px;
   z-index:40;
 }
 .sheet-backdrop.is-open{ display:flex; }
 .sheet-panel{
   width:100%;
   max-width:430px;
+  max-height:85vh;
+  overflow-y:auto;
   background:var(--white);
   border:var(--b);
   box-shadow:var(--sh-lg);
