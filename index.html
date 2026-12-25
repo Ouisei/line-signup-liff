@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261225-7">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -49,9 +49,9 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, initPage
-} from './assets/app.js?v=20261225-7';
+} from './assets/app.js';
 import { withLoading } from './assets/ui.js';
-import { t } from './assets/i18n.js?v=20261225-7';
+import { t } from './assets/i18n.js';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
 } from './assets/activity.js';
@@ -59,7 +59,7 @@ import { readNotesCache, getActivityNote } from './assets/notes.js';
 import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js';
 
 let PAST_EXPANDED = false;
-let emergencyResolvedPending = null;
+let emergencyResolvedPending = new Set();
 let syncPendingToastShown = false;
 let pendingCancelActId = null;
 let lastCancelTrigger = null;
@@ -272,7 +272,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
     state.db.regs.filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
   );
 
-  const formedUnderMin = isEmergencyAct(act) && cardIdx === 1;
+  const formedUnderMin = isEmergencyAct(act);
   const minCap = getActivityMinCapacity(act);
   const occNow = occupied(act.id);
   const maxCap = Number(act.capacity || 0);
@@ -485,32 +485,43 @@ async function renderUser() {
     else upcoming.push({ act, phase });
   });
 
-  const currentEmergencyActId = upcoming.find(({ act }) => isEmergencyAct(act))?.act.id;
-  const previousEmergencyCard = app.querySelector('.card.is-emergency');
-  const previousEmergencyActId = previousEmergencyCard?.dataset.actId;
-  const resolvingEmergency = previousEmergencyActId && !currentEmergencyActId;
-  if (resolvingEmergency) {
-    emergencyResolvedPending = previousEmergencyActId;
-  } else if (emergencyResolvedPending && !previousEmergencyCard) {
-    emergencyResolvedPending = null;
-  }
-  const topActId = currentEmergencyActId || emergencyResolvedPending;
-  if (topActId) {
-    upcoming.sort((a, b) =>
-      Number(String(b.act.id) === String(topActId)) -
-      Number(String(a.act.id) === String(topActId))
-    );
-  }
+  const currentEmergencyActIds = new Set(
+    upcoming.filter(({ act }) => isEmergencyAct(act)).map(({ act }) => String(act.id))
+  );
+  const previousEmergencyCards = [...app.querySelectorAll('.card.is-emergency')];
+  const previousEmergencyActIds = new Set(
+    previousEmergencyCards.map(card => card.dataset.actId)
+  );
+  const resolvedEmergencyActIds = [...previousEmergencyActIds]
+    .filter(actId => !currentEmergencyActIds.has(actId));
+
+  resolvedEmergencyActIds.forEach(actId => emergencyResolvedPending.add(actId));
+  emergencyResolvedPending.forEach(actId => {
+    if (!previousEmergencyActIds.has(actId)) emergencyResolvedPending.delete(actId);
+  });
+
+  const pinnedActIds = new Set([
+    ...currentEmergencyActIds,
+    ...emergencyResolvedPending
+  ]);
+  upcoming.sort((a, b) => {
+    const aEmergency = pinnedActIds.has(String(a.act.id));
+    const bEmergency = pinnedActIds.has(String(b.act.id));
+    if (aEmergency !== bEmergency) return aEmergency ? -1 : 1;
+    return 0;
+  });
   const previousRects = captureCardRects(app);
 
-  if (previousEmergencyActId && !currentEmergencyActId) {
-    const pin = previousEmergencyCard?.querySelector('.emergency-pin');
-    if (pin) {
-      await pin.animate(
-        [{ opacity: 1 }, { opacity: 0 }],
-        { duration: 160, easing: 'ease-out', fill: 'forwards' }
-      ).finished.catch(() => {});
-    }
+  const pinAnimations = previousEmergencyCards
+    .filter(card => resolvedEmergencyActIds.includes(card.dataset.actId))
+    .map(card => card.querySelector('.emergency-pin'))
+    .filter(Boolean)
+    .map(pin => pin.animate(
+      [{ opacity: 1 }, { opacity: 0 }],
+      { duration: 160, easing: 'ease-out', fill: 'forwards' }
+    ).finished.catch(() => {}));
+  if (pinAnimations.length) {
+    await Promise.all(pinAnimations);
   }
 
   let html = renderMyStatusBar(upcoming, uid);
@@ -538,7 +549,7 @@ async function renderUser() {
   app.innerHTML = html;
 
   animateCardReorder(app, previousRects);
-  if (previousEmergencyActId && !currentEmergencyActId) {
+  if (resolvedEmergencyActIds.length) {
     toast(t('user.emergencyResolved'));
   }
 
