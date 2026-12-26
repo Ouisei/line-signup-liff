@@ -546,6 +546,9 @@ h2{
   border-style:dashed;
   border-color:var(--muted);
 }
+.formation-seg.is-missing.is-empty{
+  opacity:.55;
+}
 .formation-progress-foot{
   margin-top:8px;
   font-size:11px;

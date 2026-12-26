@@ -68,8 +68,26 @@ let lastRosterTrigger = null;
 let pageReady = false;
 
 function formatCardTitleWithoutMinCap(act) {
-  const raw = String(act.title || '');
+  const raw = normalizeLocationNumbering(String(act.title || ''));
   return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, (_, max) => t('title.capacity', { max })).trim();
+}
+
+function normalizeLocationNumbering(raw) {
+  return raw.replace(/([^\s\d])(\d+)(?=\s*(?:定員|定员|Capacity))/g, '$1 #$2');
+}
+
+function normalizePresetNote(note) {
+  const presetNotes = [
+    '请提前10分钟到场热身，如需取消报名请于活动当天 18:30 前操作。',
+    '開始10分前までに会場へお越しください。キャンセルする場合は、活動当日18:30までに操作してください。',
+    'Please arrive 10 minutes early for warm-up. If you need to cancel, please do so before 18:30 on the activity day.',
+    '万圣节特别场 // 可穿戴万圣节元素 // 注意场地防滑 // 取消截止: 当日18:30',
+    '圣诞节特别场 // 现场小礼物/互动 // 可自带圣诞饰品 // 取消截止: 当日18:30',
+    '篮球生日场 // 篮球纪念日/生日局 // 取消截止: 当日18:30'
+  ];
+  return presetNotes.includes(String(note || '').trim())
+    ? t('user.standardNote')
+    : note;
 }
 
 function isPastCutoff(act) {
@@ -304,7 +322,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
     actionHtml = btns.join('');
   }
 
-  const noteText = getActivityNote(act, cache);
+  const noteText = normalizePresetNote(getActivityNote(act, cache));
   const noteHtml = formedUnderMin
     ? `<div class="note-box">${escapeHtml(t('user.standardNote'))}</div>`
     : noteText
@@ -312,14 +330,12 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
       : '';
 
   const waitCount = participantRows.filter(r => r.status === 'WAITLIST').length;
-  const participantsHtml = participantRows.length
-    ? `<div style="margin-top:6px;">
+  const participantsHtml = `<div style="margin-top:6px;">
          <button type="button" class="roster-toggle" data-open-roster="${act.id}">
            <span>${escapeHtml(t('roster.toggle', { count: participantRows.length }))}</span>
            <span>▸</span>
          </button>
-       </div>`
-    : '';
+       </div>`;
 
   const datePart = getActivityDatePart(act);
   const { cutoffTime } = getActivityCutoffDate(act);
@@ -333,7 +349,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   const segCls = occNow >= minCap ? 'is-green' : 'is-orange';
   const segHtml = Array.from({ length: segTotal }, (_, i) =>
     formedUnderMin
-      ? `<span class="formation-seg${i < segFilled ? ' is-filled' : ' is-missing'}"></span>`
+      ? `<span class="formation-seg${i < segFilled ? ' is-filled' : ' is-missing'}${occNow === 0 ? ' is-empty' : ''}"></span>`
       : `<span class="seg${i < segFilled ? ' ' + segCls : ''}"></span>`
   ).join('');
   const phaseBadge = formedUnderMin
@@ -366,7 +382,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
          </div>
        </div>
        <div class="formation-hint">
-         <strong><span aria-hidden="true">⚠</span> ${escapeHtml(t('user.riskTitle'))}</strong>
+         <strong>${escapeHtml(t('user.riskTitle'))}</strong>
          <span>${escapeHtml(t('user.riskBody', { min: minCap }))}</span>
        </div>
      </div>`
@@ -402,10 +418,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
            </div>`
         : `<div class="pill-row">
              <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
-             <span class="pill pill-warn pill-mech">
-               <span>${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
-               <span class="seg-row" aria-hidden="true">${segHtml}</span>
-             </span>
+             <span class="pill pill-warn">${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
              ${waitCount ? `<span class="pill pill-warn">${escapeHtml(t('user.waitCountPill', { count: waitCount }))}</span>` : ''}
            </div>
            <div class="meta">${quotaHtml(act)}</div>`}

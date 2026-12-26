@@ -52,12 +52,12 @@ let adminAuthed = false;
 let settingsOpen = false;
 
 const SPECIAL_DAY_PRESETS = {
-  halloween: '万圣节特别场 // 可穿戴万圣节元素 // 注意场地防滑 // 取消截止: 当日18:30',
-  christmas: '圣诞节特别场 // 现场小礼物/互动 // 可自带圣诞饰品 // 取消截止: 当日18:30',
-  basketball_birthday: '篮球生日场 // 篮球纪念日/生日局 // 取消截止: 当日18:30'
+  halloween: t('user.standardNote'),
+  christmas: t('user.standardNote'),
+  basketball_birthday: t('user.standardNote')
 };
 
-const DEFAULT_NOTE_PRESET = '集合: 提前10分钟热身 // 取消截止: 当日18:30';
+const DEFAULT_NOTE_PRESET = t('user.standardNote');
 
 function todayLocalStr() {
   const d = new Date();
@@ -107,13 +107,17 @@ function markFieldError(el, msg) {
 }
 
 function formatCardTitleWithoutMinCap(act) {
-  const raw = String(act.title || '');
+  const raw = normalizeLocationNumbering(String(act.title || ''));
   return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, ' 定员$1名').trim();
 }
 
 function formatDisplayTitle(act) {
-  const raw = String(act.title || '');
+  const raw = normalizeLocationNumbering(String(act.title || ''));
   return raw.replace(/\s*定員\s*\d+\s*[〜~-]\s*(\d+)\s*名?/g, (_, max) => t('title.capacity', { max })).trim();
+}
+
+function normalizeLocationNumbering(raw) {
+  return raw.replace(/([^\s\d])(\d+)(?=\s*(?:定員|定员|Capacity))/g, '$1 #$2');
 }
 
 function applyStaticTexts() {
