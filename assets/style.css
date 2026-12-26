@@ -33,6 +33,7 @@
   --dot:#D4DCE9;
 
   --font-sans:"Space Grotesk","MiSans","HarmonyOS Sans SC","Noto Sans SC","Noto Sans JP","M PLUS 1p",system-ui,sans-serif;
+  --font-title:"Space Grotesk","Noto Sans JP",system-ui,sans-serif;
   --font-mono:"JetBrains Mono","Roboto Mono",ui-monospace,monospace;
 
   --b:3px solid var(--ink);
@@ -191,16 +192,18 @@ main.wrap{
   background:var(--green-bg);
   color:var(--green-text);
   border-color:var(--green);
-  transform:rotate(2deg);
+  transform:none;
+  rotate:0deg;
+  padding:5px 9px;
   text-transform:uppercase;
 }
 .pill-open::before{
   content:"";
-  width:7px;
-  height:7px;
+  width:9px;
+  height:9px;
   flex:none;
   background:var(--green-bright);
-  border:1.5px solid var(--ink);
+  border:0;
   animation:status-pulse 1.25s ease-in-out infinite;
 }
 .pill-mech{
@@ -227,6 +230,12 @@ main.wrap{
   color:var(--red-dark);
   border-color:var(--red);
   box-shadow:3px 3px 0 var(--ink);
+}
+.card:not(.is-emergency) .pill-row > .pill-danger,
+.formation-deadline .pill-danger{
+  box-shadow:none;
+  transform:none !important;
+  rotate:0deg;
 }
 .pill-warn{ background:var(--paper); color:var(--ink); border-color:var(--ink); }
 
@@ -383,16 +392,16 @@ h2{
   background:var(--yellow);
   border:var(--b);
   box-shadow:4px 4px 0 var(--ink);
-  padding:5px 12px;
+  padding:4px 14px;
   margin:14px 0 12px;
-  transform:rotate(-1.5deg);
-  transform-origin:left center;
+  transform:none;
+  rotate:0deg;
 }
 
 .card-index-row{
   display:flex;
   align-items:center;
-  gap:8px;
+  gap:6px;
   margin-bottom:5px;
 }
 .index-sticker{
@@ -401,12 +410,13 @@ h2{
   background:var(--ink);
   color:var(--paper);
   font-size:12px;
-  font-weight:900;
+  font-weight:800;
   font-family:var(--font-mono);
-  padding:2px 6px;
+  padding:3px 7px;
   letter-spacing:.04em;
   line-height:1.1;
-  transform:rotate(-2.2deg);
+  transform:none;
+  rotate:0deg;
 }
 .index-sticker::after{
   content:"";
@@ -417,7 +427,8 @@ h2{
   pointer-events:none;
 }
 .index-sticker.is-alt{
-  transform:rotate(1.8deg);
+  transform:none;
+  rotate:0deg;
 }
 .phase-code{
   font-size:12px;
@@ -426,6 +437,8 @@ h2{
   color:var(--muted);
   letter-spacing:.04em;
   text-transform:uppercase;
+  transform:none;
+  rotate:0deg;
 }
 
 .card-head-mobile{
@@ -451,6 +464,7 @@ h2{
   flex:1 1 210px;
   overflow-wrap:normal;
   word-break:keep-all;
+  font-family:var(--font-title);
 }
 .pill-row{
   display:flex;
@@ -467,12 +481,15 @@ h2{
   border-color:#FFB703;
   box-shadow:none;
   text-transform:uppercase;
+  transform:none;
+  rotate:0deg;
+  padding:5px 9px;
 }
 .formation-recruiting::before{
-  width:7px;
-  height:7px;
+  width:9px;
+  height:9px;
   background:var(--orange);
-  border:1.5px solid var(--ink);
+  border:0;
   animation:status-pulse 1.25s ease-in-out infinite;
 }
 .card.is-emergency{
@@ -490,47 +507,29 @@ h2{
 }
 .emergency-pin{
   position:absolute;
-  top:-14px;
+  top:-15px;
   left:50%;
-  width:36px;
-  height:36px;
-  transform:translateX(-50%);
+  width:28px;
+  height:34px;
+  margin-left:-14px;
+  transform:none !important;
+  rotate:0deg;
   z-index:4;
   animation:pin-drop 320ms cubic-bezier(.22,1,.36,1) both;
   filter:drop-shadow(2px 3px 0 var(--ink));
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 34'%3E%3Cpath d='M14 2C8.48 2 4 6.48 4 12c0 4.6 3.1 8.48 7.3 9.65L14 32l2.7-10.35C20.9 20.48 24 16.6 24 12c0-5.52-4.48-10-10-10Z' fill='%23FF2E4D' stroke='%2314151A' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='9.5' cy='9.5' r='3' fill='%23fff'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:center;
+  background-size:28px 34px;
 }
 .pin-head{
-  position:absolute;
-  top:0;
-  left:5px;
-  width:26px;
-  height:26px;
-  background:var(--red);
-  border:3px solid var(--ink);
-  border-radius:50%;
-  box-shadow:none;
+  display:none;
 }
 .pin-head::after{
-  content:"";
-  position:absolute;
-  top:4px;
-  left:5px;
-  width:8px;
-  height:8px;
-  border-radius:50%;
-  background:rgba(255,255,255,.8);
-  transform:rotate(-20deg);
+  content:none;
 }
 .pin-needle{
-  position:absolute;
-  top:22px;
-  left:17px;
-  width:3px;
-  height:18px;
-  background:var(--ink);
-  box-shadow:2px 2px 0 var(--orange);
-  transform:rotate(12deg);
-  transform-origin:top center;
+  display:none;
 }
 .emergency-warning-bar{
   position:absolute;
@@ -553,6 +552,8 @@ h2{
   font-weight:900;
   letter-spacing:.04em;
   box-shadow:2px 2px 0 var(--ink);
+  transform:none;
+  rotate:0deg;
 }
 .card.is-reordering{
   z-index:5;
@@ -717,9 +718,9 @@ h2{
   50%{ opacity:.4; transform:scale(.82); }
 }
 @keyframes pin-drop{
-  0%{ transform:translate(-50%,-18px) rotate(-8deg); }
-  65%{ transform:translate(-50%,3px) rotate(2deg); }
-  100%{ transform:translate(-50%,0) rotate(0); }
+  0%{ translate:0 14px; }
+  65%{ translate:0 -3px; }
+  100%{ translate:0 0; }
 }
 .my-status-sticky{
   position: -webkit-sticky;
@@ -1254,6 +1255,20 @@ input.is-invalid, textarea.is-invalid{
   overflow-wrap:anywhere;
 }
 .global-loading.show{ display:block; }
+
+h2,
+.index-sticker,
+.index-sticker.is-alt,
+.emergency-label,
+.phase-code,
+.pill-open,
+.formation-recruiting,
+.formation-deadline .pill-danger,
+.card:not(.is-emergency) .pill-row > .pill-danger,
+.emergency-pin{
+  transform:none !important;
+  rotate:0deg;
+}
 
 /* ---------- 骨架屏 ---------- */
 .sk{
