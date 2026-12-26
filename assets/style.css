@@ -412,9 +412,19 @@ h2{
   gap:7px;
   min-width:0;
 }
+.decision-text{
+  display:inline-flex;
+  align-items:center;
+  min-height:24px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12px;
+  font-weight:900;
+  letter-spacing:.02em;
+  color:var(--ink);
+}
 .meta{ margin-top:8px; }
 
-/* ---------- 成团判定 / 补位状态 ---------- */
+/* ---------- 人数判定 / 补位状态 ---------- */
 .formation-recruiting{
   background:var(--yellow-bg);
   color:var(--ink);

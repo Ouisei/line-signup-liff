@@ -76,20 +76,6 @@ function normalizeLocationNumbering(raw) {
   return raw.replace(/([^\s\d])(\d+)(?=\s*(?:定員|定员|Capacity))/g, '$1 #$2');
 }
 
-function normalizePresetNote(note) {
-  const presetNotes = [
-    '请提前10分钟到场热身，如需取消报名请于活动当天 18:30 前操作。',
-    '開始10分前までに会場へお越しください。キャンセルする場合は、活動当日18:30までに操作してください。',
-    'Please arrive 10 minutes early for warm-up. If you need to cancel, please do so before 18:30 on the activity day.',
-    '万圣节特别场 // 可穿戴万圣节元素 // 注意场地防滑 // 取消截止: 当日18:30',
-    '圣诞节特别场 // 现场小礼物/互动 // 可自带圣诞饰品 // 取消截止: 当日18:30',
-    '篮球生日场 // 篮球纪念日/生日局 // 取消截止: 当日18:30'
-  ];
-  return presetNotes.includes(String(note || '').trim())
-    ? t('user.standardNote')
-    : note;
-}
-
 function isPastCutoff(act) {
   const datePart = getActivityDatePart(act);
   const cutoff = parse(`${datePart} 18:30`);
@@ -322,7 +308,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
     actionHtml = btns.join('');
   }
 
-  const noteText = normalizePresetNote(getActivityNote(act, cache));
+  const noteText = getActivityNote(act, cache);
   const noteHtml = formedUnderMin
     ? `<div class="note-box">${escapeHtml(t('user.standardNote'))}</div>`
     : noteText
@@ -417,8 +403,9 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
              ${formationStatusHtml}
            </div>`
         : `<div class="pill-row">
-             <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
-             <span class="pill pill-warn">${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
+             <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
+             <span class="decision-text">${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
+             <span class="decision-text">${escapeHtml(t('user.minimumRequired', { min: minCap }))}</span>
              ${waitCount ? `<span class="pill pill-warn">${escapeHtml(t('user.waitCountPill', { count: waitCount }))}</span>` : ''}
            </div>
            <div class="meta">${quotaHtml(act)}</div>`}

@@ -58,10 +58,10 @@ export function getCutoffResult(act) {
 export function getActivityPhase(act) {
   const now = nowDate();
   const { start, end } = getActivityRange(act);
-  if (!isNaN(end) && now >= end) return 'ENDED';
 
   const result = getCutoffResult(act);
   if (result === 'ABORTED') return 'ABORTED';
+  if (!isNaN(end) && now >= end) return 'ENDED';
   if (result === 'FORMED') {
     if (!isNaN(start) && now >= start) return 'DEADLINE';
     return 'OPEN';
@@ -73,7 +73,9 @@ export function getActivityPhase(act) {
 
 export function isFormedUnderMin(act) {
   if (!act) return false;
-  if (getCutoffResult(act) !== 'FORMED') return false;
+  if (getCutoffResult(act) === 'ABORTED') return false;
+  const { date: cutoffDate } = getActivityCutoffDate(act);
+  if (isNaN(cutoffDate) || nowDate() < cutoffDate) return false;
   const { end } = getActivityRange(act);
   if (!isNaN(end) && nowDate() >= end) return false;
   return occupied(act.id) < getActivityMinCapacity(act);

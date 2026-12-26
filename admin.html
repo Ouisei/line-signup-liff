@@ -52,9 +52,9 @@ let adminAuthed = false;
 let settingsOpen = false;
 
 const SPECIAL_DAY_PRESETS = {
-  halloween: t('user.standardNote'),
-  christmas: t('user.standardNote'),
-  basketball_birthday: t('user.standardNote')
+  halloween: t('user.special.halloween'),
+  christmas: t('user.special.christmas'),
+  basketball_birthday: t('user.special.basketball_birthday')
 };
 
 const DEFAULT_NOTE_PRESET = t('user.standardNote');
@@ -309,7 +309,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         <div class="pill-row">${phaseBadge}${formedBadge}</div>
       </div>
       <div class="pill-row">
-        <span class="pill pill-danger">${escapeHtml(t('user.cancelCutoffPill', { date: datePart }))}</span>
+        <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
         <span class="pill pill-warn">${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
       </div>
       <div class="meta">${quotaHtml(act)}</div>
@@ -319,7 +319,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
     <div class="admin-card-actions">
       ${isEnded ? `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.ENDED'))}</button>` : ''}
       ${isAborted ? `<button class="btn danger" type="button" disabled>${escapeHtml(t('phase.ABORTED'))}</button>` : ''}
-      ${formedUnderMin ? `<button class="btn danger" data-abort="${act.id}" type="button">${escapeHtml(t('admin.btnManualAbort'))}</button>` : ''}
+      ${!isEnded && !isAborted ? `<button class="btn danger" data-abort="${act.id}" type="button">${escapeHtml(t('admin.btnManualAbort'))}</button>` : ''}
       <button class="btn" data-edit="${act.id}" type="button">${escapeHtml(editing ? t('admin.btnCancelEdit') : t('admin.btnEdit'))}</button>
       <button class="btn" data-expand="${act.id}" type="button">${escapeHtml(expanded ? t('admin.btnCollapse') : t('admin.btnExpand'))}</button>
       <button class="btn btn-copy" data-copy="${act.id}" type="button">${escapeHtml(t('admin.btnCopySummary'))}</button>
