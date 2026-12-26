@@ -54,7 +54,7 @@ body{
   background-color:var(--paper);
   background-image:
     var(--grain),
-    radial-gradient(var(--dot) 1px, transparent 1px);
+    radial-gradient(var(--dot) 1.2px, transparent 1.2px);
   background-size:160px 160px, 16px 16px;
   -webkit-font-smoothing:antialiased;
   padding:0 0 40px;
@@ -271,7 +271,7 @@ main.wrap{
 .time-row{
   margin-top:16px;
   padding-top:12px;
-  border-top:3px dashed var(--ink);
+  border-top:2px dashed var(--ink);
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -283,8 +283,10 @@ main.wrap{
   z-index:1;
 }
 .time-label{
-  background:var(--ink);
-  color:#fff;
+  background:var(--white);
+  color:var(--ink);
+  border:2px solid var(--ink);
+  box-shadow:3px 3px 0 var(--ink);
   padding:3px 7px;
   font-size:11px;
   letter-spacing:.06em;
@@ -329,7 +331,7 @@ main.wrap{
 .demo-bar{
   margin-top:12px;
   padding-top:12px;
-  border-top:3px dashed var(--ink);
+  border-top:2px dashed var(--ink);
   display:flex;
   align-items:center;
   gap:8px;
@@ -360,7 +362,7 @@ main.wrap{
   border:var(--b);
   border-radius:0;
   box-shadow:var(--sh);
-  padding:16px;
+  padding:16px 14px 14px;
   margin-bottom:16px;
   overflow-wrap:anywhere;
   transition:transform 180ms ease-out, box-shadow 180ms ease-out;
@@ -370,7 +372,7 @@ main.wrap{
   box-shadow:7px 7px 0 var(--ink);
 }
 .card.is-past{ opacity:.72; }
-.card h3{ font-size:19px; margin:0 0 10px; line-height:1.35; font-weight:900; letter-spacing:-.02em; }
+.card h3{ font-size:18px; margin:0 0 10px; line-height:1.35; font-weight:900; letter-spacing:-.015em; }
 
 h2{
   display:inline-block;
@@ -429,7 +431,7 @@ h2{
 .card-head-mobile{
   display:flex;
   flex-direction:column;
-  gap:10px;
+  gap:12px;
   min-width:0;
 }
 .card-title-row{
@@ -441,13 +443,14 @@ h2{
 }
 .card-title-row h3{
   margin:0;
-  font-size:19px;
+  font-size:18px;
   line-height:1.35;
   font-weight:900;
-  letter-spacing:-.02em;
+  letter-spacing:-.015em;
   min-width:0;
   flex:1 1 210px;
-  overflow-wrap:anywhere;
+  overflow-wrap:normal;
+  word-break:keep-all;
 }
 .pill-row{
   display:flex;
@@ -474,7 +477,7 @@ h2{
 }
 .card.is-emergency{
   position:relative;
-  padding-top:16px;
+  padding-top:24px;
   overflow:visible;
   border-left:7px solid var(--red);
   box-shadow:6px 6px 0 var(--ink),10px 10px 0 rgba(255,46,77,.22);
@@ -494,6 +497,7 @@ h2{
   transform:translateX(-50%);
   z-index:4;
   animation:pin-drop 320ms cubic-bezier(.22,1,.36,1) both;
+  filter:drop-shadow(2px 3px 0 var(--ink));
 }
 .pin-head{
   position:absolute;
@@ -502,9 +506,9 @@ h2{
   width:26px;
   height:26px;
   background:var(--red);
-  border:2px solid var(--ink);
+  border:3px solid var(--ink);
   border-radius:50%;
-  box-shadow:3px 3px 0 var(--ink);
+  box-shadow:none;
 }
 .pin-head::after{
   content:"";
@@ -512,7 +516,8 @@ h2{
   top:4px;
   left:5px;
   width:8px;
-  height:5px;
+  height:8px;
+  border-radius:50%;
   background:rgba(255,255,255,.8);
   transform:rotate(-20deg);
 }
@@ -532,7 +537,7 @@ h2{
   top:0;
   left:0;
   bottom:0;
-  width:7px;
+  display:none;
   background:var(--red);
   border-right:0;
 }
@@ -555,15 +560,15 @@ h2{
 .formation-card-body{
   display:flex;
   flex-direction:column;
-  gap:12px;
+  gap:14px;
 }
 .formation-deadline{
   margin-top:0;
 }
 .formation-status-panel{
   border:var(--b);
-  border-left:5px solid var(--red);
-  box-shadow:var(--sh);
+  border-left:3px solid var(--ink);
+  box-shadow:4px 4px 0 var(--ink);
   background:var(--paper);
   overflow:hidden;
 }
@@ -590,11 +595,11 @@ h2{
 .formation-seg-row{
   display:grid;
   grid-template-columns:repeat(10,minmax(0,1fr));
-  gap:4px;
+  gap:5px;
   margin-top:8px;
 }
 .formation-seg{
-  height:18px;
+  height:12px;
   background:var(--white);
   border:2px solid var(--ink);
 }
@@ -602,7 +607,7 @@ h2{
   background:var(--green-bright);
 }
 .formation-seg.is-missing{
-  background:repeating-linear-gradient(135deg,var(--slot-pattern-alt) 0 3px,var(--slot-pattern) 3px 7px);
+  background:repeating-linear-gradient(-45deg,var(--slot-pattern) 0 3px,var(--slot-pattern-alt) 3px 6px);
   border-style:dashed;
   border-color:var(--slot-line);
 }
@@ -624,7 +629,7 @@ h2{
   flex-direction:column;
   gap:4px;
   background:var(--risk-bg);
-  border-left:5px solid var(--red);
+  border-left:0;
   border-top:2px dashed var(--ink);
   padding:14px 12px;
   font-size:13px;
@@ -659,7 +664,7 @@ h2{
 }
 .progress{
   height:16px;
-  background:var(--paper);
+  background:var(--white);
   border:2.5px solid var(--ink);
   box-shadow:none;
   overflow:hidden;
@@ -669,7 +674,7 @@ h2{
 .progress-fill{
   height:100%;
   width:0%;
-  border-right:2px solid var(--ink);
+  border-right:0;
   transition:width 180ms ease-out;
   background:var(--green-bright);
 }
@@ -689,7 +694,7 @@ h2{
 
 /* ---------- 提示 / note（黄色语义 + 6px 硬阴影） ---------- */
 .note-box{
-  border:2px solid var(--note-border);
+  border:2.5px solid var(--ink);
   background:var(--note-bg);
   box-shadow:3px 3px 0 var(--ink);
   padding:11px 12px;
@@ -759,7 +764,7 @@ h2{
 
 /* ---------- 报名者列表：2 列紧凑网格 ---------- */
 .roster-panel{
-  border-top:3px dashed var(--ink);
+  border-top:2px dashed var(--ink);
   margin-top:12px;
   padding-top:12px;
 }
@@ -913,7 +918,11 @@ h2{
   box-shadow:1px 1px 0 var(--ink);
   transition:transform 100ms linear, box-shadow 100ms linear;
 }
-.btn.primary{ background:var(--orange); color:var(--ink); }
+.btn.primary{
+  background:var(--orange);
+  color:var(--ink);
+  box-shadow:4px 4px 0 var(--ink);
+}
 .btn.primary:hover{ background:var(--orange-hover); }
 .btn.primary:active{ background:var(--orange-active); }
 .btn.danger{ background:var(--red); color:#fff; }
@@ -933,8 +942,8 @@ h2{
   gap:10px;
   align-items:stretch;
   border-top:2px dashed var(--ink);
-  margin-top:12px;
-  padding-top:12px;
+  margin-top:14px;
+  padding-top:14px;
 }
 .card-footer-actions .btn{ flex:1; }
 
@@ -950,7 +959,7 @@ h2{
   font-weight:800;
   background:var(--white);
   color:var(--muted);
-  border:2px solid var(--ink);
+  border:2.5px solid var(--ink);
   box-shadow:3px 3px 0 var(--ink);
   cursor:pointer;
   user-select:none;
@@ -1032,7 +1041,7 @@ input.is-invalid, textarea.is-invalid{
 
 .edit-box{
   margin-top:12px;
-  border-top:3px dashed var(--ink);
+  border-top:2px dashed var(--ink);
   padding-top:12px;
 }
 .edit-field{
@@ -1181,7 +1190,7 @@ input.is-invalid, textarea.is-invalid{
   justify-content:space-between;
   gap:10px;
   padding-bottom:10px;
-  border-bottom:3px dashed var(--ink);
+  border-bottom:2px dashed var(--ink);
   flex:none;
 }
 .roster-sheet-head h3{
