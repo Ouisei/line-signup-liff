@@ -52,12 +52,12 @@ let adminAuthed = false;
 let settingsOpen = false;
 
 const SPECIAL_DAY_PRESETS = {
-  halloween: '万圣节特别场：欢迎穿戴万圣节元素参加，注意场地安全与防滑，取消请于当天 18:30 前操作。',
-  christmas: '圣诞节特别场：现场有小礼物/互动环节，欢迎自带圣诞小饰品，取消请于当天 18:30 前操作。',
-  basketball_birthday: '篮球生日场：今天是篮球纪念日/生日局，欢迎大家一起来打球庆祝，取消请于当天 18:30 前操作。'
+  halloween: '万圣节特别场 // 可穿戴万圣节元素 // 注意场地防滑 // 取消截止: 当日18:30',
+  christmas: '圣诞节特别场 // 现场小礼物/互动 // 可自带圣诞饰品 // 取消截止: 当日18:30',
+  basketball_birthday: '篮球生日场 // 篮球纪念日/生日局 // 取消截止: 当日18:30'
 };
 
-const DEFAULT_NOTE_PRESET = '请提前10分钟到场热身，如需取消报名请于活动当天 18:30 前操作。';
+const DEFAULT_NOTE_PRESET = '集合: 提前10分钟热身 // 取消截止: 当日18:30';
 
 function todayLocalStr() {
   const d = new Date();
