@@ -310,7 +310,6 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       </div>
       <div class="pill-row">
         <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
-        <span class="pill pill-warn">${escapeHtml(t('user.minCapCutoffPill', { time: cutoffTime }))}</span>
       </div>
       <div class="meta">${quotaHtml(act)}</div>
       ${underMinHint}

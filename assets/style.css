@@ -412,16 +412,6 @@ h2{
   gap:7px;
   min-width:0;
 }
-.decision-text{
-  display:inline-flex;
-  align-items:center;
-  min-height:24px;
-  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:12px;
-  font-weight:900;
-  letter-spacing:.02em;
-  color:var(--ink);
-}
 .meta{ margin-top:8px; }
 
 /* ---------- 人数判定 / 补位状态 ---------- */
@@ -617,6 +607,10 @@ h2{
   border-right:2px solid var(--ink);
   transition:width 180ms ease-out;
   background:repeating-linear-gradient(90deg,var(--ink) 0 8px,transparent 8px 10px);
+}
+.progress-fill.is-empty{
+  width:0 !important;
+  border-right:0;
 }
 .progress-fill.is-full{
   background:repeating-linear-gradient(90deg,var(--red) 0 8px,transparent 8px 10px);

@@ -101,6 +101,7 @@ export function quotaHtml(act){
   const pct = cap > 0 ? Math.min(100, Math.round((occ / cap) * 100)) : 0;
   const full = cap > 0 && occ >= cap;
   const cls = full ? 'is-full' : (wait ? 'is-waitlist' : 'is-open');
+  const emptyCls = occ === 0 ? ' is-empty' : '';
 
   return `<div class="quota">
     <div class="quota-head">
@@ -108,7 +109,7 @@ export function quotaHtml(act){
       <strong>${occ} / ${cap}</strong>
     </div>
     <div class="progress">
-      <div class="progress-fill ${cls}" style="width:${pct}%"></div>
+      <div class="progress-fill ${cls}${emptyCls}" style="width:${pct}%"></div>
     </div>
   </div>`;
 }
