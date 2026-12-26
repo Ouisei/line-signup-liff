@@ -51,15 +51,6 @@ function getDeadlineDate(act) {
   return isNaN(d) ? null : d;
 }
 
-function getDemoMinCapacity(act) {
-  const raw = act?.minCapacity ?? act?.capacityMin;
-  if (raw !== undefined && raw !== null && raw !== '') {
-    const n = Number(raw);
-    if (!isNaN(n) && n >= 0) return n;
-  }
-  return 10;
-}
-
 function getDemoCutoffDate(act) {
   const startRaw = act?.start || act?.startTime || '';
   const datePart = String(startRaw).slice(0, 10);
@@ -77,9 +68,7 @@ function judgeDemoActivityCutoff(db, act, now, nowStr) {
   if (cur === 'FORMED' || cur === 'ABORTED') return false;
   const cutoffDate = getDemoCutoffDate(act);
   if (!cutoffDate || now < cutoffDate) return false;
-  const occ = db.regs.filter(r => r.activityId === act.id && CONFIG.SEATED.includes(r.status)).length;
-  const minCap = getDemoMinCapacity(act);
-  act.cutoffResult = occ < minCap ? 'ABORTED' : 'FORMED';
+  act.cutoffResult = 'FORMED';
   act.cutoffJudgedAt = nowStr;
   return true;
 }
@@ -134,7 +123,7 @@ function promoteWaitlist(db, act, nowStr) {
 }
 
 /**
- * 1. 对尚未判定的活动在过 cutoffTime 后执行一次性成团判定（FORMED / ABORTED）并落库；
+ * 1. 对尚未判定的活动在过 cutoffTime 后执行一次性判定并落库；未达最低人数仍进入补位；
  * 2. 过 18:30 截止时间后，将 PENDING_CONTACT 降级到候补队尾；
  * 3. 非 ABORTED 活动校准容量上限并触发递补。
  */

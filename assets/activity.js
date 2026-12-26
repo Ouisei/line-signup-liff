@@ -67,13 +67,6 @@ export function getActivityPhase(act) {
     return 'OPEN';
   }
 
-  // Fallback only when backend tick has not persisted cutoffResult yet
-  const { date: cutoffDate } = getActivityCutoffDate(act);
-  const minCap = getActivityMinCapacity(act);
-  if (!isNaN(cutoffDate) && now >= cutoffDate && occupied(act.id) < minCap) {
-    return 'ABORTED';
-  }
-
   if (!isNaN(start) && now >= start) return 'DEADLINE';
   return 'OPEN';
 }

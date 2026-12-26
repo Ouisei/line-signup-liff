@@ -267,8 +267,7 @@ function judgeActivityCutoff(db, act) {
   const now = nowDate();
   const { date: cutoffDate } = getActivityCutoffDate(act);
   if (isNaN(cutoffDate) || now < cutoffDate) return false;
-  const minCap = (act.minCapacity === '' || act.minCapacity == null) ? DEFAULT_MIN_CAPACITY : Number(act.minCapacity);
-  act.cutoffResult = occupied(db, act.id) < minCap ? 'ABORTED' : 'FORMED';
+  act.cutoffResult = 'FORMED';
   act.cutoffJudgedAt = fmtDateTime(now);
   return true;
 }
@@ -282,12 +281,6 @@ function getActivityPhaseServer(db, act) {
   if (act.cutoffResult === 'FORMED') {
     if (!isNaN(startDate) && now >= startDate) return 'DEADLINE';
     return 'OPEN';
-  }
-
-  const { date: cutoffDate } = getActivityCutoffDate(act);
-  const minCap = (act.minCapacity === '' || act.minCapacity == null) ? DEFAULT_MIN_CAPACITY : Number(act.minCapacity);
-  if (!isNaN(cutoffDate) && now >= cutoffDate && occupied(db, act.id) < minCap) {
-    return 'ABORTED';
   }
 
   if (!isNaN(startDate) && now >= startDate) return 'DEADLINE';
