@@ -378,10 +378,6 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
        </div>`
     : '';
 
-  const ctaHintHtml = formedUnderMin && !active
-    ? `<div class="formation-cta-hint">${escapeHtml(t('user.ctaRecoveryHint', { gap }))}</div>`
-    : '';
-
   const indexSticker = `#${String(cardIdx).padStart(2, '0')}`;
   const indexAltCls = cardIdx % 2 === 0 ? ' is-alt' : '';
 
@@ -418,7 +414,6 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
       ${noteHtml}
       ${participantsHtml}
     </div>
-    ${ctaHintHtml}
     <div class="card-footer-actions">${actionHtml}</div>
   </div>`;
 }
