@@ -1,4 +1,4 @@
-import { state } from './config.js?v=20261227n';
+import { state } from './config.js?v=20261227p';
 
 export function parse(s) {
   if (!s) return new Date(NaN);
