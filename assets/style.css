@@ -517,6 +517,136 @@ main.wrap{
 .card.is-past{ opacity:.72; }
 .card h3{ font-size:18px; margin:0 0 10px; line-height:1.35; font-weight:900; letter-spacing:-.02em; }
 
+.summary-card{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  width:100%;
+  min-height:150px;
+  margin-bottom:16px;
+  padding:16px 14px 18px;
+  overflow:visible;
+  color:var(--ink);
+  background:transparent;
+  border:none;
+  box-shadow:none;
+  text-align:left;
+  cursor:pointer;
+  isolation:isolate;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+.summary-card::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:var(--cream);
+  border:2.5px solid var(--ink);
+  border-radius:28px;
+  box-shadow:none;
+  filter:drop-shadow(0 6px 0 var(--focus));
+  clip-path:polygon(0 14px,14px 0,calc(100% - 22px) 0,100% 16px,100% calc(100% - 14px),calc(100% - 14px) 100%,18px 100%,0 calc(100% - 18px));
+}
+.summary-card.is-emergency{
+  padding-top:26px;
+}
+.summary-card.is-emergency::before{
+  background:var(--panel);
+  border-left:8px solid var(--red);
+  box-shadow:none;
+  filter:drop-shadow(0 6px 0 var(--red));
+}
+.summary-card > *{
+  position:relative;
+  z-index:1;
+}
+.summary-pin{
+  position:absolute;
+  top:-15px;
+  left:50%;
+  width:28px;
+  height:34px;
+  margin-left:-14px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 34'%3E%3Cpath d='M14 2C8.48 2 4 6.48 4 12c0 4.6 3.1 8.48 7.3 9.65L14 32l2.7-10.35C20.9 20.48 24 16.6 24 12c0-5.52-4.48-10-10-10Z' fill='%23FF2E4D' stroke='%2314151A' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='9.5' cy='9.5' r='3' fill='%23fff'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:center;
+  background-size:28px 34px;
+  filter:drop-shadow(2px 3px 0 var(--ink));
+}
+.summary-watermark{
+  position:absolute;
+  right:-8px;
+  bottom:-12px;
+  font-family:var(--font-mono);
+  font-size:46px;
+  font-weight:900;
+  color:rgba(20,21,26,.07);
+  pointer-events:none;
+}
+.summary-top,
+.summary-id-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.summary-top{
+  justify-content:space-between;
+}
+.summary-title{
+  max-width:88%;
+  font-family:var(--font-title);
+  font-size:18px;
+  font-weight:900;
+  line-height:1.35;
+  letter-spacing:-.02em;
+  overflow-wrap:anywhere;
+}
+.summary-status{
+  padding:5px 9px;
+  border:2px solid var(--green);
+  border-radius:999px;
+  background:var(--green-bg);
+  color:var(--green-text);
+  font-size:11px;
+  font-weight:900;
+  white-space:nowrap;
+}
+.summary-status.is-emergency{
+  border-color:var(--yellow);
+  background:var(--yellow);
+  color:var(--ink);
+}
+.category-tag{
+  padding:3px 7px;
+  border:2px solid var(--ink-soft);
+  border-radius:999px;
+  background:var(--panel);
+  color:var(--ink);
+  font-size:10px;
+  font-weight:900;
+}
+.emergency-sticker{
+  align-self:flex-start;
+  padding:4px 8px;
+  border:2px solid var(--ink);
+  border-radius:999px;
+  background:var(--red);
+  color:var(--cream);
+  font-family:var(--font-mono);
+  font-size:11px;
+  font-weight:900;
+}
+.summary-detail{
+  align-self:flex-end;
+  margin-top:auto;
+  color:var(--ink);
+  font-size:12px;
+  font-weight:900;
+}
+
 h2{
   display:inline-block;
   font-size:15px;
@@ -1532,6 +1662,34 @@ input.is-invalid, textarea.is-invalid{
   overflow-wrap:anywhere;
 }
 .sheet-panel p{ font-size:13px; line-height:1.6; }
+.detail-sheet{
+  max-height:90dvh;
+  padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  border-radius:28px;
+  background:var(--cream);
+  color:var(--ink);
+}
+.detail-sheet-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding-bottom:10px;
+  border-bottom:2px dashed var(--ink);
+}
+.detail-sheet-head h3{
+  margin:0;
+  font-size:16px;
+}
+.detail-sheet-body{
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  padding-top:12px;
+}
+body.sheet-open{
+  overflow:hidden;
+}
 
 /* 参加者弹窗 */
 .roster-sheet{
