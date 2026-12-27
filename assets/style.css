@@ -43,9 +43,9 @@
   --focus:#00C2FF;
   --dot:#4C1D95;
 
-  --font-display:"Outfit","Space Grotesk","Noto Sans JP","MiSans",system-ui,sans-serif;
-  --font-title:"Outfit","Space Grotesk","Noto Sans JP",system-ui,sans-serif;
-  --font-mono:"JetBrains Mono","Roboto Mono",ui-monospace,monospace;
+  --font-display:"Outfit","Space Grotesk","Noto Sans JP","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --font-title:var(--font-display);
+  --font-mono:"JetBrains Mono","SFMono-Regular","Roboto Mono",ui-monospace,monospace;
 
   --border-w:2.5px;
   --radius-card:28px;
@@ -61,8 +61,14 @@
 }
 *{ box-sizing:border-box; }
 html,body{ margin:0; }
+html{
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+  color-scheme:light;
+}
+:root{ color-scheme:light; }
 body{
-  min-height:100vh;
+  min-height:100dvh;
   color:var(--ink);
   font-family:var(--font-display);
   font-variant-numeric:tabular-nums;
@@ -70,21 +76,21 @@ body{
   background-image:radial-gradient(var(--dot) 1.2px, transparent 1.2px);
   background-size:16px 16px;
   -webkit-font-smoothing:antialiased;
-  padding:0 0 40px;
+  padding:0 0 calc(64px + env(safe-area-inset-bottom));
 }
 html[lang="ja"] body{ font-feature-settings:"palt" 1; }
 
 #siteHeader{
   width:100%;
-  max-width:430px;
+  max-width:440px;
   margin:20px auto 0;
   padding:0 12px;
 }
 main.wrap{
   width:100%;
-  max-width:430px;
+  max-width:440px;
   margin:0 auto;
-  padding:16px 12px 40px;
+  padding:24px 12px 40px;
 }
 
 .icon{
@@ -491,6 +497,12 @@ h2::before{
   word-break:keep-all;
   font-family:var(--font-title);
 }
+.card-title-row .card-title{
+  overflow-wrap:anywhere;
+}
+.title-capacity{
+  white-space:nowrap;
+}
 .pill-row{
   display:flex;
   flex-wrap:wrap;
@@ -518,11 +530,13 @@ h2::before{
   border:0;
   animation:status-pulse 1.3s ease-in-out infinite;
 }
-.card.is-emergency{
+.card.is-emergency,
+.event-card.emergency{
   position:relative;
   padding-top:26px;
   overflow:visible;
   background:var(--cream);
+  background-clip:padding-box;
   border-left:8px solid var(--red);
   box-shadow:0 6px 0 var(--red);
 }
@@ -914,6 +928,8 @@ h2::before{
 .roster-box a,
 details summary,
 summary,
+button,
+a,
 [data-past-toggle],
 .past-toggle,
 .past-events-toggle{
@@ -936,6 +952,19 @@ summary::-webkit-details-marker{
 }
 summary::marker{
   content:"";
+}
+input,
+button,
+select,
+textarea{
+  font:inherit;
+  color:inherit;
+  border-radius:0;
+}
+input,
+select,
+textarea{
+  font-size:16px;
 }
 .roster-box .arrow,
 .roster-box span,
@@ -1057,9 +1086,10 @@ summary::marker{
   box-shadow:0 4px 0 var(--ink);
 }
 .btn.danger{ background:var(--red); color:#fff; }
+.btn.danger{ color:#fff !important; }
 .btn.ok{ background:var(--lime); color:var(--ink); }
 .btn-copy{ background:var(--panel); color:var(--ink); }
-.btn-status-locked{ background:var(--gray); color:var(--muted); cursor:not-allowed; box-shadow:none; }
+.btn-status-locked{ background:var(--gray); color:var(--muted) !important; cursor:not-allowed; box-shadow:none; }
 .btn[disabled]{ opacity:.6; cursor:not-allowed; transform:none; box-shadow:none; }
 .btn-sm{
   min-height:38px;
@@ -1075,6 +1105,18 @@ summary::marker{
   border-top:2px dashed var(--ink);
   margin-top:14px;
   padding-top:14px;
+}
+.actions{
+  display:flex;
+  gap:10px;
+  align-items:stretch;
+}
+.btn-join{
+  flex:1;
+  min-height:48px;
+}
+.btn-unreach{
+  min-height:48px;
 }
 .card-footer-actions .btn{ flex:1; }
 
@@ -1098,6 +1140,9 @@ summary::marker{
   white-space:nowrap;
   -webkit-tap-highlight-color:transparent;
   transition:transform 160ms ease-out, box-shadow 160ms ease-out, background-color 140ms ease-out;
+}
+.unreachable-toggle.btn-unreach{
+  min-height:48px;
 }
 .unreachable-toggle:active{
   background:var(--gray);
@@ -1419,6 +1464,16 @@ h2,
   .admin-card-actions .btn{ width:auto; }
   .create-form-row .btn{ width:100%; }
 }
+@media (max-width:360px){
+  .actions,
+  .card-footer-actions{
+    flex-direction:column;
+  }
+  .btn-unreach{
+    justify-content:center;
+    padding:10px;
+  }
+}
 @media (hover:hover) and (pointer:fine){
   .lang-badge:hover{
     transform:translate(-1px,-1px);
@@ -1457,4 +1512,9 @@ h2,
 }
 @media (prefers-reduced-motion:reduce){
   *{ transition:none !important; animation:none !important; }
+}
+input,
+select,
+textarea{
+  font-size:16px !important;
 }

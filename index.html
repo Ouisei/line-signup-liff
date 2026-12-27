@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227b">
+<link rel="stylesheet" href="assets/style.css?v=20261227c">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -53,14 +53,14 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, initPage
-} from './assets/app.js?v=20261227b';
-import { withLoading } from './assets/ui.js?v=20261227b';
-import { t } from './assets/i18n.js?v=20261227b';
+} from './assets/app.js?v=20261227c';
+import { withLoading } from './assets/ui.js?v=20261227c';
+import { t } from './assets/i18n.js?v=20261227c';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
-} from './assets/activity.js?v=20261227b';
-import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227b';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227b';
+} from './assets/activity.js?v=20261227c';
+import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227c';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227c';
 
 let PAST_EXPANDED = false;
 let emergencyResolvedPending = new Set();
@@ -314,7 +314,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
     } else {
       actionHtml = `
         <button class="btn primary btn-join" data-join="${act.id}" type="button">${escapeHtml(t('user.btnJoin'))}</button>
-        <label class="unreachable-toggle">
+        <label class="unreachable-toggle btn-unreach">
           <input type="checkbox" id="unreachable_${act.id}">
           <span>${escapeHtml(t('user.unreachable'))}</span>
         </label>
@@ -404,7 +404,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   const indexSticker = `#${String(cardIdx).padStart(2, '0')}`;
   const indexAltCls = cardIdx % 2 === 0 ? ' is-alt' : '';
 
-  return `<div id="act_${act.id}" class="card ${isPast ? 'is-past' : ''} ${formedUnderMin ? 'is-emergency' : ''}" data-act-id="${act.id}">
+  return `<div id="act_${act.id}" class="card event-card ${isPast ? 'is-past' : ''} ${formedUnderMin ? 'is-emergency emergency' : ''}" data-act-id="${act.id}">
     ${formedUnderMin ? `<span class="emergency-pin" aria-hidden="true"><span class="pin-head"></span><span class="pin-needle"></span></span><span class="emergency-warning-bar" aria-hidden="true"></span>` : ''}
     <div class="card-head-mobile">
       <div class="card-title-row">
@@ -414,7 +414,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
             ${formedUnderMin ? '<span class="emergency-label">EMERGENCY</span>' : ''}
             ${formedUnderMin ? '' : `<span class="phase-code">${escapeHtml(phase)}</span>`}
           </div>
-          <h3>${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
+          <h3 class="card-title">${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
         </div>
         <div class="pill-row">${phaseBadge}</div>
       </div>
@@ -433,7 +433,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
       ${noteHtml}
       ${participantsHtml}
     </div>
-    <div class="card-footer-actions">${actionHtml}</div>
+    <div class="card-footer-actions actions">${actionHtml}</div>
   </div>`;
 }
 

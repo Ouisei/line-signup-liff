@@ -1,7 +1,7 @@
-import { CONFIG, state } from './config.js?v=20261227b';
-import { parse, nowDate, escapeHtml } from './format.js?v=20261227b';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227b';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227b';
+import { CONFIG, state } from './config.js?v=20261227c';
+import { parse, nowDate, escapeHtml } from './format.js?v=20261227c';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227c';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227c';
 
 const ICON = {
   ball: `<svg class="icon" viewBox="0 0 24 24"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
