@@ -1446,18 +1446,6 @@ input.is-invalid, textarea.is-invalid{
   font-size:12px;
   font-weight:900;
 }
-.admin-time-jump-row{
-  display:grid;
-  grid-template-columns:minmax(0,1fr) auto;
-  gap:8px;
-  margin-bottom:10px;
-  align-items:center;
-}
-@media (max-width:360px){
-  .admin-time-jump-row{
-    grid-template-columns:1fr;
-  }
-}
 .admin-server-time{
   display:flex;
   flex-direction:column;
@@ -1466,20 +1454,10 @@ input.is-invalid, textarea.is-invalid{
   border:2px solid var(--ink);
   border-radius:14px;
   background:var(--cream);
-  font-family:var(--font-mono);
-  font-size:11px;
-  font-variant-numeric:tabular-nums;
-}
-.admin-source-row{
-  display:flex;
-  justify-content:space-between;
-  gap:10px;
-  padding:8px 10px;
-  border:2px solid var(--ink);
-  border-radius:14px;
-  background:var(--cream);
-  font-family:var(--font-mono);
-  font-size:11px;
+  font-family:inherit;
+  font-size:12px;
+  font-weight:900;
+  margin-bottom:10px;
 }
 .admin-collapse summary{
   cursor:pointer;
