@@ -1,11 +1,10 @@
-import { CONFIG, state } from './config.js?v=20261227f';
-import { parse, nowDate, escapeHtml } from './format.js?v=20261227f';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227f';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227f';
+import { CONFIG, state } from './config.js?v=20261227g';
+import { parse, nowDate, escapeHtml } from './format.js?v=20261227g';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227g';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227g';
 
 const ICON = {
   ball: `<svg class="icon" viewBox="0 0 24 24"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
-  lock: `<svg class="icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></svg>`,
   refresh: `<svg class="icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>`
 };
 
@@ -122,8 +121,9 @@ export function renderHeader(pageName, headerOptions = {}){
   const lang = getLang();
   const nextLang = SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(lang) + 1) % SUPPORTED_LANGS.length];
 
-  const userActive = pageName === 'user' ? 'pill-orange' : '';
-  const adminActive = pageName === 'admin' ? 'pill-yellow' : '';
+  const modeSwitch = pageName === 'admin'
+    ? `<a class="mode-switch" href="index.html">Usr</a>`
+    : `<a class="mode-switch" href="admin.html">Adm</a>`;
 
   const demoBar = (opts.showDemoSwitcher && isDemoEnabled())
     ? `<div class="demo-bar">
@@ -143,19 +143,15 @@ export function renderHeader(pageName, headerOptions = {}){
           <span class="ball" aria-hidden="true">${ICON.ball}</span>
           <span>${escapeHtml(t('nav.brandPlain'))}</span>
         </div>
-        <div class="sub-badges">
-          <a class="pill ${userActive}" href="index.html">${escapeHtml(t('nav.user'))}</a>
-          <a class="pill ${adminActive}" href="admin.html">
-            ${ICON.lock}
-            <span>${escapeHtml(t('nav.admin'))}</span>
-          </a>
-        </div>
       </div>
-      <button class="lang-badge" id="btnLangSwitch" type="button"
-              aria-label="${escapeHtml(t('lang.label'))}"
-              title="${escapeHtml(t('lang.label'))}">
-        ${escapeHtml(lang.toUpperCase())}
-      </button>
+      <div class="top-controls">
+        <button class="lang-badge" id="btnLangSwitch" type="button"
+                aria-label="${escapeHtml(t('lang.label'))}"
+                title="${escapeHtml(t('lang.label'))}">
+          ${escapeHtml(lang.toUpperCase())}
+        </button>
+        ${modeSwitch}
+      </div>
     </div>
 
     <div class="time-row">
