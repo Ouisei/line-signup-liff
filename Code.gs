@@ -20,7 +20,7 @@ const SEATED = ['RESERVED','CONFIRMED','PENDING_CONTACT'];
 const ACTIVE = ['RESERVED','CONFIRMED','PENDING_CONTACT','WAITLIST'];
 const DEFAULT_MIN_CAPACITY = 10;
 const DEFAULT_CUTOFF_TIME = '15:30';
-const SCHEMA_CACHE_KEY = 'activities_schema_v3';
+const SCHEMA_CACHE_KEY = 'activities_schema_v2';
 const STATE_CACHE_KEY = 'gas_state_snap_v1';
 
 const STATUS_JA = {
@@ -59,7 +59,7 @@ function initSheets(confirmToken) {
     sh.setFrozenRows(1);
     return sh;
   };
-  ensure('Activities',    ['id','title','location','startTime','endTime','deadline','cutoffTime','minCapacity','capacity','category','note','cutoffResult','cutoffJudgedAt']);
+  ensure('Activities',    ['id','title','location','startTime','endTime','deadline','cutoffTime','minCapacity','capacity','note','cutoffResult','cutoffJudgedAt']);
   ensure('Registrations', ['id','activityId','userId','status','kind','queueSeq','createdAt','userName']);
   ensure('Blacklist',     ['userId','until']);
   const seqSh = ensure('Seq', ['key','value']);
@@ -151,7 +151,7 @@ function writeSheet(sh, rows) {
 function ensureActivityColumns(sh) {
   const cache = CacheService.getScriptCache();
   if (cache.get(SCHEMA_CACHE_KEY)) return;
-  const required = ['endTime', 'cutoffTime', 'minCapacity', 'category', 'note', 'cutoffResult', 'cutoffJudgedAt'];
+  const required = ['endTime', 'cutoffTime', 'minCapacity', 'note', 'cutoffResult', 'cutoffJudgedAt'];
   let lastCol = Math.max(sh.getLastColumn(), 1);
   const headers = sh.getRange(1, 1, 1, lastCol).getValues()[0];
   required.forEach(col => {
@@ -539,7 +539,6 @@ function createActivity(title, location, start, cap, note, opts) {
       cutoffTime,
       minCapacity: minCapN,
       capacity: capN,
-      category: String(opts.category || 'casual').trim() || 'casual',
       note: String(note || '').trim(),
       cutoffResult: '',
       cutoffJudgedAt: ''
@@ -572,9 +571,6 @@ function updateActivity(id, title, location, start, cap, note, opts) {
       act.minCapacity = minCapN;
     } else if (act.minCapacity > capN) {
       act.minCapacity = capN;
-    }
-    if (opts.category !== undefined) {
-      act.category = String(opts.category || '').trim() || 'casual';
     }
 
     if (title !== undefined && title !== null && String(title).trim() !== '') act.title = title;
@@ -734,8 +730,7 @@ function doPost(e) {
       case 'createActivity':   res = createActivity(body.title, body.location, body.start, body.capacity, body.note, {
         end: body.end,
         minCapacity: body.minCapacity,
-        cutoffTime: body.cutoffTime,
-        category: body.category
+        cutoffTime: body.cutoffTime
       }); break;
       case 'updateActivity': {
         const id = parsePosInt(body.id);
@@ -744,7 +739,6 @@ function doPost(e) {
           end: body.end,
           minCapacity: body.minCapacity,
           cutoffTime: body.cutoffTime,
-          category: body.category,
           forceAborted: Boolean(body.forceAborted)
         });
         break;

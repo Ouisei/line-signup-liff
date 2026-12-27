@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js?v=20261227i';
-import { toast } from './ui.js?v=20261227i';
-import { t } from './i18n.js?v=20261227i';
+import { CONFIG } from './config.js?v=20261227f';
+import { toast } from './ui.js?v=20261227f';
+import { t } from './i18n.js?v=20261227f';
 
 export async function liffAutoLogin() {
   if (!CONFIG.LIFF_ID || !window.liff) return { mode: 'fallback' };
@@ -22,11 +22,12 @@ export async function liffAutoLogin() {
 }
 
 export function ensureAdminAuth() {
-  sessionStorage.removeItem(CONFIG.ADMIN_AUTH_KEY);
+  if (sessionStorage.getItem(CONFIG.ADMIN_AUTH_KEY) === '1') return true;
   const pwd = prompt(t('admin.auth.prompt'));
   if (pwd !== CONFIG.ADMIN_PASSWORD) {
     toast(t('admin.auth.failedToast'), true);
     return false;
   }
+  sessionStorage.setItem(CONFIG.ADMIN_AUTH_KEY, '1');
   return true;
 }

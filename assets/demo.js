@@ -1,5 +1,5 @@
-import { CONFIG, state } from './config.js?v=20261227i';
-import { parse } from './format.js?v=20261227i';
+import { CONFIG, state } from './config.js?v=20261227f';
+import { parse } from './format.js?v=20261227f';
 
 export const DEMO_ENABLED_KEY = 'signup_bot_demo_enabled_v1';
 export const DEMO_DB_KEY = 'signup_bot_demo_db_v2';
@@ -363,7 +363,6 @@ export async function demoApi(action, payload = {}) {
       cutoffTime: payload.cutoffTime || '15:30',
       minCapacity: payload.minCapacity !== undefined && payload.minCapacity !== '' ? Number(payload.minCapacity) : 10,
       capacity: Number(payload.capacity) || 10,
-      category: payload.category || 'casual',
       note: payload.note || '',
       cutoffResult: '',
       cutoffJudgedAt: ''
@@ -388,7 +387,6 @@ export async function demoApi(action, payload = {}) {
       act.cutoffTime = payload.cutoffTime;
     }
     act.capacity = Number(payload.capacity) || act.capacity;
-    if (payload.category !== undefined) act.category = String(payload.category || '').trim() || 'casual';
     if (payload.note !== undefined) act.note = payload.note;
     if (payload.forceAborted === true) {
       act.cutoffResult = 'ABORTED';

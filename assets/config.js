@@ -2,7 +2,6 @@ export const CONFIG = {
   ADMIN_PASSWORD: 'admin',
   API_KEY: 'signup_bot_api_url',
   USER_KEY: 'signup_bot_current_user',
-  NAME_KEY: 'signup_bot_current_name',
   ADMIN_AUTH_KEY: 'adminAuth',
   LIFF_ID: '2013327202-nWirKp67',
   SEATED: ['RESERVED', 'CONFIRMED', 'PENDING_CONTACT'],
@@ -19,7 +18,7 @@ export const CONFIG = {
 export const state = {
   apiUrl: localStorage.getItem(CONFIG.API_KEY) || '',
   currentUser: localStorage.getItem(CONFIG.USER_KEY) || 'U1',
-  currentName: localStorage.getItem('signup_bot_current_name') || '',
+  currentName: '',
   authMode: 'manual',
   loadFailed: false,
   db: { acts: [], regs: [], bl: [], now: '' }
