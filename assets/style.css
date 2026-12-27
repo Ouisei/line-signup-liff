@@ -1754,25 +1754,6 @@ input.is-invalid, textarea.is-invalid{
   -webkit-overflow-scrolling:touch;
   padding-top:12px;
 }
-.admin-settings-sheet{
-  max-height:90dvh;
-  padding-bottom:calc(16px + env(safe-area-inset-bottom));
-  border-radius:28px;
-  background:var(--card-alt);
-  color:var(--cream);
-}
-.admin-source{
-  display:flex;
-  justify-content:space-between;
-  gap:10px;
-  padding:10px;
-  border:2px solid var(--ink);
-  border-radius:14px;
-  background:var(--cream);
-  color:var(--ink);
-  font-family:var(--font-mono);
-  font-size:11px;
-}
 body.sheet-open{
   overflow:hidden;
 }

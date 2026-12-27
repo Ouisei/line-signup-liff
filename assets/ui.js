@@ -1,7 +1,7 @@
-import { CONFIG, state } from './config.js?v=20261227g';
-import { parse, nowDate, escapeHtml } from './format.js?v=20261227g';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227g';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227g';
+import { CONFIG, state } from './config.js?v=20261227i';
+import { parse, nowDate, escapeHtml } from './format.js?v=20261227i';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227i';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227i';
 
 const ICON = {
   ball: `<svg class="icon" viewBox="0 0 24 24"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
@@ -240,9 +240,7 @@ export function renderHeader(pageName, headerOptions = {}){
       </div>`
     : '';
 
-  const adminEntry = sessionStorage.getItem(CONFIG.ADMIN_AUTH_KEY) === '1'
-    ? `<button type="button" class="admin-entry" data-admin-settings>🔒 ${escapeHtml(t('header.adminEntry'))}</button>`
-    : '';
+  const adminEntry = `<a class="admin-entry" href="admin.html">🔒 ${escapeHtml(t('header.adminEntry'))}</a>`;
   const brandPlain = t('nav.brandPlain');
   const brandName = brandPlain.replace(/\s*Bot$/, '');
   const brandBot = brandPlain.endsWith('Bot') ? '<em>Bot</em>' : '';
@@ -304,10 +302,6 @@ export function renderHeader(pageName, headerOptions = {}){
     localStorage.setItem('signup_bot_current_name', v);
     document.dispatchEvent(new CustomEvent('bot:userchange'));
     renderHeader(pageName, headerOptions);
-  });
-
-  host.querySelector('[data-admin-settings]')?.addEventListener('click', () => {
-    document.dispatchEvent(new CustomEvent('bot:adminsettings'));
   });
 
   host.querySelectorAll('[data-category]').forEach(btn => {

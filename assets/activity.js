@@ -1,5 +1,5 @@
-import { getActivityDatePart, nowDate, parse } from './format.js?v=20261227g';
-import { occupied } from './ui.js?v=20261227g';
+import { getActivityDatePart, nowDate, parse } from './format.js?v=20261227i';
+import { occupied } from './ui.js?v=20261227i';
 
 export const DEFAULT_MIN_CAPACITY = 10;
 export const DEFAULT_CUTOFF_TIME = '15:30';

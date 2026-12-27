@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227g">
+<link rel="stylesheet" href="assets/style.css?v=20261227i">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -53,20 +53,6 @@
           <button id="detailSheetClose" type="button" class="btn" aria-label="Close">×</button>
         </div>
 
-        <div id="adminSettingsSheet" class="sheet-backdrop" aria-hidden="true" inert>
-          <div class="sheet-panel admin-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="adminSettingsTitle">
-            <div class="detail-sheet-head">
-              <h3 id="adminSettingsTitle"></h3>
-              <button id="adminSettingsClose" type="button" class="btn" aria-label="Close">×</button>
-            </div>
-            <div class="admin-clock-grid">
-              <div><span>SERVER TIME</span><b id="userServerNow">—</b></div>
-              <div><span>DEMO TIME</span><b id="userDemoNow">—</b></div>
-            </div>
-            <div class="admin-source"><span>DATA SOURCE</span><b id="adminDataSource">—</b></div>
-            <a class="btn primary" href="admin.html#settings" style="width:100%;margin-top:12px;">OPEN ADMIN SETTINGS</a>
-          </div>
-        </div>
         <div id="detailSheetBody" class="detail-sheet-body"></div>
       </div>
     </div>
@@ -79,15 +65,14 @@ import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, initPage,
   getActivityCategory, getActivityCategoryLabel, getActivityCategoryFilter, updateHeaderCountdown
-} from './assets/app.js?v=20261227g';
-import { withLoading } from './assets/ui.js?v=20261227g';
-import { t } from './assets/i18n.js?v=20261227g';
+} from './assets/app.js?v=20261227i';
+import { withLoading } from './assets/ui.js?v=20261227i';
+import { t } from './assets/i18n.js?v=20261227i';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
-} from './assets/activity.js?v=20261227g';
-import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227g';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227g';
-import { isDemoEnabled } from './assets/demo.js?v=20261227g';
+} from './assets/activity.js?v=20261227i';
+import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227i';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227i';
 
 let PAST_EXPANDED = false;
 let emergencyResolvedPending = new Set();
@@ -194,8 +179,6 @@ function applyStaticTexts() {
   if (detailClose) detailClose.textContent = t('common.close');
   const detailTitle = document.getElementById('detailSheetTitle');
   if (detailTitle) detailTitle.textContent = t('detail.title');
-  const adminTitle = document.getElementById('adminSettingsTitle');
-  if (adminTitle) adminTitle.textContent = t('header.adminEntry');
   if (pendingCancelActId != null) updateCancelSheetText();
 }
 
@@ -363,30 +346,6 @@ function closeDetailSheet() {
       document.activeElement.blur();
     }
 
-    function openAdminSettingsSheet() {
-      const sheet = document.getElementById('adminSettingsSheet');
-      if (!sheet) return;
-      const now = state.db.now || '—';
-      const serverEl = document.getElementById('userServerNow');
-      const demoEl = document.getElementById('userDemoNow');
-      const sourceEl = document.getElementById('adminDataSource');
-      if (serverEl) serverEl.textContent = now;
-      if (demoEl) demoEl.textContent = now;
-      if (sourceEl) sourceEl.textContent = isDemoEnabled() ? 'DEMO' : (state.apiUrl ? 'GAS' : 'LOCAL');
-      sheet.inert = false;
-      sheet.setAttribute('aria-hidden', 'false');
-      sheet.classList.add('is-open');
-      document.body.classList.add('sheet-open');
-    }
-
-    function closeAdminSettingsSheet() {
-      const sheet = document.getElementById('adminSettingsSheet');
-      if (!sheet) return;
-      sheet.classList.remove('is-open');
-      sheet.inert = true;
-      sheet.setAttribute('aria-hidden', 'true');
-      if (!document.querySelector('.sheet-backdrop.is-open')) document.body.classList.remove('sheet-open');
-    }
   }
   lastDetailTrigger = null;
   sheet.classList.remove('is-open');
@@ -836,13 +795,8 @@ document.getElementById('detailSheetClose')?.addEventListener('click', closeDeta
 document.getElementById('detailSheet')?.addEventListener('click', e => {
   if (e.target.id === 'detailSheet') closeDetailSheet();
 });
-document.getElementById('adminSettingsClose')?.addEventListener('click', closeAdminSettingsSheet);
-document.getElementById('adminSettingsSheet')?.addEventListener('click', e => {
-  if (e.target.id === 'adminSettingsSheet') closeAdminSettingsSheet();
-});
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (document.getElementById('adminSettingsSheet')?.classList.contains('is-open')) closeAdminSettingsSheet();
   if (document.getElementById('detailSheet')?.classList.contains('is-open')) closeDetailSheet();
   if (document.getElementById('rosterSheet')?.classList.contains('is-open')) closeRosterSheet();
   if (document.getElementById('cancelSheet')?.classList.contains('is-open')) closeCancelSheet();
@@ -858,9 +812,6 @@ document.addEventListener('bot:langchange', () => {
 });
 document.addEventListener('bot:categorychange', () => {
   if (pageReady) renderUser();
-});
-document.addEventListener('bot:adminsettings', () => {
-  openAdminSettingsSheet();
 });
 
 initPage('user', async () => {
