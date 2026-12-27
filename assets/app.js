@@ -1,10 +1,10 @@
-import { CONFIG, state } from './config.js';
-import { parse, nowDate, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart } from './format.js';
-import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml, renderHeader } from './ui.js';
-import { liffAutoLogin, ensureAdminAuth } from './auth.js';
-import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js';
-import { isDemoEnabled, demoApi } from './demo.js';
-import { t } from './i18n.js';
+import { CONFIG, state } from './config.js?v=20261227';
+import { parse, nowDate, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart } from './format.js?v=20261227';
+import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml, renderHeader } from './ui.js?v=20261227';
+import { liffAutoLogin, ensureAdminAuth } from './auth.js?v=20261227';
+import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js?v=20261227';
+import { isDemoEnabled, demoApi } from './demo.js?v=20261227';
+import { t } from './i18n.js?v=20261227';
 
 export const ACTIVE = CONFIG.ACTIVE;
 

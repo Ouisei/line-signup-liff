@@ -14,6 +14,7 @@
   --yellow:#FFD43B;
   --yellow-bg:#FFF3B0;
   --yellow-soft:#FFF1A8;
+  --lemon:#FFE600;
   --orange:#FF5C1A;
   --orange-hover:#FF7A2E;
   --orange-press:#E64A0E;
@@ -907,6 +908,45 @@ h2::before{
   touch-action:manipulation;
   transition:background-color 140ms ease-out;
 }
+.roster-box,
+.roster-box summary,
+.roster-box button,
+.roster-box a{
+  color:var(--ink) !important;
+  -webkit-text-fill-color:var(--ink);
+  -webkit-appearance:none;
+  appearance:none;
+  text-decoration:none;
+  -webkit-tap-highlight-color:transparent;
+  background:transparent;
+  border:none;
+  font:inherit;
+  cursor:pointer;
+}
+.roster-box summary{
+  list-style:none;
+}
+.roster-box summary::-webkit-details-marker{
+  display:none;
+}
+.roster-box .arrow,
+.roster-box span{
+  color:var(--ink);
+  -webkit-text-fill-color:var(--ink);
+}
+.roster-box{
+  background:var(--cream);
+  border:2.5px dashed var(--ink);
+  border-radius:var(--radius-panel);
+  box-shadow:0 3px 0 var(--ink);
+  padding:10px 12px;
+}
+.roster-box .roster-toggle{
+  width:100%;
+  padding:0;
+  box-shadow:none;
+  border-radius:0;
+}
 .roster-toggle:active{
   background:var(--gray);
 }
@@ -958,9 +998,21 @@ h2::before{
   color:var(--ink);
   box-shadow:0 4px 0 var(--ink);
 }
+.btn-join{
+  background:var(--orange);
+  color:var(--ink);
+  border:var(--border-w) solid var(--ink);
+  transition:background-color .12s, transform .12s, box-shadow .12s;
+}
 .btn.primary:active{
   background:var(--orange-press);
   box-shadow:0 1px 0 var(--ink);
+}
+.btn-join:active{
+  background:var(--lemon);
+  color:var(--ink);
+  transform:translate(2px,2px);
+  box-shadow:none;
 }
 .btn.primary[disabled]{
   background:var(--lime);
@@ -1357,8 +1409,11 @@ h2,
     transform:translate(-1px,-1px);
     box-shadow:0 5px 0 var(--ink);
   }
-  .btn.primary:hover{
-    background:var(--lime);
+  .btn-join:hover{
+    background:var(--lemon);
+    color:var(--ink);
+    transform:translate(-1px,-1px);
+    box-shadow:0 5px 0 var(--ink);
   }
   .unreachable-toggle:hover{
     transform:translate(-1px,-1px);
