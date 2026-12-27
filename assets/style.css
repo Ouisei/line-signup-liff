@@ -412,14 +412,14 @@ main.wrap{
   border:var(--b);
   border-radius:var(--radius-card);
   box-shadow:0 6px 0 var(--ink);
-  padding:16px 14px 14px;
+  padding:16px 14px 24px;
   margin-bottom:16px;
   overflow-wrap:anywhere;
   transition:transform 180ms ease-out, box-shadow 180ms ease-out;
 }
 .card:not(.is-emergency):not(.is-past){
   background:var(--lime);
-  box-shadow:0 6px 0 var(--ink);
+  box-shadow:0 6px 0 var(--focus);
 }
 .card.is-past{ opacity:.72; }
 .card h3{ font-size:18px; margin:0 0 10px; line-height:1.35; font-weight:900; letter-spacing:-.02em; }
@@ -433,7 +433,7 @@ h2{
   background:var(--lime);
   border:var(--b);
   border-radius:var(--radius-pill);
-  box-shadow:3px 3px 0 var(--ink),6px 6px 0 var(--red);
+  box-shadow:0 4px 0 var(--focus);
   padding:4px 14px;
   margin:14px 0 12px;
   transform:none;
@@ -1140,7 +1140,7 @@ textarea{
 .btn.danger{ background:var(--red); color:#fff; }
 .btn.danger{ color:#fff !important; }
 .btn-cancel{
-  background:var(--red-soft);
+  background:var(--cream);
   color:var(--red-deep);
   border:var(--border-w) solid var(--red);
   box-shadow:0 4px 0 var(--ink);
@@ -1153,7 +1153,7 @@ textarea{
   box-shadow:none;
 }
 .card.is-emergency .btn-cancel{
-  background:var(--red-soft);
+  background:var(--cream);
   color:var(--red-deep);
   border-color:var(--red);
   box-shadow:0 4px 0 var(--ink);
@@ -1186,6 +1186,7 @@ textarea{
   display:flex;
   gap:10px;
   align-items:stretch;
+  padding:0 2px 4px;
 }
 .btn-join{
   flex:1;
@@ -1563,7 +1564,7 @@ h2,
   }
   .card:not(.is-past):not(.is-reordering):hover{
     transform:translate(-2px,-2px);
-    box-shadow:0 7px 0 var(--ink);
+    box-shadow:0 7px 0 var(--focus);
   }
   .card.is-emergency:not(.is-past):not(.is-reordering):hover{
     box-shadow:0 7px 0 var(--red);

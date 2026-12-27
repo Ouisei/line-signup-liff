@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js?v=20261227e';
-import { toast } from './ui.js?v=20261227e';
-import { t } from './i18n.js?v=20261227e';
+import { CONFIG } from './config.js?v=20261227f';
+import { toast } from './ui.js?v=20261227f';
+import { t } from './i18n.js?v=20261227f';
 
 export async function liffAutoLogin() {
   if (!CONFIG.LIFF_ID || !window.liff) return { mode: 'fallback' };
