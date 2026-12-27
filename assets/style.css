@@ -138,6 +138,16 @@ main.wrap{
   line-height:1.1;
   overflow-wrap:anywhere;
 }
+.my-status{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 8px;
+}
+.my-status .badge{
+  flex-shrink:0;
+  white-space:nowrap;
+}
 .brand,
 .card h3,
 .card-title-row h3{
@@ -207,6 +217,16 @@ main.wrap{
 }
 .pill .icon{ width:13px; height:13px; stroke-width:2.2; }
 .pill-orange{ background:var(--ink); color:var(--paper); }
+.sub-badges a.pill-orange{
+  background:var(--ink) !important;
+  color:var(--lime) !important;
+  -webkit-text-fill-color:var(--lime);
+}
+.sub-badges a.pill:not(.pill-orange):not(.pill-yellow){
+  background:var(--cream);
+  color:var(--ink);
+  -webkit-text-fill-color:var(--ink);
+}
 .pill-yellow{ background:var(--yellow); color:var(--ink); }
 .pill-open{
   background:var(--cream);
@@ -722,9 +742,9 @@ h2::before{
 .progress-fill{
   height:100%;
   width:0%;
-  border-right:0;
+  border-right:2px solid var(--ink);
   transition:width 180ms ease-out;
-  background:var(--lime);
+  background:var(--orange);
   border-radius:var(--radius-pill);
 }
 .progress-fill.is-empty{
@@ -732,7 +752,7 @@ h2::before{
   border-right:0;
 }
 .progress-fill.is-full{
-  background:var(--lime);
+  background:var(--orange);
 }
 .progress-fill.is-waitlist{
   background:var(--orange);
@@ -1087,6 +1107,30 @@ textarea{
 }
 .btn.danger{ background:var(--red); color:#fff; }
 .btn.danger{ color:#fff !important; }
+.btn-cancel{
+  background:var(--red);
+  color:var(--ink);
+  border:var(--border-w) solid var(--ink);
+  box-shadow:0 4px 0 var(--ink);
+  min-height:48px;
+}
+.btn-cancel:active{
+  background:var(--red-deep);
+  color:var(--cream);
+  transform:translate(2px,2px);
+  box-shadow:none;
+}
+.card.is-emergency .btn-cancel{
+  background:var(--red-soft);
+  color:var(--red-deep);
+  border-color:var(--red);
+  box-shadow:0 4px 0 var(--ink);
+}
+.card.is-emergency .btn-cancel:active{
+  background:var(--cream);
+  color:var(--red-deep);
+  box-shadow:none;
+}
 .btn.ok{ background:var(--lime); color:var(--ink); }
 .btn-copy{ background:var(--panel); color:var(--ink); }
 .btn-status-locked{ background:var(--gray); color:var(--muted) !important; cursor:not-allowed; box-shadow:none; }
@@ -1497,6 +1541,18 @@ h2,
   }
   .btn:hover{
     transform:translate(-1px,-1px);
+    box-shadow:0 5px 0 var(--ink);
+  }
+  .btn-cancel:hover{
+    background:var(--red-deep);
+    color:var(--cream);
+    transform:translate(-1px,-1px);
+    box-shadow:0 5px 0 var(--ink);
+  }
+  .card.is-emergency .btn-cancel:hover{
+    background:var(--cream);
+    color:var(--red-deep);
+    border-color:var(--red);
     box-shadow:0 5px 0 var(--ink);
   }
   .btn-join:hover{

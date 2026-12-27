@@ -277,8 +277,8 @@ const ja = {
   'status.short.RESERVED': '予約枠',
   'status.short.CONFIRMED': '確定',
   'status.short.PENDING_CONTACT': '確認待ち',
-  'status.short.WAITLIST': '待機',
-  'status.short.WAITLIST_POS': '待機#{pos}',
+  'status.short.WAITLIST': 'キャンセル待ち',
+  'status.short.WAITLIST_POS': 'キャンセル待ち#{pos}',
 
   'phase.OPEN': '受付中',
   'phase.DEADLINE': '締切',
