@@ -825,12 +825,30 @@ h2::before{
   font:inherit;
   font-size:12px;
   font-weight:900;
-  background:var(--white);
+  background:var(--cream);
   color:var(--ink);
-  border:var(--b2);
+  border:2px solid var(--ink);
+  border-radius:999px;
   box-shadow:none;
-  padding:3px 8px;
+  padding:3px 10px;
   cursor:pointer;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.chip.is-me[data-status="CONFIRMED"]{
+  background:var(--green-bg);
+  color:var(--green-text);
+  border-color:var(--green);
+}
+.chip.is-me[data-status="PENDING_CONTACT"]{
+  background:var(--yellow-soft);
+  color:var(--ink);
+  border-color:var(--yellow);
+}
+.chip.is-me[data-status="WAITLIST"]{
+  background:var(--lavender-soft);
+  color:var(--ink);
+  border-color:var(--ink-soft);
 }
 
 /* ---------- 报名者列表：2 列紧凑网格 ---------- */
@@ -1088,11 +1106,25 @@ textarea{
   border:var(--border-w) solid var(--ink);
   transition:background-color .12s, transform .12s, box-shadow .12s;
 }
+.btn-confirm{
+  background:var(--orange);
+  color:var(--ink);
+  border:var(--border-w) solid var(--ink);
+  box-shadow:0 4px 0 var(--ink);
+  min-height:48px;
+  transition:background-color .12s, transform .12s, box-shadow .12s;
+}
 .btn.primary:active{
   background:var(--orange-press);
   box-shadow:0 1px 0 var(--ink);
 }
 .btn-join:active{
+  background:var(--lemon);
+  color:var(--ink);
+  transform:translate(2px,2px);
+  box-shadow:none;
+}
+.btn-confirm:active{
   background:var(--lemon);
   color:var(--ink);
   transform:translate(2px,2px);
@@ -1108,9 +1140,9 @@ textarea{
 .btn.danger{ background:var(--red); color:#fff; }
 .btn.danger{ color:#fff !important; }
 .btn-cancel{
-  background:var(--red);
-  color:var(--ink);
-  border:var(--border-w) solid var(--ink);
+  background:var(--red-soft);
+  color:var(--red-deep);
+  border:var(--border-w) solid var(--red);
   box-shadow:0 4px 0 var(--ink);
   min-height:48px;
 }
@@ -1127,8 +1159,8 @@ textarea{
   box-shadow:0 4px 0 var(--ink);
 }
 .card.is-emergency .btn-cancel:active{
-  background:var(--cream);
-  color:var(--red-deep);
+  background:var(--red-deep);
+  color:var(--cream);
   box-shadow:none;
 }
 .btn.ok{ background:var(--lime); color:var(--ink); }
@@ -1550,12 +1582,18 @@ h2,
     box-shadow:0 5px 0 var(--ink);
   }
   .card.is-emergency .btn-cancel:hover{
-    background:var(--cream);
-    color:var(--red-deep);
-    border-color:var(--red);
+    background:var(--red-deep);
+    color:var(--cream);
+    border-color:var(--ink);
     box-shadow:0 5px 0 var(--ink);
   }
   .btn-join:hover{
+    background:var(--lemon);
+    color:var(--ink);
+    transform:translate(-1px,-1px);
+    box-shadow:0 5px 0 var(--ink);
+  }
+  .btn-confirm:hover{
     background:var(--lemon);
     color:var(--ink);
     transform:translate(-1px,-1px);

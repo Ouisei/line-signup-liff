@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227d">
+<link rel="stylesheet" href="assets/style.css?v=20261227e">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -53,14 +53,14 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, initPage
-} from './assets/app.js?v=20261227d';
-import { withLoading } from './assets/ui.js?v=20261227d';
-import { t } from './assets/i18n.js?v=20261227d';
+} from './assets/app.js?v=20261227e';
+import { withLoading } from './assets/ui.js?v=20261227e';
+import { t } from './assets/i18n.js?v=20261227e';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
-} from './assets/activity.js?v=20261227d';
-import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227d';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227d';
+} from './assets/activity.js?v=20261227e';
+import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227e';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227e';
 
 let PAST_EXPANDED = false;
 let emergencyResolvedPending = new Set();
@@ -184,6 +184,7 @@ function renderMyStatusBar(upcoming, uid) {
     const suffix = phase === 'ABORTED' ? t('user.abortedSuffix') : '';
     mine.push({
       actId: act.id,
+      status: reg.status,
       text: `${getActivityDatePart(act)} ${labelMap[reg.status] || reg.status}${suffix}`
     });
   });
@@ -198,7 +199,7 @@ function renderMyStatusBar(upcoming, uid) {
   return `<div class="my-status-sticky my-status">
     <span class="my-status-dot"></span>
     <span>${escapeHtml(t('user.myStatusLabel'))}</span>
-    ${mine.map(m => `<button type="button" class="chip is-me badge" data-jump-act="${m.actId}">${escapeHtml(m.text)}</button>`).join('')}
+    ${mine.map(m => `<button type="button" class="chip is-me badge" data-status="${m.status}" data-jump-act="${m.actId}">${escapeHtml(m.text)}</button>`).join('')}
   </div>`;
 }
 
@@ -323,7 +324,7 @@ function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   } else {
     const btns = [];
     if (status === 'PENDING_CONTACT') {
-      btns.push(`<button style="flex:1;" class="btn ok" data-action="confirm" data-act="${act.id}" type="button">${escapeHtml(t('user.btnConfirm'))}</button>`);
+      btns.push(`<button style="flex:1;" class="btn primary btn-confirm" data-action="confirm" data-act="${act.id}" type="button">${escapeHtml(t('user.btnConfirm'))}</button>`);
     }
     btns.push(`<button style="flex:1;" class="btn btn-cancel" data-open-cancel="${act.id}" type="button">${escapeHtml(t('user.btnCancel'))}</button>`);
     actionHtml = btns.join('');
