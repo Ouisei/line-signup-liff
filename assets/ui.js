@@ -15,10 +15,16 @@ let countdownTimer = null;
 
 export function getActivityCategory(act) {
   const raw = String(act?.category || act?.specialDay || act?.title || '').trim().toLowerCase();
-  if (raw.includes('halloween') || raw.includes('万圣') || raw.includes('ハロウィン')) return 'halloween';
-  if (raw.includes('christmas') || raw.includes('圣诞') || raw.includes('クリスマス')) return 'christmas';
-  if (raw.includes('basketball') || raw.includes('篮球') || raw.includes('バスケ')) return 'basketball';
+  if (raw === 'casual' || raw.includes('casual') || raw.includes('娱乐篮球') || raw.includes('娯楽バスケ')) return 'casual';
+  if (raw === 'class' || raw.includes('basketball class') || raw.includes('篮球教室') || raw.includes('バスケ教室')) return 'class';
+  if (raw === 'game' || raw.includes('practice game') || raw.includes('练习比赛') || raw.includes('練習試合')) return 'game';
   return 'other';
+}
+
+export function getActivityCategoryLabel(act) {
+  const raw = String(act?.category || '').trim();
+  if (['casual', 'class', 'game'].includes(raw)) return t(`category.${raw}`);
+  return raw || t('category.other');
 }
 
 export function getActivityCategoryFilter() {
@@ -26,7 +32,7 @@ export function getActivityCategoryFilter() {
 }
 
 export function setActivityCategory(category) {
-  activeCategory = ['all', 'basketball', 'halloween', 'christmas', 'other'].includes(category)
+  activeCategory = ['all', 'casual', 'class', 'game', 'other'].includes(category)
     ? category
     : 'all';
   return activeCategory;
@@ -214,31 +220,43 @@ export function renderHeader(pageName, headerOptions = {}){
       </div>`
     : '';
 
+  const counts = { all: 0, casual: 0, class: 0, game: 0, other: 0 };
+  (state.db?.acts || []).forEach(act => {
+    counts.all += 1;
+    counts[getActivityCategory(act)] += 1;
+  });
   const categoryLabels = [
-    ['all', t('category.all')],
-    ['basketball', t('category.basketball')],
-    ['halloween', t('category.halloween')],
-    ['christmas', t('category.christmas')],
-    ['other', t('category.other')]
+    ['all', t('category.all'), counts.all],
+    ['casual', t('category.casual'), counts.casual],
+    ['class', t('category.class'), counts.class],
+    ['game', t('category.game'), counts.game],
+    ['other', t('category.other'), counts.other]
   ];
   const categoryStrip = opts.showCategoryFilter
     ? `<div class="category-strip" aria-label="${escapeHtml(t('category.label'))}">
-        ${categoryLabels.map(([key, label]) =>
-          `<button type="button" class="category-chip ${activeCategory === key ? 'is-active' : ''}" data-category="${key}">${escapeHtml(label)}</button>`
+        ${categoryLabels.map(([key, label, count]) =>
+          `<button type="button" class="category-chip ${activeCategory === key ? 'is-active' : ''}" data-category="${key}">${escapeHtml(label)} <span>${count}</span></button>`
         ).join('')}
       </div>`
     : '';
 
   const adminEntry = sessionStorage.getItem(CONFIG.ADMIN_AUTH_KEY) === '1'
-    ? `<a class="admin-entry" href="admin.html">🔒 ${escapeHtml(t('header.adminEntry'))}</a>`
+    ? `<button type="button" class="admin-entry" data-admin-settings>🔒 ${escapeHtml(t('header.adminEntry'))}</button>`
     : '';
+  const brandPlain = t('nav.brandPlain');
+  const brandName = brandPlain.replace(/\s*Bot$/, '');
+  const brandBot = brandPlain.endsWith('Bot') ? '<em>Bot</em>' : '';
 
-  host.innerHTML = `<header class="top-card">
+  host.innerHTML = `<div class="hero-shell">
+    <span class="hero-backplate" aria-hidden="true"></span>
+    <header class="top-card">
+    <span class="hero-grid" aria-hidden="true"></span>
+    <span class="street-tape">STREET // LIVE</span>
     <div class="top-row">
       <div>
         <div class="brand">
           <span class="ball" aria-hidden="true">${ICON.ball}</span>
-          <span>${escapeHtml(t('nav.brandPlain'))}</span>
+          <span>${escapeHtml(brandName)} ${brandBot}</span>
         </div>
       </div>
       <div class="top-controls">
@@ -264,7 +282,8 @@ export function renderHeader(pageName, headerOptions = {}){
 
     ${categoryStrip}
     ${modeBar}
-  </header>`;
+  </header>
+  </div>`;
 
   host.querySelector('#btnLangSwitch')?.addEventListener('click', () => {
     setLang(nextLang);
@@ -285,6 +304,10 @@ export function renderHeader(pageName, headerOptions = {}){
     localStorage.setItem('signup_bot_current_name', v);
     document.dispatchEvent(new CustomEvent('bot:userchange'));
     renderHeader(pageName, headerOptions);
+  });
+
+  host.querySelector('[data-admin-settings]')?.addEventListener('click', () => {
+    document.dispatchEvent(new CustomEvent('bot:adminsettings'));
   });
 
   host.querySelectorAll('[data-category]').forEach(btn => {

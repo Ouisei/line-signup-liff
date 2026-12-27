@@ -363,6 +363,7 @@ export async function demoApi(action, payload = {}) {
       cutoffTime: payload.cutoffTime || '15:30',
       minCapacity: payload.minCapacity !== undefined && payload.minCapacity !== '' ? Number(payload.minCapacity) : 10,
       capacity: Number(payload.capacity) || 10,
+      category: payload.category || 'casual',
       note: payload.note || '',
       cutoffResult: '',
       cutoffJudgedAt: ''
@@ -387,6 +388,7 @@ export async function demoApi(action, payload = {}) {
       act.cutoffTime = payload.cutoffTime;
     }
     act.capacity = Number(payload.capacity) || act.capacity;
+    if (payload.category !== undefined) act.category = String(payload.category || '').trim() || 'casual';
     if (payload.note !== undefined) act.note = payload.note;
     if (payload.forceAborted === true) {
       act.cutoffResult = 'ABORTED';
