@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227m">
+<link rel="stylesheet" href="assets/style.css?v=20261227l">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -45,16 +45,6 @@
       <h3 id="rosterSheetTitle" style="margin:0;font-size:16px;"></h3>
       <button id="rosterSheetClose" type="button" class="btn" style="min-height:36px;padding:6px 10px;font-size:12px;"></button>
     </div>
-
-    <div id="detailSheet" class="sheet-backdrop detail-sheet-backdrop" aria-hidden="true" inert>
-      <div class="sheet-panel detail-sheet" role="dialog" aria-modal="true" aria-labelledby="detailSheetTitle">
-        <div class="detail-sheet-head">
-          <h3 id="detailSheetTitle"></h3>
-          <button id="detailSheetClose" type="button" class="btn" aria-label="Close">×</button>
-        </div>
-        <div id="detailSheetBody" class="detail-sheet-body"></div>
-      </div>
-    </div>
     <div id="rosterSheetBody" class="roster-sheet-body"></div>
   </div>
 </div>
@@ -63,14 +53,14 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, initPage
-} from './assets/app.js?v=20261227m';
-import { withLoading } from './assets/ui.js?v=20261227m';
-import { t } from './assets/i18n.js?v=20261227m';
+} from './assets/app.js?v=20261227l';
+import { withLoading } from './assets/ui.js?v=20261227l';
+import { t } from './assets/i18n.js?v=20261227l';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
-} from './assets/activity.js?v=20261227m';
-import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227m';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227m';
+} from './assets/activity.js?v=20261227l';
+import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227l';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227l';
 
 let PAST_EXPANDED = false;
 let emergencyResolvedPending = new Set();
@@ -79,8 +69,6 @@ let pendingCancelActId = null;
 let lastCancelTrigger = null;
 let activeRosterActId = null;
 let lastRosterTrigger = null;
-let activeDetailActId = null;
-let lastDetailTrigger = null;
 let pageReady = false;
 
 function formatCardTitleWithoutMinCap(act) {
@@ -90,20 +78,6 @@ function formatCardTitleWithoutMinCap(act) {
 
 function normalizeLocationNumbering(raw) {
   return raw.replace(/([^\s\d])(\d+)(?=\s*(?:定員|定员|Capacity))/g, '$1 #$2');
-}
-
-function getActivityCategory(act) {
-  const raw = String(act?.category || act?.specialDay || act?.title || '').trim().toLowerCase();
-  if (raw.includes('casual') || raw.includes('娱乐篮球') || raw.includes('娯楽バスケ')) return 'casual';
-  if (raw.includes('class') || raw.includes('篮球教室') || raw.includes('バスケ教室')) return 'class';
-  if (raw.includes('game') || raw.includes('练习比赛') || raw.includes('練習試合')) return 'game';
-  return 'other';
-}
-
-function formatCardTitleHtml(act) {
-  const escaped = escapeHtml(formatCardTitleWithoutMinCap(act));
-  return escaped.replace(/(定員\d+名|定员\d+名|Capacity\s*\d+)/g,
-    '<span class="title-capacity">$1</span>');
 }
 
 function normalizePresetNote(note) {
@@ -181,10 +155,6 @@ function applyStaticTexts() {
   if (confirmEl) confirmEl.textContent = t('user.cancelSheet.confirm');
   const rosterClose = document.getElementById('rosterSheetClose');
   if (rosterClose) rosterClose.textContent = t('common.close');
-  const detailClose = document.getElementById('detailSheetClose');
-  if (detailClose) detailClose.textContent = t('common.close');
-  const detailTitle = document.getElementById('detailSheetTitle');
-  if (detailTitle) detailTitle.textContent = t('detail.title');
   if (pendingCancelActId != null) updateCancelSheetText();
 }
 
@@ -318,153 +288,7 @@ function closeRosterSheet() {
   sheet.setAttribute('aria-hidden', 'true');
 }
 
-function openDetailSheet(actId, triggerEl = null) {
-  const act = state.db.acts.find(a => a.id === actId);
-  if (!act) return;
-  const phase = getActivityPhase(act);
-  const isPast = phase === 'ENDED' || phase === 'ABORTED';
-  const uid = state.currentUser;
-  const cache = readNotesCache();
-  const sheet = document.getElementById('detailSheet');
-  const body = document.getElementById('detailSheetBody');
-  const title = document.getElementById('detailSheetTitle');
-  activeDetailActId = actId;
-  lastDetailTrigger = triggerEl || document.activeElement;
-  if (title) title.textContent = t('detail.title');
-  if (body) {
-    body.innerHTML = renderActivityDetails(act, uid, cache, phase, isPast, 1, 'detail');
-    bindActivityActionEvents(body);
-  }
-  sheet.inert = false;
-  sheet.setAttribute('aria-hidden', 'false');
-  sheet.classList.add('is-open');
-  document.body.classList.add('sheet-open');
-}
-
-function closeDetailSheet() {
-  activeDetailActId = null;
-  const sheet = document.getElementById('detailSheet');
-  if (!sheet) return;
-  if (sheet.contains(document.activeElement)) {
-    if (lastDetailTrigger && document.contains(lastDetailTrigger)) {
-      lastDetailTrigger.focus({ preventScroll: true });
-    } else {
-      document.activeElement.blur();
-    }
-  }
-  lastDetailTrigger = null;
-  sheet.classList.remove('is-open');
-  sheet.inert = true;
-  sheet.setAttribute('aria-hidden', 'true');
-  if (!document.querySelector('.sheet-backdrop.is-open')) document.body.classList.remove('sheet-open');
-}
-
-async function handleJoinButton(btn) {
-  if (btn.disabled) return;
-  const actId = Number(btn.dataset.join);
-  const act = state.db.acts.find(a => a.id === actId);
-  if (act && getActivityPhase(act) === 'ABORTED') {
-    toast(t('user.abortedToast'), true);
-    return;
-  }
-  btn.disabled = true;
-  try {
-    await withLoading(async () => {
-      const checkbox = btn.closest('.event-card')?.querySelector('.unreachable-toggle input');
-      const kind = checkbox?.checked ? 'UNREACHABLE' : 'NORMAL';
-      const r = await api('signup', {
-        actId,
-        uid: state.currentUser,
-        name: state.currentName || state.currentUser,
-        kind
-      });
-      toast(r.msg, !r.ok);
-      if (r.ok) {
-        await syncAfterWrite(r);
-        await renderUser();
-        closeDetailSheet();
-        if (activeRosterActId === actId) openRosterSheet(actId);
-      }
-    }, t('user.loadingSignup'));
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-async function handleConfirmButton(btn) {
-  if (btn.disabled) return;
-  const actId = Number(btn.dataset.act);
-  const act = state.db.acts.find(a => a.id === actId);
-  if (btn.dataset.action === 'confirm' && act && getActivityPhase(act) === 'ABORTED') {
-    toast(t('user.confirmAbortedToast'), true);
-    return;
-  }
-  btn.disabled = true;
-  try {
-    await withLoading(async () => {
-      const r = await api(btn.dataset.action, { actId, uid: state.currentUser });
-      toast(r.msg, !r.ok);
-      if (r.ok) {
-        await syncAfterWrite(r);
-        await renderUser();
-        closeDetailSheet();
-        if (activeRosterActId === actId) openRosterSheet(actId);
-      }
-    }, t('user.loadingConfirm'));
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-function bindActivityActionEvents(root) {
-  root.querySelectorAll('[data-open-roster]').forEach(btn => {
-    btn.addEventListener('click', () => openRosterSheet(Number(btn.dataset.openRoster), btn));
-  });
-  root.querySelectorAll('[data-join]').forEach(btn => {
-    btn.addEventListener('click', () => handleJoinButton(btn));
-  });
-  root.querySelectorAll('[data-open-cancel]').forEach(btn => {
-    btn.addEventListener('click', () => openCancelSheet(Number(btn.dataset.openCancel), btn));
-  });
-  root.querySelectorAll('[data-action]').forEach(btn => {
-    btn.addEventListener('click', () => handleConfirmButton(btn));
-  });
-}
-
-function renderActivitySummary(act, phase, cardIdx = 1) {
-  const formedUnderMin = isEmergencyAct(act);
-  const category = getActivityCategory(act);
-  const categoryLabel = t(`category.${category}`);
-  const indexSticker = `#${String(cardIdx).padStart(2, '0')}`;
-  const statusLabel = formedUnderMin
-    ? t('user.recruitingStatus')
-    : phase === 'ABORTED'
-      ? t('phase.ABORTED')
-      : phase === 'ENDED'
-        ? t('phase.ENDED')
-        : t('phase.OPEN');
-  const emergencySticker = formedUnderMin
-    ? `<span class="emergency-sticker">! ${escapeHtml(t('user.recoveryHint', { gap: Math.max(0, getActivityMinCapacity(act) - occupied(act.id)) }))}</span>`
-    : '';
-
-  return `<button type="button" class="summary-card ${formedUnderMin ? 'is-emergency' : ''}" data-open-detail="${act.id}" data-act-id="${act.id}" aria-label="${escapeHtml(t('detail.open'))}">
-    ${formedUnderMin ? '<span class="summary-pin" aria-hidden="true"></span>' : ''}
-    <span class="summary-watermark">${indexSticker} · BALL</span>
-    <span class="summary-top">
-      <span class="summary-id-row">
-        <span class="index-sticker">${indexSticker}</span>
-        <span class="${formedUnderMin ? 'emergency-label' : 'phase-code'}">${formedUnderMin ? 'EMERGENCY' : 'OPEN'}</span>
-        <span class="category-tag">${escapeHtml(categoryLabel)}</span>
-      </span>
-      <span class="summary-status ${formedUnderMin ? 'is-emergency' : ''}">${escapeHtml(statusLabel)}</span>
-    </span>
-    <span class="summary-title">${formatCardTitleHtml(act)}</span>
-    ${emergencySticker}
-    <span class="summary-detail">${escapeHtml(t('detail.open'))} <span aria-hidden="true">▸</span></span>
-  </button>`;
-}
-
-function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPrefix = 'act') {
+function renderActivityCard(act, uid, cache, phase, isPast, cardIdx = 1) {
   const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid);
   const status = reg ? reg.status : null;
   const active = status && CONFIG.ACTIVE.includes(status);
@@ -475,7 +299,6 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
   );
 
   const formedUnderMin = isEmergencyAct(act);
-  const categoryLabel = t(`category.${getActivityCategory(act)}`);
   const minCap = getActivityMinCapacity(act);
   const occNow = occupied(act.id);
   const maxCap = Number(act.capacity || 0);
@@ -493,7 +316,7 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
       actionHtml = `
         <button class="btn primary btn-join" data-join="${act.id}" type="button">${escapeHtml(t('user.btnJoin'))}</button>
         <label class="unreachable-toggle btn-unreach">
-          <input type="checkbox" id="${idPrefix}_unreachable_${act.id}">
+          <input type="checkbox" id="unreachable_${act.id}">
           <span>${escapeHtml(t('user.unreachable'))}</span>
         </label>
       `;
@@ -582,7 +405,7 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
   const indexSticker = `#${String(cardIdx).padStart(2, '0')}`;
   const indexAltCls = cardIdx % 2 === 0 ? ' is-alt' : '';
 
-  return `<div id="${idPrefix}_${act.id}" class="card event-card ${isPast ? 'is-past' : ''} ${formedUnderMin ? 'is-emergency emergency' : ''}" data-act-id="${act.id}">
+  return `<div id="act_${act.id}" class="card event-card ${isPast ? 'is-past' : ''} ${formedUnderMin ? 'is-emergency emergency' : ''}" data-act-id="${act.id}">
     ${formedUnderMin ? `<span class="emergency-pin" aria-hidden="true"><span class="pin-head"></span><span class="pin-needle"></span></span><span class="emergency-warning-bar" aria-hidden="true"></span>` : ''}
     <div class="card-head-mobile">
       <div class="card-title-row">
@@ -591,7 +414,6 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
             <span class="index-sticker${indexAltCls}">${indexSticker}</span>
             ${formedUnderMin ? '<span class="emergency-label">EMERGENCY</span>' : ''}
             ${formedUnderMin ? '' : `<span class="phase-code">${escapeHtml(phase)}</span>`}
-            <span class="category-tag">${escapeHtml(categoryLabel)}</span>
           </div>
           <h3 class="card-title">${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
         </div>
@@ -679,7 +501,7 @@ async function renderUser() {
   const currentEmergencyActIds = new Set(
     upcoming.filter(({ act }) => isEmergencyAct(act)).map(({ act }) => String(act.id))
   );
-  const previousEmergencyCards = [...app.querySelectorAll('.summary-card.is-emergency')];
+  const previousEmergencyCards = [...app.querySelectorAll('.card.is-emergency')];
   const previousEmergencyActIds = new Set(
     previousEmergencyCards.map(card => card.dataset.actId)
   );
@@ -705,7 +527,7 @@ async function renderUser() {
 
   const pinAnimations = previousEmergencyCards
     .filter(card => resolvedEmergencyActIds.includes(card.dataset.actId))
-    .map(card => card.querySelector('.summary-pin'))
+    .map(card => card.querySelector('.emergency-pin'))
     .filter(Boolean)
     .map(pin => pin.animate(
       [{ opacity: 1 }, { opacity: 0 }],
@@ -721,7 +543,7 @@ async function renderUser() {
     html += `<p class="empty">${escapeHtml(t('user.emptyUpcoming'))}</p>`;
   } else {
     upcoming.forEach(({ act, phase }, idx) => {
-      html += renderActivitySummary(act, phase, idx + 1);
+      html += renderActivityCard(act, uid, cache, phase, false, idx + 1);
     });
   }
 
@@ -732,7 +554,7 @@ async function renderUser() {
         <span class="arrow">▼</span>
       </button>
       <div id="pastActivitiesWrap" style="display:${PAST_EXPANDED ? 'block' : 'none'};margin-top:10px;">
-        ${past.map(({ act, phase }, idx) => renderActivitySummary(act, phase, idx + 1)).join('')}
+        ${past.map(({ act, phase }, idx) => renderActivityCard(act, uid, cache, phase, true, idx + 1)).join('')}
       </div>
     </div>`;
   }
@@ -747,10 +569,6 @@ async function renderUser() {
   app.querySelectorAll('[data-jump-act]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.getElementById(`act_${btn.dataset.jumpAct}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
-
-    app.querySelectorAll('[data-open-detail]').forEach(btn => {
-      btn.addEventListener('click', () => openDetailSheet(Number(btn.dataset.openDetail), btn));
     });
   });
 
@@ -853,13 +671,8 @@ document.getElementById('rosterSheetClose')?.addEventListener('click', closeRost
 document.getElementById('rosterSheet')?.addEventListener('click', e => {
   if (e.target.id === 'rosterSheet') closeRosterSheet();
 });
-document.getElementById('detailSheetClose')?.addEventListener('click', closeDetailSheet);
-document.getElementById('detailSheet')?.addEventListener('click', e => {
-  if (e.target.id === 'detailSheet') closeDetailSheet();
-});
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (document.getElementById('detailSheet')?.classList.contains('is-open')) closeDetailSheet();
   if (document.getElementById('rosterSheet')?.classList.contains('is-open')) closeRosterSheet();
   if (document.getElementById('cancelSheet')?.classList.contains('is-open')) closeCancelSheet();
 });

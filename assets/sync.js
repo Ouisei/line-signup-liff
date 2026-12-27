@@ -1,5 +1,5 @@
-import { state } from './config.js?v=20261227m';
-import { loadState } from './api.js?v=20261227m';
+import { state } from './config.js?v=20261227l';
+import { loadState } from './api.js?v=20261227l';
 
 const STATE_CACHE_KEY = 'bot_state_cache_v1';
 
