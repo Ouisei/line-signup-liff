@@ -1,6 +1,6 @@
-import { state } from './config.js?v=20261227g';
-import { showLoading, toast } from './ui.js?v=20261227g';
-import { t } from './i18n.js?v=20261227g';
+import { state } from './config.js?v=20261227i';
+import { showLoading, toast } from './ui.js?v=20261227i';
+import { t } from './i18n.js?v=20261227i';
 
 let customTransport = null;
 
@@ -51,6 +51,8 @@ export async function loadState() {
   }
   const nowEl = document.getElementById('nowLabel');
   if (nowEl) nowEl.textContent = state.db.now || '—';
+  const serverNowEl = document.getElementById('adminServerNow');
+  if (serverNowEl) serverNowEl.textContent = state.db.now || '—';
   return state.db;
 }
 

@@ -1,5 +1,5 @@
-import { CONFIG, state } from './config.js?v=20261227g';
-import { parse } from './format.js?v=20261227g';
+import { CONFIG, state } from './config.js?v=20261227i';
+import { parse } from './format.js?v=20261227i';
 
 export const DEMO_ENABLED_KEY = 'signup_bot_demo_enabled_v1';
 export const DEMO_DB_KEY = 'signup_bot_demo_db_v2';
@@ -291,6 +291,10 @@ export function advanceDemoTime({ addMinutes = 0, addHours = 0, addDays = 0, exa
   state.db = clone(db);
   const nowEl = document.getElementById('nowLabel');
   if (nowEl) nowEl.textContent = db.now;
+  const serverNowEl = document.getElementById('adminServerNow');
+  if (serverNowEl) serverNowEl.textContent = db.now;
+  const demoNowEl = document.getElementById('adminDemoNow');
+  if (demoNowEl) demoNowEl.textContent = db.now;
   return { ok: true, now: db.now, msg: `演示时间已跳至 ${db.now}` };
 }
 

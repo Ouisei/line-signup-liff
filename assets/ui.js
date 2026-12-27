@@ -1,7 +1,7 @@
-import { CONFIG, state } from './config.js?v=20261227g';
-import { parse, nowDate, escapeHtml } from './format.js?v=20261227g';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227g';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227g';
+import { CONFIG, state } from './config.js?v=20261227i';
+import { parse, nowDate, escapeHtml } from './format.js?v=20261227i';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227i';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227i';
 
 const ICON = {
   ball: `<svg class="icon" viewBox="0 0 24 24"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
@@ -9,6 +9,77 @@ const ICON = {
 };
 
 let toastTimer = null;
+let countdownTimer = null;
+let countdownAnchorDbMs = null;
+let countdownAnchorWallMs = null;
+
+function formatCountdown(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = String(Math.floor(total / 3600)).padStart(2, '0');
+  const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+  const s = String(total % 60).padStart(2, '0');
+  return `${h}:${m}:${s}`;
+}
+
+function formatCountdownTarget(act) {
+  const d = parse(act?.startTime || act?.start || '');
+  if (isNaN(d)) return t('header.noUpcoming');
+  const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const date = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}(${t(`weekday.${weekdays[d.getDay()]}`)})`;
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return t('header.target', { date, time, venue: String(act?.location || '').trim() });
+}
+
+function getCountdownNowMs() {
+  const dbMs = nowDate().getTime();
+  if (!isNaN(dbMs) && dbMs !== countdownAnchorDbMs) {
+    countdownAnchorDbMs = dbMs;
+    countdownAnchorWallMs = Date.now();
+  }
+  return countdownAnchorDbMs + (Date.now() - countdownAnchorWallMs);
+}
+
+export function updateHeaderCountdown() {
+  const valueEl = document.getElementById('countdownValue');
+  const targetEl = document.getElementById('countdownTarget');
+  const liveEl = document.getElementById('countdownLive');
+  if (!valueEl || !targetEl) return;
+
+  const nowMs = getCountdownNowMs();
+  const acts = (state.db?.acts || [])
+    .filter(act => String(act.cutoffResult || '').trim().toUpperCase() !== 'ABORTED')
+    .map(act => {
+      const start = parse(act.startTime || act.start || '');
+      let end = parse(act.endTime || act.end || '');
+      if (isNaN(end) && !isNaN(start)) end = new Date(start.getTime() + 2 * 3600000);
+      return { act, start, end };
+    })
+    .filter(({ start, end }) => !isNaN(start) && (isNaN(end) || nowMs < end.getTime()));
+
+  const live = acts.find(({ start, end }) =>
+    nowMs >= start.getTime() && (isNaN(end) || nowMs < end.getTime())
+  );
+  if (live) {
+    valueEl.textContent = t('header.liveNow');
+    targetEl.textContent = formatCountdownTarget(live.act);
+    liveEl?.classList.add('is-live');
+    return;
+  }
+
+  const next = acts
+    .filter(({ start }) => start.getTime() > nowMs)
+    .sort((a, b) => a.start - b.start)[0];
+  if (!next) {
+    valueEl.textContent = '--:--:--';
+    targetEl.textContent = t('header.noUpcoming');
+    liveEl?.classList.remove('is-live');
+    return;
+  }
+
+  valueEl.textContent = formatCountdown(next.start.getTime() - nowMs);
+  targetEl.textContent = formatCountdownTarget(next.act);
+  liveEl?.classList.remove('is-live');
+}
 
 export function toast(msg, isError = false){
   let el = document.getElementById('appToast');
@@ -136,6 +207,19 @@ export function renderHeader(pageName, headerOptions = {}){
       </div>`
     : '';
 
+  const countdownHtml = pageName === 'user'
+    ? `<div class="countdown-row">
+        <span class="countdown-live" id="countdownLive"></span>
+        <span class="countdown-label">${escapeHtml(t('header.nextTipOff'))}</span>
+        <strong class="countdown-value" id="countdownValue">--:--:--</strong>
+        <span class="countdown-target" id="countdownTarget">${escapeHtml(t('header.noUpcoming'))}</span>
+        <button class="refresh-btn" id="btnRefresh" type="button">
+          ${ICON.refresh}
+          <span>${escapeHtml(t('common.refresh'))}</span>
+        </button>
+      </div>`
+    : '';
+
   host.innerHTML = `<header class="top-card">
     <div class="top-row">
       <div>
@@ -154,16 +238,7 @@ export function renderHeader(pageName, headerOptions = {}){
       </div>
     </div>
 
-    <div class="time-row">
-      <div>
-        <span class="time-label">SERVER TIME</span>
-        <span id="nowLabel">${escapeHtml(state.db?.now || '—')}</span>
-      </div>
-      <button class="refresh-btn" id="btnRefresh" type="button">
-        ${ICON.refresh}
-        <span>${escapeHtml(t('common.refresh'))}</span>
-      </button>
-    </div>
+    ${countdownHtml}
 
     ${demoBar}
   </header>`;
@@ -179,4 +254,10 @@ export function renderHeader(pageName, headerOptions = {}){
     toast(r.msg, !r.ok);
     if (r.ok) renderHeader(pageName, headerOptions);
   });
+
+  if (countdownTimer) clearInterval(countdownTimer);
+  if (pageName === 'user') {
+    countdownTimer = setInterval(updateHeaderCountdown, 1000);
+    updateHeaderCountdown();
+  }
 }
