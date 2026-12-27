@@ -1,5 +1,5 @@
-import { CONFIG, state } from './config.js?v=20261227';
-import { parse } from './format.js?v=20261227';
+import { CONFIG, state } from './config.js?v=20261227b';
+import { parse } from './format.js?v=20261227b';
 
 export const DEMO_ENABLED_KEY = 'signup_bot_demo_enabled_v1';
 export const DEMO_DB_KEY = 'signup_bot_demo_db_v2';

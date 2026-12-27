@@ -911,7 +911,12 @@ h2::before{
 .roster-box,
 .roster-box summary,
 .roster-box button,
-.roster-box a{
+.roster-box a,
+details summary,
+summary,
+[data-past-toggle],
+.past-toggle,
+.past-events-toggle{
   color:var(--ink) !important;
   -webkit-text-fill-color:var(--ink);
   -webkit-appearance:none;
@@ -923,16 +928,46 @@ h2::before{
   font:inherit;
   cursor:pointer;
 }
-.roster-box summary{
+summary{
   list-style:none;
 }
-.roster-box summary::-webkit-details-marker{
+summary::-webkit-details-marker{
   display:none;
 }
+summary::marker{
+  content:"";
+}
 .roster-box .arrow,
-.roster-box span{
+.roster-box span,
+[data-past-toggle] .arrow,
+[data-past-toggle] span,
+.past-toggle .arrow,
+.past-toggle span,
+.past-events-toggle .arrow,
+.past-events-toggle span{
   color:var(--ink);
   -webkit-text-fill-color:var(--ink);
+}
+[data-past-toggle] svg,
+.past-toggle svg,
+.past-events-toggle svg{
+  fill:currentColor;
+}
+[data-past-toggle] .arrow,
+.past-toggle .arrow,
+.past-events-toggle .arrow{
+  display:inline-block;
+  transition:transform .12s ease-out;
+}
+[data-past-toggle][data-past-expanded="true"] .arrow,
+.past-toggle[data-past-expanded="true"] .arrow,
+.past-events-toggle[data-past-expanded="true"] .arrow{
+  transform:rotate(180deg);
+}
+.past-toggle{
+  background:var(--cream) !important;
+  border:2.5px dashed var(--ink) !important;
+  box-shadow:0 3px 0 var(--ink);
 }
 .roster-box{
   background:var(--cream);

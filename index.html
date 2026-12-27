@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227">
+<link rel="stylesheet" href="assets/style.css?v=20261227b">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -53,14 +53,14 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, initPage
-} from './assets/app.js?v=20261227';
-import { withLoading } from './assets/ui.js?v=20261227';
-import { t } from './assets/i18n.js?v=20261227';
+} from './assets/app.js?v=20261227b';
+import { withLoading } from './assets/ui.js?v=20261227b';
+import { t } from './assets/i18n.js?v=20261227b';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
-} from './assets/activity.js?v=20261227';
-import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227';
+} from './assets/activity.js?v=20261227b';
+import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227b';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227b';
 
 let PAST_EXPANDED = false;
 let emergencyResolvedPending = new Set();
@@ -548,9 +548,9 @@ async function renderUser() {
 
   if (past.length) {
     html += `<div style="margin-top:20px;">
-      <button type="button" class="roster-toggle" id="btnTogglePast">
+      <button type="button" class="roster-toggle past-toggle" data-past-toggle="true" data-past-expanded="${PAST_EXPANDED}" aria-expanded="${PAST_EXPANDED}" id="btnTogglePast">
         <span>${escapeHtml(t('user.pastToggle', { count: past.length }))}</span>
-        <span>${PAST_EXPANDED ? '▲' : '▼'}</span>
+        <span class="arrow">▼</span>
       </button>
       <div id="pastActivitiesWrap" style="display:${PAST_EXPANDED ? 'block' : 'none'};margin-top:10px;">
         ${past.map(({ act, phase }, idx) => renderActivityCard(act, uid, cache, phase, true, idx + 1)).join('')}
