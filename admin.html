@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 管理员后台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227f">
+<link rel="stylesheet" href="assets/style.css?v=20261227g">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -31,20 +31,20 @@ import {
   CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
   occupied, waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
-} from './assets/app.js?v=20261227f';
-import { withLoading, renderHeader } from './assets/ui.js?v=20261227f';
-import { t } from './assets/i18n.js?v=20261227f';
+} from './assets/app.js?v=20261227g';
+import { withLoading, renderHeader } from './assets/ui.js?v=20261227g';
+import { t } from './assets/i18n.js?v=20261227g';
 import {
   DEFAULT_MIN_CAPACITY, DEFAULT_CUTOFF_TIME, normalizeTimeStr,
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase,
   getCutoffResult, isFormedUnderMin
-} from './assets/activity.js?v=20261227f';
-import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js?v=20261227f';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227f';
+} from './assets/activity.js?v=20261227g';
+import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js?v=20261227g';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227g';
 import {
   isDemoEnabled, setDemoEnabled, resetDemoDb,
   getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime
-} from './assets/demo.js?v=20261227f';
+} from './assets/demo.js?v=20261227g';
 
 const EXPANDED = new Set();
 const EDITING = new Set();
@@ -444,20 +444,18 @@ async function renderAdmin() {
 
   let html = '';
 
-  if (demoOn) {
-    html += `<div class="admin-toolbar">
-      <div style="font-size:12px;">${escapeHtml(t('admin.demoTime'))}<b id="adminDemoNow">${escapeHtml(state.db.now || '—')}</b></div>
-      <div class="create-form-row">
-        <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAddHours" type="button">+4h</button>
-        <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAdd1Day" type="button">+1d</button>
-        <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAdd1Week" type="button">+7d</button>
-      </div>
-    </div>`;
-  }
-
   html += `<details id="adminSettingsDetails" class="card admin-collapse"${settingsOpen ? ' open' : ''}>
     <summary>${escapeHtml(t('admin.settingsSummary', { mode: demoOn ? t('admin.modeDemo') : t('admin.modeReal') }))} <span>▼</span></summary>
     <div style="margin-top:12px;">
+      <div class="admin-clock-grid">
+        <div><span>SERVER TIME</span><b id="adminServerNow">${escapeHtml(state.db.now || '—')}</b></div>
+        ${demoOn ? `<div><span>${escapeHtml(t('admin.demoTime'))}</span><b id="adminDemoNow">${escapeHtml(state.db.now || '—')}</b></div>` : ''}
+      </div>
+      ${demoOn ? `<div class="create-form-row" style="margin-top:10px;">
+        <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAddHours" type="button">+4h</button>
+        <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAdd1Day" type="button">+1d</button>
+        <button class="btn" style="padding:5px 9px;font-size:12px;" id="btnAdd1Week" type="button">+7d</button>
+      </div>` : ''}
       <p class="hint">${escapeHtml(t('admin.apiHint'))}</p>
       <div class="create-form-row">
         <input id="adminApiUrlInput" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;">

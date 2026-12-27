@@ -1,7 +1,7 @@
-import { CONFIG, state } from './config.js?v=20261227f';
-import { parse, nowDate, escapeHtml } from './format.js?v=20261227f';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227f';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227f';
+import { CONFIG, state } from './config.js?v=20261227g';
+import { parse, nowDate, escapeHtml } from './format.js?v=20261227g';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227g';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227g';
 
 const ICON = {
   ball: `<svg class="icon" viewBox="0 0 24 24"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
@@ -10,6 +10,85 @@ const ICON = {
 };
 
 let toastTimer = null;
+let activeCategory = 'all';
+let countdownTimer = null;
+
+export function getActivityCategory(act) {
+  const raw = String(act?.category || act?.specialDay || act?.title || '').trim().toLowerCase();
+  if (raw.includes('halloween') || raw.includes('万圣') || raw.includes('ハロウィン')) return 'halloween';
+  if (raw.includes('christmas') || raw.includes('圣诞') || raw.includes('クリスマス')) return 'christmas';
+  if (raw.includes('basketball') || raw.includes('篮球') || raw.includes('バスケ')) return 'basketball';
+  return 'other';
+}
+
+export function getActivityCategoryFilter() {
+  return activeCategory;
+}
+
+export function setActivityCategory(category) {
+  activeCategory = ['all', 'basketball', 'halloween', 'christmas', 'other'].includes(category)
+    ? category
+    : 'all';
+  return activeCategory;
+}
+
+function formatCountdown(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = String(Math.floor(total / 3600)).padStart(2, '0');
+  const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+  const s = String(total % 60).padStart(2, '0');
+  return `${h}:${m}:${s}`;
+}
+
+function formatCountdownTarget(act) {
+  const d = parse(act?.startTime || act?.start || '');
+  if (isNaN(d)) return t('header.noUpcoming');
+  const weekday = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d.getDay()];
+  const date = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}(${t(`weekday.${weekday}`)})`;
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return t('header.target', { date, time, venue: String(act?.location || '').trim() });
+}
+
+export function updateHeaderCountdown(category = activeCategory) {
+  const valueEl = document.getElementById('countdownValue');
+  const targetEl = document.getElementById('countdownTarget');
+  const liveEl = document.getElementById('countdownLive');
+  if (!valueEl || !targetEl) return;
+
+  const now = nowDate();
+  const acts = (state.db?.acts || [])
+    .filter(act => String(act.cutoffResult || '').trim().toUpperCase() !== 'ABORTED')
+    .filter(act => category === 'all' || getActivityCategory(act) === category)
+    .map(act => {
+      const start = parse(act.startTime || act.start || '');
+      let end = parse(act.endTime || act.end || '');
+      if (isNaN(end) && !isNaN(start)) end = new Date(start.getTime() + 2 * 3600000);
+      return { act, start, end };
+    })
+    .filter(({ start, end }) => !isNaN(start) && (isNaN(end) || now < end));
+
+  const live = acts.find(({ start, end }) => now >= start && (isNaN(end) || now < end));
+  if (live) {
+    valueEl.textContent = t('header.liveNow');
+    targetEl.textContent = formatCountdownTarget(live.act);
+    liveEl?.classList.add('is-live');
+    return;
+  }
+
+  const next = acts
+    .filter(({ start }) => start > now)
+    .sort((a, b) => a.start - b.start)[0];
+  if (!next) {
+    valueEl.textContent = '--:--:--';
+    targetEl.textContent = t('header.noUpcoming');
+    liveEl?.classList.remove('is-live');
+    return;
+  }
+
+  valueEl.textContent = formatCountdown(next.start - now);
+  targetEl.textContent = formatCountdownTarget(next.act);
+  liveEl?.classList.remove('is-live');
+}
 
 export function toast(msg, isError = false){
   let el = document.getElementById('appToast');
@@ -122,18 +201,36 @@ export function renderHeader(pageName, headerOptions = {}){
   const lang = getLang();
   const nextLang = SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(lang) + 1) % SUPPORTED_LANGS.length];
 
-  const userActive = pageName === 'user' ? 'pill-orange' : '';
-  const adminActive = pageName === 'admin' ? 'pill-yellow' : '';
-
-  const demoBar = (opts.showDemoSwitcher && isDemoEnabled())
-    ? `<div class="demo-bar">
-        <span>${escapeHtml(t('header.demoSwitch'))}</span>
-        <input id="demoUserInput" value="${escapeHtml(state.currentUser || '')}"
-               placeholder="${escapeHtml(t('header.demoUserPlaceholder'))}">
-        <button class="btn" id="btnDemoSwitch" type="button">
-          ${escapeHtml(t('header.demoSwitchBtn'))}
+  const demoOn = isDemoEnabled();
+  const modeBar = opts.showDemoSwitcher
+    ? `<div class="mode-strip">
+        <span class="mode-label">${escapeHtml(demoOn ? t('header.demoRoster') : t('header.player'))}</span>
+        <input id="${demoOn ? 'demoUserInput' : 'playerInput'}"
+               value="${escapeHtml(demoOn ? state.currentUser : (state.currentName || state.currentUser))}"
+               placeholder="${escapeHtml(demoOn ? t('header.demoUserPlaceholder') : t('header.playerPlaceholder'))}">
+        <button class="btn" id="${demoOn ? 'btnDemoSwitch' : 'btnPlayerChange'}" type="button">
+          ${escapeHtml(demoOn ? t('header.demoSwitchBtn') : t('header.change'))}
         </button>
       </div>`
+    : '';
+
+  const categoryLabels = [
+    ['all', t('category.all')],
+    ['basketball', t('category.basketball')],
+    ['halloween', t('category.halloween')],
+    ['christmas', t('category.christmas')],
+    ['other', t('category.other')]
+  ];
+  const categoryStrip = opts.showCategoryFilter
+    ? `<div class="category-strip" aria-label="${escapeHtml(t('category.label'))}">
+        ${categoryLabels.map(([key, label]) =>
+          `<button type="button" class="category-chip ${activeCategory === key ? 'is-active' : ''}" data-category="${key}">${escapeHtml(label)}</button>`
+        ).join('')}
+      </div>`
+    : '';
+
+  const adminEntry = sessionStorage.getItem(CONFIG.ADMIN_AUTH_KEY) === '1'
+    ? `<a class="admin-entry" href="admin.html">🔒 ${escapeHtml(t('header.adminEntry'))}</a>`
     : '';
 
   host.innerHTML = `<header class="top-card">
@@ -143,33 +240,30 @@ export function renderHeader(pageName, headerOptions = {}){
           <span class="ball" aria-hidden="true">${ICON.ball}</span>
           <span>${escapeHtml(t('nav.brandPlain'))}</span>
         </div>
-        <div class="sub-badges">
-          <a class="pill ${userActive}" href="index.html">${escapeHtml(t('nav.user'))}</a>
-          <a class="pill ${adminActive}" href="admin.html">
-            ${ICON.lock}
-            <span>${escapeHtml(t('nav.admin'))}</span>
-          </a>
-        </div>
       </div>
-      <button class="lang-badge" id="btnLangSwitch" type="button"
-              aria-label="${escapeHtml(t('lang.label'))}"
-              title="${escapeHtml(t('lang.label'))}">
-        ${escapeHtml(lang.toUpperCase())}
-      </button>
+      <div class="top-controls">
+        <button class="lang-badge" id="btnLangSwitch" type="button"
+                aria-label="${escapeHtml(t('lang.label'))}"
+                title="${escapeHtml(t('lang.label'))}">
+          ${escapeHtml(lang.toUpperCase())}
+        </button>
+        ${adminEntry}
+      </div>
     </div>
 
-    <div class="time-row">
-      <div>
-        <span class="time-label">SERVER TIME</span>
-        <span id="nowLabel">${escapeHtml(state.db?.now || '—')}</span>
-      </div>
+    <div class="countdown-row">
+      <span class="countdown-live" id="countdownLive"></span>
+      <span class="countdown-label">${escapeHtml(t('header.nextTipOff'))}</span>
+      <strong class="countdown-value" id="countdownValue">--:--:--</strong>
+      <span class="countdown-target" id="countdownTarget">${escapeHtml(t('header.noUpcoming'))}</span>
       <button class="refresh-btn" id="btnRefresh" type="button">
         ${ICON.refresh}
         <span>${escapeHtml(t('common.refresh'))}</span>
       </button>
     </div>
 
-    ${demoBar}
+    ${categoryStrip}
+    ${modeBar}
   </header>`;
 
   host.querySelector('#btnLangSwitch')?.addEventListener('click', () => {
@@ -183,4 +277,30 @@ export function renderHeader(pageName, headerOptions = {}){
     toast(r.msg, !r.ok);
     if (r.ok) renderHeader(pageName, headerOptions);
   });
+
+  host.querySelector('#btnPlayerChange')?.addEventListener('click', () => {
+    const v = host.querySelector('#playerInput')?.value.trim() || '';
+    if (!v) return;
+    state.currentName = v;
+    localStorage.setItem('signup_bot_current_name', v);
+    document.dispatchEvent(new CustomEvent('bot:userchange'));
+    renderHeader(pageName, headerOptions);
+  });
+
+  host.querySelectorAll('[data-category]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setActivityCategory(btn.dataset.category);
+      document.dispatchEvent(new CustomEvent('bot:categorychange', {
+        detail: { category: activeCategory }
+      }));
+      host.querySelectorAll('[data-category]').forEach(chip => {
+        chip.classList.toggle('is-active', chip.dataset.category === activeCategory);
+      });
+      updateHeaderCountdown(activeCategory);
+    });
+  });
+
+  if (countdownTimer) clearInterval(countdownTimer);
+  countdownTimer = setInterval(() => updateHeaderCountdown(activeCategory), 1000);
+  updateHeaderCountdown(activeCategory);
 }

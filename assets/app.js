@@ -1,10 +1,13 @@
-import { CONFIG, state } from './config.js?v=20261227f';
-import { parse, nowDate, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart } from './format.js?v=20261227f';
-import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml, renderHeader } from './ui.js?v=20261227f';
-import { liffAutoLogin, ensureAdminAuth } from './auth.js?v=20261227f';
-import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js?v=20261227f';
-import { isDemoEnabled, demoApi } from './demo.js?v=20261227f';
-import { t } from './i18n.js?v=20261227f';
+import { CONFIG, state } from './config.js?v=20261227g';
+import { parse, nowDate, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart } from './format.js?v=20261227g';
+import {
+  toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml, renderHeader,
+  getActivityCategory, getActivityCategoryFilter, updateHeaderCountdown
+} from './ui.js?v=20261227g';
+import { liffAutoLogin, ensureAdminAuth } from './auth.js?v=20261227g';
+import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js?v=20261227g';
+import { isDemoEnabled, demoApi } from './demo.js?v=20261227g';
+import { t } from './i18n.js?v=20261227g';
 
 export const ACTIVE = CONFIG.ACTIVE;
 
@@ -58,5 +61,6 @@ export async function initPage(pageName, onReady, headerOptions = {}) {
 export {
   CONFIG, state, parse, nowDate, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
   toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml,
+  getActivityCategory, getActivityCategoryFilter, updateHeaderCountdown,
   ensureAdminAuth, api, loadState, copyOpenChatSummary
 };

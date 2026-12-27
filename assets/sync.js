@@ -1,5 +1,5 @@
-import { state } from './config.js?v=20261227f';
-import { loadState } from './api.js?v=20261227f';
+import { state } from './config.js?v=20261227g';
+import { loadState } from './api.js?v=20261227g';
 
 const STATE_CACHE_KEY = 'bot_state_cache_v1';
 
@@ -30,6 +30,8 @@ export function loadStateCache() {
       if (nowEl) nowEl.textContent = snap.now;
       const demoNowEl = document.getElementById('adminDemoNow');
       if (demoNowEl) demoNowEl.textContent = snap.now;
+      const serverNowEl = document.getElementById('adminServerNow');
+      if (serverNowEl) serverNowEl.textContent = snap.now;
     }
     return snap;
   } catch (_) {
@@ -51,6 +53,8 @@ export function applyServerState(res) {
     if (nowEl) nowEl.textContent = snap.now;
     const demoNowEl = document.getElementById('adminDemoNow');
     if (demoNowEl) demoNowEl.textContent = snap.now;
+    const serverNowEl = document.getElementById('adminServerNow');
+    if (serverNowEl) serverNowEl.textContent = snap.now;
   }
   saveStateCache(snap);
   return true;
