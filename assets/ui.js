@@ -1,7 +1,7 @@
-import { CONFIG, state } from './config.js?v=20261227k';
-import { parse, nowDate, escapeHtml } from './format.js?v=20261227k';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227k';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227k';
+import { CONFIG, state } from './config.js?v=20261227l';
+import { parse, nowDate, escapeHtml } from './format.js?v=20261227l';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227l';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227l';
 
 const ICON = {
   ball: `<svg class="icon" viewBox="0 0 24 24"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
@@ -196,15 +196,25 @@ export function renderHeader(pageName, headerOptions = {}){
     ? `<a class="mode-switch" href="index.html">Usr</a>`
     : `<a class="mode-switch" href="admin.html">Adm</a>`;
 
-  const demoBar = (opts.showDemoSwitcher && isDemoEnabled())
-    ? `<div class="demo-bar">
-        <span>${escapeHtml(t('header.demoSwitch'))}</span>
-        <input id="demoUserInput" value="${escapeHtml(state.currentUser || '')}"
-               placeholder="${escapeHtml(t('header.demoUserPlaceholder'))}">
-        <button class="btn" id="btnDemoSwitch" type="button">
-          ${escapeHtml(t('header.demoSwitchBtn'))}
-        </button>
-      </div>`
+  const demoOn = isDemoEnabled();
+  const modeBar = opts.showDemoSwitcher
+    ? demoOn
+      ? `<div class="mode-strip">
+          <span class="mode-label">${escapeHtml(t('header.demoRoster'))}</span>
+          <input id="demoUserInput" value="${escapeHtml(state.currentUser || '')}"
+                 placeholder="${escapeHtml(t('header.demoUserPlaceholder'))}">
+          <button class="btn" id="btnDemoSwitch" type="button">
+            ${escapeHtml(t('header.demoSwitchBtn'))}
+          </button>
+        </div>`
+      : `<div class="mode-strip">
+          <span class="mode-label">${escapeHtml(t('header.player'))}</span>
+          <input id="playerInput" value="${escapeHtml(state.currentName || state.currentUser || '')}"
+                 placeholder="${escapeHtml(t('header.playerPlaceholder'))}">
+          <button class="btn" id="btnPlayerChange" type="button">
+            ${escapeHtml(t('header.change'))}
+          </button>
+        </div>`
     : '';
 
   const countdownHtml = pageName === 'user'
@@ -240,7 +250,7 @@ export function renderHeader(pageName, headerOptions = {}){
 
     ${countdownHtml}
 
-    ${demoBar}
+    ${modeBar}
   </header>`;
 
   host.querySelector('#btnLangSwitch')?.addEventListener('click', () => {
@@ -253,6 +263,15 @@ export function renderHeader(pageName, headerOptions = {}){
     const r = createOrSwitchDemoUser(v);
     toast(r.msg, !r.ok);
     if (r.ok) renderHeader(pageName, headerOptions);
+  });
+
+  host.querySelector('#btnPlayerChange')?.addEventListener('click', () => {
+    const v = host.querySelector('#playerInput')?.value.trim() || '';
+    if (!v) return;
+    state.currentName = v;
+    localStorage.setItem(CONFIG.NAME_KEY, v);
+    document.dispatchEvent(new CustomEvent('bot:userchange'));
+    renderHeader(pageName, headerOptions);
   });
 
   if (countdownTimer) clearInterval(countdownTimer);
