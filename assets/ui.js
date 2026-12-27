@@ -1,7 +1,7 @@
-import { CONFIG, state } from './config.js?v=20261227l';
-import { parse, nowDate, escapeHtml } from './format.js?v=20261227l';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227l';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227l';
+import { CONFIG, state } from './config.js?v=20261227n';
+import { parse, nowDate, escapeHtml } from './format.js?v=20261227n';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227n';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261227n';
 
 const ICON = {
   ball: `<svg class="icon" viewBox="0 0 24 24"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
@@ -27,7 +27,8 @@ function formatCountdownTarget(act) {
   const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   const date = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}(${t(`weekday.${weekdays[d.getDay()]}`)})`;
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  return t('header.target', { date, time, venue: String(act?.location || '').trim() });
+  const venue = String(act?.location || '').trim().replace(/([^\s\d])(\d+)$/, '$1 #$2');
+  return t('header.target', { date, time, venue });
 }
 
 function getCountdownNowMs() {

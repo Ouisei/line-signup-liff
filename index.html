@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227l">
+<link rel="stylesheet" href="assets/style.css?v=20261227n">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -53,14 +53,14 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, initPage
-} from './assets/app.js?v=20261227l';
-import { withLoading } from './assets/ui.js?v=20261227l';
-import { t } from './assets/i18n.js?v=20261227l';
+} from './assets/app.js?v=20261227n';
+import { withLoading } from './assets/ui.js?v=20261227n';
+import { t } from './assets/i18n.js?v=20261227n';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
-} from './assets/activity.js?v=20261227l';
-import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227l';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227l';
+} from './assets/activity.js?v=20261227n';
+import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227n';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261227n';
 
 let PAST_EXPANDED = false;
 let emergencyResolvedPending = new Set();
