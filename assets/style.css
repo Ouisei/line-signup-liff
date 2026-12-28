@@ -1801,13 +1801,6 @@ input.is-invalid, textarea.is-invalid{
   color:var(--ink);
   -webkit-text-fill-color:currentColor;
 }
-.detail-roster .reserved-label-short{
-  display:none;
-}
-@media (max-width:380px){
-  .detail-roster .reserved-label-full{ display:none; }
-  .detail-roster .reserved-label-short{ display:inline; }
-}
 .detail-sheet-body .card-footer-actions{
   flex:none;
   border-top:0;

@@ -3,61 +3,132 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const start = page.indexOf('function renderRosterPanel(');
-const end = page.indexOf('\nfunction openRosterSheet(', start);
-assert.ok(start >= 0 && end > start, 'Roster renderer must be present');
-const source = page.slice(start, end);
-
-const translations = {
-  ja: { wait: 'キャンセル待ち', me: '自分' },
-  zh: { wait: '候补', me: '自己' },
-  en: { wait: 'WAITLIST', me: 'Me' }
+const storage = new Map();
+globalThis.localStorage = {
+  getItem: key => storage.has(key) ? storage.get(key) : null,
+  setItem: (key, value) => storage.set(key, String(value)),
+  removeItem: key => storage.delete(key)
 };
 
-function render(lang, singleGrid) {
-  const rows = [
+const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
+const { escapeHtml } = await import('../assets/format.js?v=20261227p');
+const { t, LANG_KEY } = await import('../assets/i18n.js?v=20261228j');
+const { occupied, statusBadge, waitlistPosition } = await import('../assets/ui.js?v=20261228j');
+
+const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+function extract(start, end) {
+  const first = page.indexOf(start);
+  const last = page.indexOf(end, first);
+  assert.ok(first >= 0 && last > first, `${start} must be present`);
+  return page.slice(first, last);
+}
+
+const context = { CONFIG, state, t, escapeHtml, waitlistPosition };
+const sortParticipants = vm.runInNewContext(
+  `${extract('function sortParticipants(', '\nfunction renderMyStatusBar(')}\nsortParticipants`,
+  context
+);
+context.sortParticipants = sortParticipants;
+const renderRosterPanel = vm.runInNewContext(
+  `${extract('function renderRosterPanel(', '\nfunction openRosterSheet(')}\nrenderRosterPanel`,
+  context
+);
+context.renderRosterPanel = renderRosterPanel;
+
+const translations = {
+  ja: { wait: '候補', reserved: '予約枠', placeholder: '管理者枠', me: '自分', join: '参加', cancel: 'キャンセル' },
+  zh: { wait: '候补', reserved: '预留', placeholder: '管理员预留', me: '自己', join: '参加', cancel: '取消' },
+  en: { wait: 'WAITLIST', reserved: 'RESERVED', placeholder: 'ADMIN', me: 'Me', join: 'JOIN', cancel: 'CANCEL' }
+};
+
+function fixture() {
+  return [
     { activityId: 1, userId: 'U14', userName: 'U14', status: 'CONFIRMED' },
     { activityId: 1, userId: 'U15', userName: 'U15', status: 'CONFIRMED' },
+    { activityId: 1, userId: 'U20', userName: 'U20', status: 'RESERVED' },
+    { activityId: 1, userId: 'R', status: 'RESERVED' },
+    { activityId: 1, userId: 'P', status: 'PENDING_CONTACT' },
     { activityId: 1, userId: 'W1', userName: 'W1', status: 'WAITLIST', queueSeq: 4 },
-    { activityId: 1, userId: 'W2', userName: 'Long username', status: 'WAITLIST', queueSeq: 8 }
+    { activityId: 1, userId: 'W2', userName: 'Long username', status: 'WAITLIST', queueSeq: 8 },
+    { activityId: 1, userId: 'C', status: 'CANCELLED' }
   ];
-  const labels = translations[lang];
-  const context = {
-    state: { currentUser: 'W2' },
-    t: key => ({
-      'status.WAITLIST': labels.wait,
-      'status.short.WAITLIST': labels.wait,
-      'status.short.CONFIRMED': 'Confirmed',
-      'status.short.RESERVED': 'Reserved',
-      'status.short.PENDING_CONTACT': 'Pending',
-      'user.meTag': labels.me
-    })[key] || key,
-    escapeHtml: value => String(value).replace(/[&<>"']/g, ch => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    })[ch]),
-    waitlistPosition: (actId, seq) => rows
-      .filter(row => row.activityId === actId && row.status === 'WAITLIST')
-      .sort((a, b) => a.queueSeq - b.queueSeq)
-      .findIndex(row => row.queueSeq === seq) + 1
-  };
-  const renderRosterPanel = vm.runInNewContext(`${source}\nrenderRosterPanel`, context);
-  return renderRosterPanel({ id: 1 }, rows, { singleGrid });
+}
+
+function render(lang, rows = fixture()) {
+  localStorage.setItem(LANG_KEY, lang);
+  state.currentUser = 'W2';
+  state.db.regs = rows;
+  const active = sortParticipants(rows.filter(row => CONFIG.ACTIVE.includes(row.status)));
+  return renderRosterPanel({ id: 1 }, active, { singleGrid: true });
 }
 
 for (const [lang, labels] of Object.entries(translations)) {
-  test(`detail roster combines waitlist positions and keeps identity together (${lang})`, () => {
-    const html = render(lang, true);
-    assert.equal((html.match(/class="roster-badge /g) || []).length, 4);
-    assert.equal((html.match(/class="roster-identity"/g) || []).length, 4);
+  test(`detail roster uses one ranked badge and short reserved labels (${lang})`, () => {
+    const html = render(lang);
+    assert.equal((html.match(/class="roster-badge /g) || []).length, 7);
+    assert.equal((html.match(/class="roster-identity"/g) || []).length, 7);
     assert.ok(html.includes(`>${labels.wait} #1</span>`));
     assert.ok(html.includes(`>${labels.wait} #2</span>`));
+    assert.equal((html.match(new RegExp(`>${labels.reserved}</span>`, 'g')) || []).length, 2);
+    assert.ok(html.includes(`<span class="roster-name">${labels.placeholder}</span>`));
     assert.ok(html.includes(`<span class="roster-name">Long username</span><span class="me-tag">${labels.me}</span></span>`));
-    assert.doesNotMatch(html, /class="wait-no"/);
+    assert.ok(html.indexOf('>U20</span>') < html.indexOf('>U14</span>'));
+    assert.ok(html.indexOf('>U14</span>') < html.indexOf('>P</span>'));
+    assert.ok(html.indexOf('>P</span>') < html.indexOf('>W1</span>'));
+    assert.doesNotMatch(html, /roster-section-title|class="wait-no"|>C<\/span>/);
+    assert.equal(t('user.btnJoinWaitlist'), labels.join);
+    assert.equal(t('user.btnCancelWaitlist'), labels.cancel);
+    assert.equal(statusBadge('WAITLIST', 1), `<span class="roster-badge is-wait">${labels.wait} #1</span>`);
   });
 }
 
-test('separate roster sheet retains its existing position markers', () => {
-  const html = render('ja', false);
-  assert.equal((html.match(/class="wait-no"/g) || []).length, 2);
+test('waitlist ranks follow the displayed queue even with missing or duplicate sequence values', () => {
+  const rows = [
+    { activityId: 1, userId: 'W3', status: 'WAITLIST', queueSeq: 7 },
+    { activityId: 1, userId: 'W1', status: 'WAITLIST', queueSeq: null },
+    { activityId: 1, userId: 'W2', status: 'WAITLIST', queueSeq: 7 }
+  ];
+  const html = render('en', rows);
+  assert.equal(waitlistPosition(1, rows[1].queueSeq, rows[1]), 1);
+  assert.equal(waitlistPosition(1, rows[0].queueSeq, rows[0]), 2);
+  assert.equal(waitlistPosition(1, rows[2].queueSeq, rows[2]), 3);
+  assert.equal(waitlistPosition(1, 7), 2);
+  assert.ok(html.includes('>WAITLIST #1</span>'));
+  assert.ok(html.includes('>WAITLIST #2</span>'));
+  assert.ok(html.includes('>WAITLIST #3</span>'));
 });
+
+for (const [lang, labels] of Object.entries(translations)) {
+  test(`full and waitlisted detail actions retain the short labels (${lang})`, () => {
+    localStorage.setItem(LANG_KEY, lang);
+    const rows = fixture().filter(row => ['U14', 'U15', 'W1'].includes(row.userId));
+    state.db.regs = rows;
+    const detailContext = {
+      ...context, occupied, statusBadge,
+      isEmergencyAct: () => false,
+      getActivityMinCapacity: () => 2,
+      isPastCutoff: () => false,
+      normalizePresetNote: value => value,
+      getActivityNote: () => '',
+      getActivityDatePart: () => '',
+      getActivityCutoffDate: () => ({ cutoffTime: '15:30' }),
+      renderCategoryTag: () => '',
+      formatCardTitleWithoutMinCap: () => '',
+      quotaHtml: () => ''
+    };
+    const renderDetail = vm.runInNewContext(
+      `${extract('function renderActivityDetails(', '\nfunction openCancelSheet(')}\nrenderActivityDetails`,
+      detailContext
+    );
+    const act = { id: 1, capacity: 2 };
+    const fullHtml = renderDetail(act, 'new', {}, 'OPEN', false);
+    const waitingHtml = renderDetail(act, 'W1', {}, 'OPEN', false);
+    assert.ok(fullHtml.includes(`data-join="1" type="button">${labels.join}</button>`));
+    assert.ok(waitingHtml.includes(`data-open-cancel="1" type="button">${labels.cancel}</button>`));
+    assert.ok(waitingHtml.includes(`>${labels.wait} #1</span>`));
+    assert.match(renderDetail(act, 'new', {}, 'ABORTED', false), /class="btn danger" type="button" disabled/);
+    assert.match(renderDetail(act, 'new', {}, 'ENDED', false), /class="btn btn-status-locked" type="button" disabled/);
+    detailContext.isPastCutoff = () => true;
+    assert.match(renderDetail(act, 'new', {}, 'OPEN', false), /class="btn btn-status-locked" type="button" disabled/);
+  });
+}

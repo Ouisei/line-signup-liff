@@ -1,6 +1,6 @@
 import { CONFIG, state } from './config.js?v=20261227p';
 import { parse, nowDate, escapeHtml } from './format.js?v=20261227p';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261227p';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261228j';
 import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261228h';
 
 const ICON = {
@@ -136,12 +136,14 @@ export function waitlistCount(actId){
   ).length;
 }
 
-export function waitlistPosition(actId, queueSeq){
-  if (queueSeq === null || queueSeq === undefined || queueSeq === '') return 0;
+export function waitlistPosition(actId, queueSeq, registration = null){
   const regs = (state.db?.regs || [])
     .filter(r => r.activityId === actId && r.status === 'WAITLIST')
     .sort((a, b) => (Number(a.queueSeq) || 0) - (Number(b.queueSeq) || 0));
-  const idx = regs.findIndex(r => Number(r.queueSeq) === Number(queueSeq));
+  let idx = registration ? regs.indexOf(registration) : -1;
+  if (idx < 0 && queueSeq !== null && queueSeq !== undefined && queueSeq !== '') {
+    idx = regs.findIndex(r => Number(r.queueSeq) === Number(queueSeq));
+  }
   return idx >= 0 ? idx + 1 : 0;
 }
 

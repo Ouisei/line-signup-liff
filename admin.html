@@ -31,16 +31,16 @@ import {
   CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
   occupied, waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
-} from './assets/app.js?v=20261228h';
-import { withLoading, renderHeader } from './assets/ui.js?v=20261228h';
-import { t } from './assets/i18n.js?v=20261227p';
+} from './assets/app.js?v=20261228j';
+import { withLoading, renderHeader } from './assets/ui.js?v=20261228j';
+import { t } from './assets/i18n.js?v=20261228j';
 import {
   DEFAULT_MIN_CAPACITY, DEFAULT_CUTOFF_TIME, normalizeTimeStr,
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase,
   getCutoffResult, isFormedUnderMin
-} from './assets/activity.js?v=20261228h';
+} from './assets/activity.js?v=20261228j';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261228h';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261228j';
 import {
   isDemoEnabled, setDemoEnabled, resetDemoDb,
   getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime, formatDateTime
@@ -426,7 +426,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
     } else {
       html += '<div class="roster-grid admin-roster-grid">';
       regs.forEach(r => {
-        const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq) : 0;
+        const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq, r) : 0;
         const inBL = blacklistActive(r.userId);
         html += `<div class="roster-cell ${rosterCellClass(r.status)}">
           <div style="min-width:0;">
