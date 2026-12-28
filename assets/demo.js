@@ -1,5 +1,5 @@
 import { CONFIG, state } from './config.js?v=20261227p';
-import { parse } from './format.js?v=20261227p';
+import { getActivityDatePart, parse } from './format.js?v=20261227p';
 
 export const DEMO_ENABLED_KEY = 'signup_bot_demo_enabled_v1';
 export const DEMO_DB_KEY = 'signup_bot_demo_db_v2';
@@ -312,10 +312,23 @@ export async function demoApi(action, payload = {}) {
     const act = db.acts.find(a => a.id === actId);
     if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
     if (act.cutoffResult === 'ABORTED') return { ok: false, msg: '[Demo] 活动已中止，无法报名' };
+    const now = parse(db.now);
+    if (isNaN(now)) return { ok: false, msg: '[Demo] 当前时间无效，无法报名' };
+    const start = parse(act.startTime || act.start);
+    let end = parse(act.endTime || act.end);
+    if (isNaN(end) && !isNaN(start)) end = new Date(start.getTime() + 2 * 3600000);
+    const deadline = parse(`${getActivityDatePart(act)} 18:30`);
+    if (!isNaN(end) && now >= end) return { ok: false, msg: '[Demo] 活动已结束，无法报名' };
+    if (!isNaN(deadline) && now >= deadline) {
+      return { ok: false, msg: '[Demo] 报名已截止' };
+    }
+    const existing = db.regs.find(r => r.activityId === actId && r.userId === uid && CONFIG.ACTIVE.includes(r.status));
+    if (existing) return { ok: false, msg: '[Demo] 已报名，无法重复加入' };
     const seated = db.regs.filter(r => r.activityId === actId && CONFIG.SEATED.includes(r.status)).length;
-    const status = kind === 'UNREACHABLE'
-      ? 'PENDING_CONTACT'
-      : (seated < Number(act.capacity || 0) ? 'CONFIRMED' : 'WAITLIST');
+    const hasWaitlist = db.regs.some(r => r.activityId === actId && r.status === 'WAITLIST');
+    const status = seated < Number(act.capacity || 0) && !hasWaitlist
+      ? (kind === 'UNREACHABLE' ? 'PENDING_CONTACT' : 'CONFIRMED')
+      : 'WAITLIST';
 
     db.regs = db.regs.filter(r => !(r.activityId === actId && r.userId === uid));
     db.regs.push({

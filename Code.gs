@@ -354,6 +354,9 @@ function signup(actId, uid, kind, userName) {
     const phase = getActivityPhaseServer(db, act);
     if (phase === 'ENDED') return {ok:false, msg:'終了したイベントのため申込できません'};
     if (phase === 'ABORTED') return {ok:false, msg:`最少催行人数（${act.minCapacity}名）未満のため中止となりました`};
+    const deadline = parseDateTime(`${getActivityDatePart(act)} 18:30:00`);
+    if (!isNaN(deadline) && nowDate() >= deadline)
+      return {ok:false, msg:'申込は締め切りました'};
 
     let reg = db.regs.find(r => r.activityId === actId && r.userId === uid);
     if (reg && ACTIVE.includes(reg.status))

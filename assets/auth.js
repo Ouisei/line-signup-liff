@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js?v=20261227p';
-import { toast } from './ui.js?v=20261228g';
+import { toast } from './ui.js?v=20261228h';
 import { t } from './i18n.js?v=20261227p';
 
 export async function liffAutoLogin() {

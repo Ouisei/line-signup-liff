@@ -1735,20 +1735,25 @@ input.is-invalid, textarea.is-invalid{
   padding:0;
 }
 .detail-roster .roster-grid{
-  grid-template-columns:1fr;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
 }
 .detail-roster .roster-cell{
+  justify-content:flex-start;
+  flex-wrap:wrap;
   border:1.5px solid var(--ink);
   border-radius:var(--radius-pill);
   -webkit-text-fill-color:currentColor;
+}
+.detail-roster .roster-name{
+  flex-basis:100%;
 }
 .detail-roster .roster-cell.is-confirmed{
   background:#DCFCE7;
   color:#166534;
 }
 .detail-roster .roster-cell.is-reserved{
-  background:var(--ink);
-  color:#D4FF47;
+  background:#E0F2FE;
+  color:#0369A1;
 }
 .detail-roster .roster-cell.is-pending{
   background:#FEF3C7;
