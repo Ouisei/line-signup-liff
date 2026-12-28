@@ -189,30 +189,36 @@ main.wrap{
 
 .top-controls{
   display:flex;
-  flex-direction:column;
-  align-items:flex-end;
-  gap:6px;
+  align-items:center;
+  gap:12px;
   flex:none;
 }
 .mode-switch{
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  min-width:36px;
-  min-height:24px;
-  padding:2px 7px;
-  border:2px solid var(--ink);
+  min-width:44px;
+  min-height:44px;
+  padding:2px 8px;
+  border:2px solid #6D28D9;
   border-radius:999px;
-  background:var(--cream);
-  color:var(--ink);
+  background:#EDE9FE;
+  color:#6D28D9 !important;
+  -webkit-text-fill-color:#6D28D9;
   font-family:var(--font-mono);
-  font-size:9px;
+  font-size:12px;
   font-weight:900;
   line-height:1;
   text-decoration:none;
   white-space:nowrap;
   box-shadow:0 1px 0 var(--ink);
   -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+.mode-switch.is-active{
+  background:#6D28D9;
+  color:#FFFDF7 !important;
+  -webkit-text-fill-color:#FFFDF7;
 }
 
 .sub-badges{
@@ -312,7 +318,7 @@ main.wrap{
 
 .lang-badge{
   min-width:44px;
-  height:36px;
+  height:44px;
   border-radius:var(--radius-pill);
   background:var(--lime);
   border:var(--b);
@@ -329,6 +335,7 @@ main.wrap{
   cursor:pointer;
   color:var(--ink);
   padding:0 10px;
+  touch-action:manipulation;
   transition:transform 160ms ease-out, box-shadow 160ms ease-out;
 }
 .lang-badge::before{

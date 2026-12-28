@@ -194,7 +194,7 @@ export function renderHeader(pageName, headerOptions = {}){
   const nextLang = SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(lang) + 1) % SUPPORTED_LANGS.length];
 
   const modeSwitch = pageName === 'admin'
-    ? `<a class="mode-switch" href="index.html">Usr</a>`
+    ? `<a class="mode-switch is-active" href="index.html">Usr</a>`
     : `<a class="mode-switch" href="admin.html">Adm</a>`;
 
   const demoOn = isDemoEnabled();
@@ -254,9 +254,14 @@ export function renderHeader(pageName, headerOptions = {}){
     ${modeBar}
   </header>`;
 
-  host.querySelector('#btnLangSwitch')?.addEventListener('click', () => {
+  host.querySelector('#btnLangSwitch')?.addEventListener('click', (event) => {
+    event.stopPropagation();
     setLang(nextLang);
     renderHeader(pageName, headerOptions);
+  });
+
+  host.querySelector('a.mode-switch')?.addEventListener('click', (event) => {
+    event.stopPropagation();
   });
 
   host.querySelector('#btnDemoSwitch')?.addEventListener('click', () => {
