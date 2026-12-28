@@ -1687,6 +1687,10 @@ input.is-invalid, textarea.is-invalid{
 .detail-sheet-body > .event-card.card{
   background:var(--cream);
 }
+.detail-sheet-body > .event-card.is-emergency{
+  border-left:var(--b);
+  box-shadow:0 6px 0 var(--focus);
+}
 .detail-sheet-body .progress{
   background:var(--panel);
 }
@@ -1874,6 +1878,7 @@ h2,
   }
   .detail-sheet-body > .event-card:not(.is-past):not(.is-reordering):hover{
     transform:none;
+    box-shadow:0 7px 0 var(--focus);
   }
   .roster-toggle:hover{
     background:var(--lavender-soft);
