@@ -1694,6 +1694,21 @@ input.is-invalid, textarea.is-invalid{
 .detail-sheet-body .progress{
   background:var(--panel);
 }
+.detail-sheet-body [data-capacity-band] .progress-fill{
+  width:var(--capacity-width) !important;
+}
+.detail-sheet-body [data-capacity-band="empty"] .progress-fill{
+  border-right:0;
+}
+.detail-sheet-body [data-capacity-band]:not([data-capacity-band="empty"]) .progress-fill{
+  min-width:16px;
+  max-width:100%;
+  border-right:0;
+}
+.detail-sheet-body [data-capacity-band="low"] .progress-fill{ background:#38BDF8; }
+.detail-sheet-body [data-capacity-band="medium"] .progress-fill{ background:#FACC15; }
+.detail-sheet-body [data-capacity-band="high"] .progress-fill{ background:#FF6B2B; }
+.detail-sheet-body [data-capacity-band="full"] .progress-fill{ background:#F43F5E; }
 .detail-sheet-body .note-box{
   background:var(--white);
 }
@@ -1711,6 +1726,56 @@ input.is-invalid, textarea.is-invalid{
   box-shadow:none;
   margin:0;
   padding:0;
+}
+.detail-roster .roster-grid{
+  grid-template-columns:1fr;
+}
+.detail-roster .roster-cell{
+  border:1.5px solid var(--ink);
+  border-radius:var(--radius-pill);
+  -webkit-text-fill-color:currentColor;
+}
+.detail-roster .roster-cell.is-confirmed{
+  background:#DCFCE7;
+  color:#166534;
+}
+.detail-roster .roster-cell.is-reserved{
+  background:var(--ink);
+  color:#D4FF47;
+}
+.detail-roster .roster-cell.is-pending{
+  background:#FEF3C7;
+  color:#92400E;
+}
+.detail-roster .roster-cell.is-wait{
+  background:#EDE9FE;
+  color:#6D28D9;
+  border-color:#6D28D9;
+}
+.detail-roster .roster-badge,
+.detail-roster .wait-no{
+  flex:none;
+  border:1px solid currentColor;
+  border-radius:var(--radius-pill);
+  background:transparent;
+  color:inherit;
+  -webkit-text-fill-color:currentColor;
+}
+.detail-roster .wait-no{
+  margin-right:0;
+}
+.detail-roster .me-tag{
+  flex:none;
+  margin-left:0;
+  color:var(--ink);
+  -webkit-text-fill-color:currentColor;
+}
+.detail-roster .reserved-label-short{
+  display:none;
+}
+@media (max-width:380px){
+  .detail-roster .reserved-label-full{ display:none; }
+  .detail-roster .reserved-label-short{ display:inline; }
 }
 .detail-sheet-body .card-footer-actions{
   flex:none;
