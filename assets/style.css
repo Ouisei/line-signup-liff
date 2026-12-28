@@ -1783,6 +1783,7 @@ input.is-invalid, textarea.is-invalid{
 }
 .detail-roster .roster-badge{
   flex:none;
+  margin-left:auto;
   white-space:nowrap;
   font-size:clamp(8px, 2.5vw, 10px);
   line-height:1;

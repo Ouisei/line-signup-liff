@@ -145,6 +145,12 @@ for (const [lang, labels] of Object.entries(translations)) {
     assert.ok(waitingHtml.includes(`>${labels.wait} #1</span>`));
     assert.ok(waitingHtml.includes(`<div class="roster-section-title">${labels.title}</div>`));
     assert.ok(waitingHtml.includes(`<div class="detail-roster-summary">${labels.summary}</div>`));
+    assert.ok(!waitingHtml.includes(`<span class="pill pill-warn">${t('user.waitCountPill', { count: 1 })}</span>`));
+    detailContext.isEmergencyAct = () => true;
+    const emergencyHtml = renderDetail(act, 'W1', {}, 'OPEN', false);
+    assert.ok(!emergencyHtml.includes(`<span class="pill pill-warn">${t('user.waitCountPill', { count: 1 })}</span>`));
+    assert.ok(emergencyHtml.includes(`<div class="detail-roster-summary">${labels.summary}</div>`));
+    detailContext.isEmergencyAct = () => false;
     assert.match(renderDetail(act, 'new', {}, 'ABORTED', false), /class="btn danger" type="button" disabled/);
     assert.match(renderDetail(act, 'new', {}, 'ENDED', false), /class="btn btn-status-locked" type="button" disabled/);
     detailContext.isPastCutoff = () => true;

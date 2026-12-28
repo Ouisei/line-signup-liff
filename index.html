@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261228k">
+<link rel="stylesheet" href="assets/style.css?v=20261228l">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -631,7 +631,6 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
   const cancelDeadlineHtml = formedUnderMin
     ? `<div class="pill-row formation-deadline">
          <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
-         ${waitCount ? `<span class="pill pill-warn">${escapeHtml(t('user.waitCountPill', { count: waitCount }))}</span>` : ''}
        </div>`
     : '';
 
@@ -659,7 +658,6 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
            </div>`
         : `<div class="pill-row">
              <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
-             ${waitCount ? `<span class="pill pill-warn">${escapeHtml(t('user.waitCountPill', { count: waitCount }))}</span>` : ''}
            </div>
            <div class="meta" data-capacity-band="${capacityBand}" style="--capacity-width:${Math.min(100, capacityRatio * 100)}%">${quotaHtml(act)}</div>`}
       ${myBadge}
