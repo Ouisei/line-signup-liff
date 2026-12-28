@@ -800,41 +800,6 @@ h2::before{
 .card.is-emergency .card-head-mobile{
   padding-top:4px;
 }
-.emergency-pin{
-  position:absolute;
-  top:-15px;
-  left:50%;
-  width:28px;
-  height:34px;
-  margin-left:-14px;
-  transform:none !important;
-  rotate:0deg;
-  z-index:4;
-  animation:pin-drop 320ms cubic-bezier(.22,1,.36,1) both;
-  filter:drop-shadow(2px 3px 0 var(--ink));
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 34'%3E%3Cpath d='M14 2C8.48 2 4 6.48 4 12c0 4.6 3.1 8.48 7.3 9.65L14 32l2.7-10.35C20.9 20.48 24 16.6 24 12c0-5.52-4.48-10-10-10Z' fill='%23FF2E4D' stroke='%2314151A' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='9.5' cy='9.5' r='3' fill='%23fff'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;
-  background-position:center;
-  background-size:28px 34px;
-}
-.pin-head{
-  display:none;
-}
-.pin-head::after{
-  content:none;
-}
-.pin-needle{
-  display:none;
-}
-.emergency-warning-bar{
-  position:absolute;
-  top:0;
-  left:0;
-  bottom:0;
-  display:none;
-  background:var(--red);
-  border-right:0;
-}
 .emergency-label{
   display:inline-flex;
   align-items:center;
@@ -1022,11 +987,6 @@ h2::before{
 @keyframes status-pulse{
   0%,100%{ opacity:1; transform:scale(1); }
   50%{ opacity:.4; transform:scale(.82); }
-}
-@keyframes pin-drop{
-  0%{ translate:0 14px; }
-  65%{ translate:0 -3px; }
-  100%{ translate:0 0; }
 }
 .my-status-sticky{
   position: -webkit-sticky;
@@ -1724,6 +1684,15 @@ input.is-invalid, textarea.is-invalid{
   min-height:0;
   margin-bottom:6px;
 }
+.detail-sheet-body > .event-card.card{
+  background:var(--cream);
+}
+.detail-sheet-body .progress{
+  background:var(--panel);
+}
+.detail-sheet-body .note-box{
+  background:var(--white);
+}
 .detail-sheet-body .card-head-mobile{
   min-height:0;
   overflow-y:auto;
@@ -1847,8 +1816,7 @@ h2,
 .pill-open,
 .formation-recruiting,
 .formation-deadline .pill-danger,
-.card:not(.is-emergency) .pill-row > .pill-danger,
-.emergency-pin{
+.card:not(.is-emergency) .pill-row > .pill-danger{
   transform:none !important;
   rotate:0deg;
 }
