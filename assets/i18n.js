@@ -167,7 +167,7 @@ const zh = {
   'admin.field.date': '活动日期',
   'admin.field.time': '活动时间',
   'admin.field.cutoff': '人数判定时间: 默认 {time} // 未达标不中止，进入补位',
-  'admin.field.cutoffEdit': '人数判定时间: 默认 {time}',
+  'admin.field.cutoffEdit': '人数判定时间: 默认 {time} // 未达标不中止，进入补位',
   'admin.field.specialDay': '特殊日子',
   'admin.special.halloween': '万圣节',
   'admin.special.christmas': '圣诞节',
@@ -437,7 +437,7 @@ const ja = {
   'admin.field.date': '開催日',
   'admin.field.time': '開催時間',
   'admin.field.cutoff': '人数判定時刻: 既定 {time} // 未達でも中止せず補充受付',
-  'admin.field.cutoffEdit': '人数判定時刻: 既定 {time}',
+  'admin.field.cutoffEdit': '人数判定時刻: 既定 {time} // 未達でも中止せず補充受付',
   'admin.field.specialDay': '特別日',
   'admin.special.halloween': 'ハロウィン',
   'admin.special.christmas': 'クリスマス',
@@ -707,7 +707,7 @@ const en = {
   'admin.field.date': 'Date',
   'admin.field.time': 'Time',
   'admin.field.cutoff': 'Decision check: default {time} // below min: no auto-abort, fill-ups open',
-  'admin.field.cutoffEdit': 'Decision check: default {time}',
+  'admin.field.cutoffEdit': 'Decision check: default {time} // below min: no auto-abort, fill-ups open',
   'admin.field.specialDay': 'Special day',
   'admin.special.halloween': 'Halloween',
   'admin.special.christmas': 'Christmas',
@@ -812,6 +812,23 @@ const en = {
 };
 
 const DICT = { zh, ja, en };
+
+export function localizePresetNote(note){
+  const keys = ['user.standardNote', 'user.special.halloween', 'user.special.christmas', 'user.special.basketball_birthday'];
+  const key = keys.find(k => Object.values(DICT).some(dict => dict[k] === note));
+  if (key) return t(key);
+  const legacySpecial = {
+    '万圣节特别场 // 可穿戴万圣节元素 // 注意场地防滑 // 取消截止: 当日18:30': 'user.special.halloween',
+    '圣诞节特别场 // 现场小礼物/互动 // 可自带圣诞饰品 // 取消截止: 当日18:30': 'user.special.christmas'
+  };
+  if (Object.prototype.hasOwnProperty.call(legacySpecial, note)) return t(legacySpecial[note]);
+  const legacyStandard = [
+    '请提前10分钟到场热身，如需取消报名请于活动当天 18:30 前操作。',
+    '開始10分前までに会場へお越しください。キャンセルする場合は、活動当日18:30までに操作してください。',
+    'Please arrive 10 minutes early for warm-up. If you need to cancel, please do so before 18:30 on the activity day.'
+  ];
+  return legacyStandard.includes(note) ? t('user.standardNote') : note;
+}
 
 export function getLang(){
   const saved = localStorage.getItem(LANG_KEY);

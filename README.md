@@ -156,6 +156,7 @@ LIFF_ID: '2013327202-nWirKp67'
 - `en`：英文
 
 语言选择保存在 `localStorage` 的 `signup_bot_lang`。文案集中于 `assets/i18n.js`。
+管理员默认备注和特别日预设会随语言显示；自定义备注保持原样。
 
 ## 数据与状态
 

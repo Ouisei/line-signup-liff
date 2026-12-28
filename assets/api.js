@@ -1,6 +1,6 @@
 import { state } from './config.js?v=20261227p';
-import { showLoading, toast } from './ui.js?v=20261228k';
-import { t } from './i18n.js?v=20261228k';
+import { showLoading, toast } from './ui.js?v=20261228m';
+import { t } from './i18n.js?v=20261228m';
 
 let customTransport = null;
 

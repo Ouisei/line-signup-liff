@@ -12,8 +12,48 @@ globalThis.localStorage = {
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
 const { escapeHtml } = await import('../assets/format.js?v=20261227p');
-const { t, LANG_KEY } = await import('../assets/i18n.js?v=20261228k');
-const { occupied, statusBadge, waitlistPosition } = await import('../assets/ui.js?v=20261228k');
+const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261228m');
+const { occupied, statusBadge, waitlistPosition } = await import('../assets/ui.js?v=20261228m');
+
+test('stored note presets follow language while custom notes remain unchanged', () => {
+  localStorage.setItem(LANG_KEY, 'zh');
+  const standard = t('user.standardNote');
+  const holiday = t('user.special.halloween');
+  for (const lang of ['ja', 'en', 'zh']) {
+    localStorage.setItem(LANG_KEY, lang);
+    assert.equal(localizePresetNote(standard), t('user.standardNote'));
+    assert.equal(localizePresetNote(holiday), t('user.special.halloween'));
+    assert.equal(localizePresetNote('请提前10分钟到场热身，如需取消报名请于活动当天 18:30 前操作。'), t('user.standardNote'));
+    assert.equal(localizePresetNote('万圣节特别场 // 可穿戴万圣节元素 // 注意场地防滑 // 取消截止: 当日18:30'), t('user.special.halloween'));
+    assert.equal(localizePresetNote('Custom note'), 'Custom note');
+    assert.equal(localizePresetNote('toString'), 'toString');
+    assert.equal(localizePresetNote(''), '');
+  }
+});
+
+test('admin capacity bands use the user-view thresholds', () => {
+  const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  const first = admin.indexOf('function renderAdminActivityCard(');
+  const last = admin.indexOf('\nasync function renderAdmin()', first);
+  assert.ok(first >= 0 && last > first);
+  let count = 0;
+  let title = 'Test';
+  const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
+    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml,
+    getActivityNote: () => '', localizePresetNote,
+    getActivityDatePart: () => '2027-01-15', getActivityCutoffDate: () => ({}),
+    isFormedUnderMin: () => false, occupied: () => count,
+    getActivityMinCapacity: () => 0, getCutoffResult: () => '',
+    formatDisplayTitle: () => title, quotaHtml: () => ''
+  });
+  for (const [occupiedCount, band] of [[0, 'empty'], [9, 'low'], [10, 'medium'], [16, 'medium'], [17, 'high'], [20, 'full'], [21, 'full']]) {
+    count = occupiedCount;
+    assert.match(render({ id: 1, capacity: 20 }, {}, 'OPEN', false), new RegExp(`data-capacity-band="${band}"`));
+  }
+  title = "Team <A & B's 42>";
+  assert.ok(render({ id: 1, capacity: 20 }, {}, 'OPEN', false)
+    .includes(`Team &lt;A &amp; B&#39;s <span class="admin-number">42</span>&gt;`));
+});
 
 const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 function extract(start, end) {
