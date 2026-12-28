@@ -1738,14 +1738,27 @@ input.is-invalid, textarea.is-invalid{
   grid-template-columns:repeat(2, minmax(0, 1fr));
 }
 .detail-roster .roster-cell{
-  justify-content:flex-start;
-  flex-wrap:wrap;
+  display:grid;
+  grid-template-columns:minmax(0, 1fr);
+  grid-template-rows:16px 16px;
+  justify-items:start;
+  align-content:center;
+  gap:3px;
+  padding:6px;
   border:1.5px solid var(--ink);
   border-radius:var(--radius-pill);
   -webkit-text-fill-color:currentColor;
 }
+.detail-roster .roster-identity{
+  display:flex;
+  align-items:center;
+  gap:4px;
+  width:100%;
+  min-width:0;
+  white-space:nowrap;
+}
 .detail-roster .roster-name{
-  flex-basis:100%;
+  flex:0 1 auto;
 }
 .detail-roster .roster-cell.is-confirmed{
   background:#DCFCE7;
@@ -1764,21 +1777,27 @@ input.is-invalid, textarea.is-invalid{
   color:#6D28D9;
   border-color:#6D28D9;
 }
-.detail-roster .roster-badge,
-.detail-roster .wait-no{
-  flex:none;
+.detail-roster .roster-badge{
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:clamp(8px, 2.5vw, 10px);
+  line-height:1;
+  padding:1px 3px;
   border:1px solid currentColor;
   border-radius:var(--radius-pill);
   background:transparent;
   color:inherit;
   -webkit-text-fill-color:currentColor;
 }
-.detail-roster .wait-no{
-  margin-right:0;
-}
 .detail-roster .me-tag{
   flex:none;
   margin-left:0;
+  padding:1px 3px;
+  font-size:9px;
+  line-height:1;
+  white-space:nowrap;
   color:var(--ink);
   -webkit-text-fill-color:currentColor;
 }

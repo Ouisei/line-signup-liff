@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261228h">
+<link rel="stylesheet" href="assets/style.css?v=20261228i">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -263,12 +263,15 @@ function renderRosterPanel(act, rows, { singleGrid = false } = {}) {
     const name = singleGrid && r.status === 'RESERVED' && !String(r.userName || '').trim()
       ? t('roster.reservedPlaceholder')
       : r.userName || r.userId;
+    const badgeLabel = singleGrid && isWait
+      ? `${t('status.WAITLIST')}${pos ? ` #${pos}` : ''}`
+      : meta.label;
     const badge = singleGrid && r.status === 'RESERVED'
       ? `<span class="roster-badge ${meta.cls}" title="${escapeHtml(t('roster.reservedLabel'))}"><span class="reserved-label-full">${escapeHtml(t('roster.reservedLabel'))}</span><span class="reserved-label-short">${escapeHtml(meta.label)}</span></span>`
-      : meta.label
-        ? `<span class="roster-badge ${meta.cls}">${escapeHtml(meta.label)}</span>`
+      : badgeLabel
+        ? `<span class="roster-badge ${meta.cls}">${escapeHtml(badgeLabel)}</span>`
         : '';
-    const waitNo = isWait
+    const waitNo = isWait && !singleGrid
       ? `<span class="wait-no">#${pos || r.queueSeq || ''}</span>`
       : '';
     const meTag = isMe
@@ -276,7 +279,7 @@ function renderRosterPanel(act, rows, { singleGrid = false } = {}) {
       : '';
 
     const identity = singleGrid
-      ? `<span class="roster-name">${escapeHtml(name)}</span>${meTag}${waitNo}`
+      ? `<span class="roster-identity"><span class="roster-name">${escapeHtml(name)}</span>${meTag}</span>`
       : `<span class="roster-name">${waitNo}${escapeHtml(name)}${meTag}</span>`;
 
     return `<div class="roster-cell ${meta.cls} ${isMe ? 'is-me' : ''}"
