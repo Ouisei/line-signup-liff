@@ -32,9 +32,12 @@
 │   ├── format.js       # 日期、标题与显示格式
 │   ├── i18n.js         # 中文/日文/英文文案
 │   ├── notes.js        # 活动备注缓存
+│   ├── roster.js       # 用户与管理员共用的参加者名单
 │   ├── style.css       # 全局视觉与响应式样式
 │   ├── sync.js         # Demo 状态同步缓存
+│   ├── transitions.js  # 紧急解除与延迟回位状态
 │   └── ui.js           # 头部、状态徽章、人数与通用 UI
+├── tests/              # 状态、候补、名单与过渡回归测试
 └── README.md
 ```
 
@@ -128,8 +131,9 @@ LIFF_ID: '2013327202-nWirKp67'
 
 “首次未达标”和“达标后回落”共用同一紧急分支。系统不会因人数不足自动中止；只有管理员手动中止才进入 `ABORTED`。
 
-18:30 是取消/变更截止，不是自动中止时间。
+18:30 是报名、确认及用户取消/变更的截止时间，不是自动中止时间；活动提前开始不会把报名截止提前。
 截止前满员报名进入候补，不占正选名额；正选取消后按候补顺位递补。截止后用户页禁用报名与取消操作。
+管理员预留计入正选人数；同一活动中的有效报名不能重复加入，其他活动的预留不构成冲突。
 
 ## 紧急卡片结构
 
@@ -143,9 +147,9 @@ LIFF_ID: '2013327202-nWirKp67'
 - 状态方块与普通绿色状态方块使用相同闪烁节奏
 - 进度与风险合并为一个粗黑框容器，中间使用水平虚线分隔
 - 0 人时参与者列表仍显示空态
-- 解除紧急时原位降级，下一次刷新使用 320–420ms Y轴 FLIP 动画回原日期/编号排序位
+- 解除紧急时原位降级；普通重绘保留位置，下一次成功刷新使用 380ms Y 轴 FLIP 回原排序位
 
-动画受 `prefers-reduced-motion` 控制。
+刷新时再次跌破最低人数会直接置顶，不播放回落动画；`prefers-reduced-motion` 会禁用 FLIP 动画。
 
 ## 多语言
 
@@ -156,7 +160,7 @@ LIFF_ID: '2013327202-nWirKp67'
 - `en`：英文
 
 语言选择保存在 `localStorage` 的 `signup_bot_lang`。文案集中于 `assets/i18n.js`。
-管理员默认备注和特别日预设会随语言显示；自定义备注保持原样。
+默认备注和特别日预设会随语言显示；自定义备注保持原样。Demo 操作提示随界面语言切换。
 
 ## 数据与状态
 
@@ -215,6 +219,7 @@ Google Sheets 工作表：
 node --check assets/activity.js
 node --check assets/i18n.js
 node --check assets/demo.js
+node --test tests\roster-render.test.mjs tests\waitlist.test.mjs tests\transitions.test.mjs
 ```
 
 页面内的 module script 可先提取为 `.mjs` 再检查。提交前建议执行：
@@ -222,6 +227,8 @@ node --check assets/demo.js
 ```powershell
 git diff --check
 ```
+
+静态资源使用版本参数和页面 no-cache meta；当前仓库没有注册或提供 Service Worker。
 
 ## 安全说明
 

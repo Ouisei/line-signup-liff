@@ -2,14 +2,14 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 管理员后台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261228m">
+<link rel="stylesheet" href="assets/style.css?v=20261228n">
 </head>
 <body class="admin-page">
 <header id="siteHeader"></header>
@@ -29,24 +29,25 @@
 <script type="module">
 import {
   CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
-  occupied, waitlistPosition, blacklistActive, statusBadge, quotaHtml, nowDate, parse,
+  occupied, blacklistActive, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
-} from './assets/app.js?v=20261228m';
-import { withLoading, renderHeader } from './assets/ui.js?v=20261228m';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261228m';
+} from './assets/app.js?v=20261228n';
+import { withLoading, renderHeader, getCapacityBand } from './assets/ui.js?v=20261228n';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261228n';
 import {
   DEFAULT_MIN_CAPACITY, DEFAULT_CUTOFF_TIME, normalizeTimeStr,
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase,
   getCutoffResult, isFormedUnderMin
-} from './assets/activity.js?v=20261228m';
+} from './assets/activity.js?v=20261228n';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261228m';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261228n';
+import { sortParticipants, renderRosterCell } from './assets/roster.js?v=20261228n';
 import {
   isDemoEnabled, setDemoEnabled, resetDemoDb,
   getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime, formatDateTime
-} from './assets/demo.js?v=20261228h';
+} from './assets/demo.js?v=20261228n';
 
-const EXPANDED = new Set();
+const COLLAPSED = new Set();
 const EDITING = new Set();
 let PAST_EXPANDED = false;
 let PENDING_CREATE_DRAFT = null;
@@ -137,14 +138,6 @@ function normalizeLocationNumbering(raw) {
 function applyStaticTexts() {
   document.title = t('page.admin.title');
   document.documentElement.lang = getLang() === 'zh' ? 'zh-CN' : getLang();
-}
-
-function rosterCellClass(status) {
-  if (status === 'RESERVED') return 'is-reserved';
-  if (status === 'CONFIRMED') return 'is-confirmed';
-  if (status === 'PENDING_CONTACT') return 'is-pending';
-  if (status === 'WAITLIST') return 'is-wait';
-  return '';
 }
 
 function closeCreatePreviewSheet() {
@@ -290,7 +283,7 @@ function openDeleteConfirmSheet(act) {
 }
 
 function renderAdminActivityCard(act, cache, phase, isPast) {
-  const expanded = EXPANDED.has(act.id);
+  const expanded = !COLLAPSED.has(act.id);
   const editing = EDITING.has(act.id);
   const noteText = localizePresetNote(getActivityNote(act, cache));
   const datePart = getActivityDatePart(act);
@@ -301,9 +294,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
   const formedUnderMin = isFormedUnderMin(act);
   const occNow = occupied(act.id);
   const capacity = Number(act.capacity || 0);
-  const ratio = capacity > 0 ? occNow / capacity : 0;
-  const capacityBand = occNow === 0 || capacity <= 0 ? 'empty'
-    : ratio < 0.5 ? 'low' : ratio < 0.85 ? 'medium' : ratio < 1 ? 'high' : 'full';
+  const capacityBand = getCapacityBand(occNow, capacity);
   const titleHtml = formatDisplayTitle(act).split(/(\d+)/)
     .map((part, index) => index % 2 ? `<span class="admin-number">${escapeHtml(part)}</span>` : escapeHtml(part))
     .join('');
@@ -316,8 +307,8 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       ? `<span class="pill pill-danger">${escapeHtml(t('phase.ABORTED'))}</span>`
       : phase === 'DEADLINE'
         ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
-        : `<span class="pill pill-open">${escapeHtml(t('phase.OPEN'))}</span>`;
-  const formedBadge = (!isEnded && !isAborted && cutoffResult === 'FORMED')
+        : `<span class="pill pill-open">${escapeHtml(t(formedUnderMin ? 'user.recruitingStatus' : 'phase.OPEN'))}</span>`;
+  const formedBadge = (!isEnded && !isAborted && !formedUnderMin && cutoffResult === 'FORMED')
     ? `<span class="pill pill-warn">${escapeHtml(t('phase.FORMED'))}</span>`
     : '';
   const underMinHint = formedUnderMin
@@ -416,30 +407,21 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
   }
 
   if (expanded) {
-    html += '<div class="roster-panel">';
-    const regs = state.db.regs
-      .filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
-      .sort((a, b) => {
-        const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };
-        const oa = (order[a.status] ?? 9) - (order[b.status] ?? 9);
-        if (oa !== 0) return oa;
-        if (a.status === 'WAITLIST') return (a.queueSeq || 0) - (b.queueSeq || 0);
-        return (a.createdAt || '').localeCompare(b.createdAt || '');
-      });
+    const regs = sortParticipants(state.db.regs.filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status)));
+    const wait = regs.filter(r => r.status === 'WAITLIST').length;
+    html += `<div class="roster-panel detail-roster">
+      <div class="roster-section-title">${escapeHtml(t('roster.toggle', { count: regs.length }))}</div>
+      <div class="detail-roster-summary">${escapeHtml(t('roster.summary', { seated: occNow, max: capacity, wait }))}</div>`;
     if (!regs.length) {
       html += `<p class="hint">${escapeHtml(t('roster.empty'))}</p>`;
     } else {
-      html += '<div class="roster-grid admin-roster-grid">';
+      html += '<div class="roster-grid admin-participant-grid">';
       regs.forEach(r => {
-        const pos = r.status === 'WAITLIST' ? waitlistPosition(act.id, r.queueSeq, r) : 0;
         const inBL = blacklistActive(r.userId);
-        html += `<div class="roster-cell ${rosterCellClass(r.status)}">
-          <div style="min-width:0;">
-            <b title="${escapeHtml(r.userId)}">${escapeHtml(r.userName || r.userId)}</b>
-            ${statusBadge(r.status, pos)}
-            ${inBL ? `<span class="pill pill-danger">${escapeHtml(t('admin.blacklistBadge'))}</span>` : ''}
-          </div>
-          <button class="btn danger" style="padding:4px 8px;font-size:11px;" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}" type="button" ${isEnded ? 'disabled' : ''}>${escapeHtml(t('common.cancel'))}</button>
+        html += `<div class="admin-participant">
+          ${renderRosterCell(act, r)}
+          ${inBL ? `<span class="pill pill-danger">${escapeHtml(t('admin.blacklistBadge'))}</span>` : ''}
+          <button class="btn danger" data-cancel-act="${act.id}" data-uid="${escapeHtml(r.userId)}" type="button" ${isEnded ? 'disabled' : ''}>${escapeHtml(t('common.cancel'))}</button>
         </div>`;
       });
       html += '</div>';
@@ -573,9 +555,10 @@ async function renderAdmin() {
     const past = [];
     state.db.acts.forEach(act => {
       const phase = getActivityPhase(act);
-      if (phase === 'ENDED') past.push({ act, phase });
+      if (phase === 'ENDED' || phase === 'ABORTED') past.push({ act, phase });
       else upcoming.push({ act, phase });
     });
+    upcoming.sort((a, b) => Number(isFormedUnderMin(b.act)) - Number(isFormedUnderMin(a.act)));
 
     html += `<h2>${escapeHtml(t('admin.listHeading'))}</h2>`;
     if (!upcoming.length) {
@@ -832,7 +815,7 @@ async function renderAdmin() {
   }));
   app.querySelectorAll('[data-expand]').forEach(b => b.addEventListener('click', () => {
     const id = Number(b.dataset.expand);
-    EXPANDED.has(id) ? EXPANDED.delete(id) : EXPANDED.add(id);
+    COLLAPSED.has(id) ? COLLAPSED.delete(id) : COLLAPSED.add(id);
     renderAdmin();
   }));
   app.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyOpenChatSummary(Number(b.dataset.copy))));

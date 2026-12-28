@@ -1,10 +1,10 @@
 import { CONFIG, state } from './config.js?v=20261227p';
 import { parse, nowDate, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart } from './format.js?v=20261227p';
-import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml, renderHeader } from './ui.js?v=20261228m';
-import { liffAutoLogin, ensureAdminAuth } from './auth.js?v=20261228m';
-import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js?v=20261228m';
-import { isDemoEnabled, demoApi } from './demo.js?v=20261228h';
-import { t } from './i18n.js?v=20261228m';
+import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml, renderHeader } from './ui.js?v=20261228n';
+import { liffAutoLogin, ensureAdminAuth } from './auth.js?v=20261228n';
+import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js?v=20261228n';
+import { isDemoEnabled, demoApi } from './demo.js?v=20261228n';
+import { t } from './i18n.js?v=20261228n';
 
 export const ACTIVE = CONFIG.ACTIVE;
 
@@ -48,7 +48,7 @@ export async function initPage(pageName, onReady, headerOptions = {}) {
   headerHost?.addEventListener('click', async (e) => {
     if (e.target.closest('#btnRefresh')) {
       await loadState();
-      await onReady();
+      await onReady('refresh');
     }
   });
 

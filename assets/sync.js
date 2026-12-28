@@ -1,5 +1,5 @@
 import { state } from './config.js?v=20261227p';
-import { loadState } from './api.js?v=20261228m';
+import { loadState } from './api.js?v=20261228n';
 
 const STATE_CACHE_KEY = 'bot_state_cache_v1';
 
@@ -64,5 +64,7 @@ export async function syncAfterWrite(res) {
   if (!applyServerState(res)) {
     await loadState();
     saveStateCache(state.db);
+    return !state.loadFailed;
   }
+  return false;
 }

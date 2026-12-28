@@ -12,8 +12,22 @@ globalThis.localStorage = {
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
 const { escapeHtml } = await import('../assets/format.js?v=20261227p');
-const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261228m');
-const { occupied, statusBadge, waitlistPosition } = await import('../assets/ui.js?v=20261228m');
+const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261228n');
+const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261228n');
+const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261228n');
+
+test('all supported languages share translation keys and interpolation parameters', () => {
+  const source = readFileSync(new URL('../assets/i18n.js', import.meta.url), 'utf8').replace(/\bexport /g, '');
+  const dictionaries = vm.runInNewContext(`${source}\n({ zh, ja, en })`);
+  const keys = Object.keys(dictionaries.zh).sort();
+  const variables = text => [...new Set(text.match(/\{\w+\}/g) || [])].sort().join(',');
+  for (const language of ['ja', 'en']) {
+    assert.deepEqual(Object.keys(dictionaries[language]).sort(), keys);
+    for (const key of keys) {
+      assert.equal(variables(dictionaries[language][key]), variables(dictionaries.zh[key]), `${language}: ${key}`);
+    }
+  }
+});
 
 test('stored note presets follow language while custom notes remain unchanged', () => {
   localStorage.setItem(LANG_KEY, 'zh');
@@ -39,12 +53,13 @@ test('admin capacity bands use the user-view thresholds', () => {
   let count = 0;
   let title = 'Test';
   const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
-    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml,
+    COLLAPSED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand,
     getActivityNote: () => '', localizePresetNote,
     getActivityDatePart: () => '2027-01-15', getActivityCutoffDate: () => ({}),
     isFormedUnderMin: () => false, occupied: () => count,
     getActivityMinCapacity: () => 0, getCutoffResult: () => '',
-    formatDisplayTitle: () => title, quotaHtml: () => ''
+    formatDisplayTitle: () => title, quotaHtml: () => '',
+    sortParticipants, renderRosterCell, blacklistActive: () => false
   });
   for (const [occupiedCount, band] of [[0, 'empty'], [9, 'low'], [10, 'medium'], [16, 'medium'], [17, 'high'], [20, 'full'], [21, 'full']]) {
     count = occupiedCount;
@@ -63,17 +78,7 @@ function extract(start, end) {
   return page.slice(first, last);
 }
 
-const context = { CONFIG, state, t, escapeHtml, waitlistPosition };
-const sortParticipants = vm.runInNewContext(
-  `${extract('function sortParticipants(', '\nfunction renderMyStatusBar(')}\nsortParticipants`,
-  context
-);
-context.sortParticipants = sortParticipants;
-const renderRosterPanel = vm.runInNewContext(
-  `${extract('function renderRosterPanel(', '\nfunction openRosterSheet(')}\nrenderRosterPanel`,
-  context
-);
-context.renderRosterPanel = renderRosterPanel;
+const context = { CONFIG, state, t, escapeHtml, waitlistPosition, sortParticipants, renderRosterPanel };
 
 const translations = {
   ja: {
@@ -133,8 +138,8 @@ for (const [lang, labels] of Object.entries(translations)) {
     assert.ok(html.indexOf('>U14</span>') < html.indexOf('>P</span>'));
     assert.ok(html.indexOf('>P</span>') < html.indexOf('>W1</span>'));
     assert.doesNotMatch(html, /roster-section-title|class="wait-no"|>C<\/span>/);
-    assert.equal(t('user.btnJoinWaitlist'), labels.join);
-    assert.equal(t('user.btnCancelWaitlist'), labels.cancel);
+    assert.equal(t('user.btnJoin'), labels.join);
+    assert.equal(t('user.btnCancel'), labels.cancel);
     assert.equal(statusBadge('WAITLIST', 1), `<span class="roster-badge is-wait">${labels.wait} #1</span>`);
   });
 }
@@ -161,18 +166,23 @@ for (const [lang, labels] of Object.entries(translations)) {
     const rows = fixture().filter(row => ['U14', 'U15', 'W1', 'C'].includes(row.userId));
     state.db.regs = rows;
     const detailContext = {
-      ...context, occupied, statusBadge,
+      ...context, occupied, statusBadge, getCapacityBand,
       isEmergencyAct: () => false,
       getActivityMinCapacity: () => 2,
       isPastCutoff: () => false,
-      normalizePresetNote: value => value,
+      localizePresetNote: value => value,
       getActivityNote: () => '',
       getActivityDatePart: () => '',
       getActivityCutoffDate: () => ({ cutoffTime: '15:30' }),
-      renderCategoryTag: () => '',
       formatCardTitleWithoutMinCap: () => '',
       quotaHtml: () => ''
     };
+    detailContext.getActivityState = (act, { userId }) => ({
+      phase: detailContext.isEmergencyAct(act) ? 'EMERGENCY' : 'OPEN',
+      deadlinePassed: detailContext.isPastCutoff(act),
+      registered: state.db.regs.some(r => r.activityId === act.id && r.userId === userId && CONFIG.ACTIVE.includes(r.status)),
+      canJoin: !state.db.regs.some(r => r.activityId === act.id && r.userId === userId && CONFIG.ACTIVE.includes(r.status))
+    });
     const renderDetail = vm.runInNewContext(
       `${extract('function renderActivityDetails(', '\nfunction openCancelSheet(')}\nrenderActivityDetails`,
       detailContext

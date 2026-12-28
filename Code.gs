@@ -29,6 +29,9 @@ const STATUS_JA = {
   PENDING_CONTACT: '連絡不可・確認待ち',
   WAITLIST: 'キャンセル待ち',
   CANCELLED: 'キャンセル済',
+  OPEN: '受付中',
+  EMERGENCY: '追加募集中',
+  DEADLINE: '締切',
   ABORTED: '中止',
   ENDED: '終了'
 };
@@ -92,7 +95,7 @@ function calcDeadline(startStr) {
   if (isNaN(st)) return null;
   const d = new Date(st.getTime());
   d.setHours(18,30,0,0);
-  return d > st ? fmtDateTime(d) : fmtDateTime(st);
+  return fmtDateTime(d);
 }
 function getActivityDatePart(act) {
   const raw = String(act.startTime || '');
@@ -112,6 +115,11 @@ function getActivityEndDate(act) {
   }
   const st = parseDateTime(act.startTime);
   if (isNaN(st)) return new Date(NaN);
+  const match = String(act.title || '').match(/(\d{1,2}:\d{2})\s*[〜~-]\s*(\d{1,2}:\d{2})/);
+  if (match) {
+    const candidate = parseDateTime(`${getActivityDatePart(act)} ${match[2]}`);
+    if (!isNaN(candidate)) return candidate <= st ? new Date(candidate.getTime() + 86400000) : candidate;
+  }
   return new Date(st.getTime() + 2 * 3600 * 1000);
 }
 
@@ -177,6 +185,7 @@ function loadDB(ss) {
 
   acts.forEach(a => {
     a.id = Number(a.id);
+    a.deadline = calcDeadline(a.startTime) || a.deadline;
     a.capacity = Number(a.capacity);
     a.minCapacity = (a.minCapacity === '' || a.minCapacity == null) ? DEFAULT_MIN_CAPACITY : Number(a.minCapacity);
     a.cutoffTime = normalizeTimeStr(a.cutoffTime, DEFAULT_CUTOFF_TIME);
@@ -271,20 +280,31 @@ function judgeActivityCutoff(db, act) {
   act.cutoffJudgedAt = fmtDateTime(now);
   return true;
 }
-function getActivityPhaseServer(db, act) {
+function getActivityStateServer(db, act, uid) {
   const now = nowDate();
   const endDate = getActivityEndDate(act);
-  if (!isNaN(endDate) && now >= endDate) return 'ENDED';
-
-  if (act.cutoffResult === 'ABORTED') return 'ABORTED';
-  const startDate = parseDateTime(act.startTime);
-  if (act.cutoffResult === 'FORMED') {
-    if (!isNaN(startDate) && now >= startDate) return 'DEADLINE';
-    return 'OPEN';
-  }
-
-  if (!isNaN(startDate) && now >= startDate) return 'DEADLINE';
-  return 'OPEN';
+  const checkDate = getActivityCutoffDate(act).date;
+  const datePart = getActivityDatePart(act);
+  const deadline = datePart ? parseDateTime(`${datePart} 18:30:00`) : new Date(NaN);
+  const current = occupied(db, act.id);
+  const waiting = waitlistCount(db, act.id);
+  const rawMin = act.minCapacity == null || act.minCapacity === '' ? DEFAULT_MIN_CAPACITY : Number(act.minCapacity);
+  const minimum = !isNaN(rawMin) && rawMin >= 0 ? rawMin : DEFAULT_MIN_CAPACITY;
+  const deadlinePassed = !isNaN(deadline) && now >= deadline;
+  const registered = uid != null && db.regs.some(r => r.activityId === act.id && r.userId === uid && ACTIVE.includes(r.status));
+  const phase = String(act.cutoffResult || '').trim().toUpperCase() === 'ABORTED' ? 'ABORTED'
+    : !isNaN(endDate) && now >= endDate ? 'ENDED'
+      : !isNaN(checkDate) && now >= checkDate && current < minimum ? 'EMERGENCY' : 'OPEN';
+  return {
+    phase, deadlinePassed, current, waiting, registered,
+    canJoin: phase !== 'ABORTED' && phase !== 'ENDED' && !deadlinePassed && !registered,
+    joinsWaitlist: current >= Number(act.capacity || 0) || waiting > 0
+  };
+}
+function getActivityPhaseServer(db, act) {
+  const status = getActivityStateServer(db, act);
+  return status.phase === 'OPEN' || status.phase === 'EMERGENCY'
+    ? (status.deadlinePassed ? 'DEADLINE' : status.phase) : status.phase;
 }
 
 /* ================== キュー操作 ================== */
@@ -324,7 +344,7 @@ function tickInternal(db) {
   db.regs.forEach(r => {
     if (r.status === 'PENDING_CONTACT') {
       const act = db.acts.find(a => a.id === r.activityId);
-      if (act && nowDate() > parseDateTime(act.deadline)) {
+      if (act && nowDate() > parseDateTime(calcDeadline(act.startTime))) {
         if (demote(db, r, act)) seqChanged = true;
         regsChanged = true;
       }
@@ -351,20 +371,18 @@ function signup(actId, uid, kind, userName) {
     const tickRes = tickInternal(db);
     const act = db.acts.find(a => a.id === actId);
     if (!act) return {ok:false, msg:'イベントが見つかりません'};
-    const phase = getActivityPhaseServer(db, act);
-    if (phase === 'ENDED') return {ok:false, msg:'終了したイベントのため申込できません'};
-    if (phase === 'ABORTED') return {ok:false, msg:`最少催行人数（${act.minCapacity}名）未満のため中止となりました`};
-    const deadline = parseDateTime(`${getActivityDatePart(act)} 18:30:00`);
-    if (!isNaN(deadline) && nowDate() >= deadline)
+    const activityState = getActivityStateServer(db, act, uid);
+    if (activityState.phase === 'ENDED') return {ok:false, msg:'終了したイベントのため申込できません'};
+    if (activityState.phase === 'ABORTED') return {ok:false, msg:'管理者により中止されたイベントのため申込できません'};
+    if (activityState.deadlinePassed)
       return {ok:false, msg:'申込は締め切りました'};
 
     let reg = db.regs.find(r => r.activityId === actId && r.userId === uid);
-    if (reg && ACTIVE.includes(reg.status))
+    if (activityState.registered)
       return {ok:false, msg:`すでに申込済みです（${STATUS_JA[reg.status]}）`};
     const inBL = blacklistActive(db, uid);
-    const occ = occupied(db, actId), wl = waitlistCount(db, actId);
     let status, seq = null;
-    if (occ < act.capacity && wl === 0) {
+    if (!activityState.joinsWaitlist) {
       status = kind === 'UNREACHABLE' ? 'PENDING_CONTACT' : 'CONFIRMED';
     } else {
       status = 'WAITLIST'; seq = nextSeq(db);
@@ -410,7 +428,7 @@ function cancelReg(actId, uid) {
     if (!reg || !ACTIVE.includes(reg.status))
       return {ok:false, msg:'キャンセルできる申込がありません'};
     const wasSeated = SEATED.includes(reg.status);
-    const late = wasSeated && nowDate() > parseDateTime(act.deadline);
+    const late = wasSeated && nowDate() > parseDateTime(calcDeadline(act.startTime));
     reg.status = 'CANCELLED'; reg.queueSeq = null;
     let msg = 'キャンセルしました';
     let blDirty = tickRes.bl;
@@ -440,7 +458,7 @@ function confirmReg(actId, uid) {
     const reg = db.regs.find(r => r.activityId === actId && r.userId === uid);
     if (!reg || reg.status !== 'PENDING_CONTACT')
       return {ok:false, msg:'確認待ちの申込がありません'};
-    if (nowDate() > parseDateTime(act.deadline))
+    if (nowDate() >= parseDateTime(calcDeadline(act.startTime)))
       return {ok:false, msg:'締切時刻を過ぎているため確定できません'};
     reg.status = 'CONFIRMED'; reg.createdAt = fmtDateTime(nowDate());
     saveDB(db, { acts: tickRes.acts, regs: true, bl: tickRes.bl, seq: tickRes.seq });

@@ -1,5 +1,7 @@
 import { CONFIG, state } from './config.js?v=20261227p';
 import { getActivityDatePart, parse } from './format.js?v=20261227p';
+import { getActivityState } from './activity.js?v=20261228n';
+import { t, localizePresetNote } from './i18n.js?v=20261228n';
 
 export const DEMO_ENABLED_KEY = 'signup_bot_demo_enabled_v1';
 export const DEMO_DB_KEY = 'signup_bot_demo_db_v2';
@@ -40,12 +42,7 @@ export function setDemoEnabled(enabled) {
 }
 
 function getDeadlineDate(act) {
-  if (act?.deadline) {
-    const d = parse(act.deadline);
-    if (!isNaN(d)) return d;
-  }
-  const startRaw = act?.start || act?.startTime || '';
-  const datePart = String(startRaw).slice(0, 10);
+  const datePart = getActivityDatePart(act);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return null;
   const d = parse(`${datePart} 18:30:00`);
   return isNaN(d) ? null : d;
@@ -225,7 +222,7 @@ export function saveDemoUsers(list) {
 
 export function createOrSwitchDemoUser(rawId) {
   const uid = String(rawId || '').trim();
-  if (!uid) return { ok: false, msg: '请输入用户 ID' };
+  if (!uid) return { ok: false, msg: t('demo.userRequired') };
 
   const users = getGeneratedDemoUsers();
   if (!users.includes(uid)) {
@@ -245,12 +242,12 @@ export function createOrSwitchDemoUser(rawId) {
   saveDemoDb(db);
 
   document.dispatchEvent(new CustomEvent('bot:userchange'));
-  return { ok: true, userId: uid, msg: `已切换至演示用户 ${uid}` };
+  return { ok: true, userId: uid, msg: t('demo.userSwitched', { uid }) };
 }
 
 export function deleteDemoUser(uid) {
   const target = String(uid || '').trim();
-  if (!target) return { ok: false, msg: '用户 ID 为空' };
+  if (!target) return { ok: false, msg: t('demo.userRequired') };
 
   const users = getGeneratedDemoUsers().filter(u => u !== target);
   saveDemoUsers(users);
@@ -269,7 +266,7 @@ export function deleteDemoUser(uid) {
     else localStorage.removeItem(CONFIG.USER_KEY);
     document.dispatchEvent(new CustomEvent('bot:userchange'));
   }
-  return { ok: true, msg: `已删除演示用户 ${target}` };
+  return { ok: true, msg: t('demo.userDeleted', { uid: target }) };
 }
 
 export function advanceDemoTime({ addMinutes = 0, addHours = 0, addDays = 0, exactStr = '' } = {}) {
@@ -277,7 +274,7 @@ export function advanceDemoTime({ addMinutes = 0, addHours = 0, addDays = 0, exa
   let next;
   if (exactStr) {
     next = parse(exactStr);
-    if (isNaN(next)) return { ok: false, msg: '时间格式无效' };
+    if (isNaN(next)) return { ok: false, msg: t('demo.timeInvalid') };
   } else {
     const base = parse(db.now) || new Date();
     next = new Date(
@@ -295,7 +292,7 @@ export function advanceDemoTime({ addMinutes = 0, addHours = 0, addDays = 0, exa
   if (serverNowEl) serverNowEl.textContent = db.now;
   const demoNowEl = document.getElementById('adminDemoNow');
   if (demoNowEl) demoNowEl.textContent = db.now;
-  return { ok: true, now: db.now, msg: `演示时间已跳至 ${db.now}` };
+  return { ok: true, now: db.now, msg: t('demo.timeChanged', { time: db.now }) };
 }
 
 export async function demoApi(action, payload = {}) {
@@ -310,48 +307,47 @@ export async function demoApi(action, payload = {}) {
   if (action === 'signup') {
     const { actId, uid, name, kind } = payload;
     const act = db.acts.find(a => a.id === actId);
-    if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
-    if (act.cutoffResult === 'ABORTED') return { ok: false, msg: '[Demo] 活动已中止，无法报名' };
+    if (!act) return { ok: false, msg: t('demo.notFound') };
     const now = parse(db.now);
-    if (isNaN(now)) return { ok: false, msg: '[Demo] 当前时间无效，无法报名' };
-    const start = parse(act.startTime || act.start);
-    let end = parse(act.endTime || act.end);
-    if (isNaN(end) && !isNaN(start)) end = new Date(start.getTime() + 2 * 3600000);
-    const deadline = parse(`${getActivityDatePart(act)} 18:30`);
-    if (!isNaN(end) && now >= end) return { ok: false, msg: '[Demo] 活动已结束，无法报名' };
-    if (!isNaN(deadline) && now >= deadline) {
-      return { ok: false, msg: '[Demo] 报名已截止' };
+    if (isNaN(now)) return { ok: false, msg: t('demo.nowInvalid') };
+    const status = getActivityState(act, { now, registrations: db.regs, userId: uid });
+    if (status.phase === 'ABORTED') return { ok: false, msg: t('demo.aborted') };
+    if (status.phase === 'ENDED') return { ok: false, msg: t('demo.ended') };
+    if (status.deadlinePassed) {
+      return { ok: false, msg: t('demo.closed') };
     }
-    const existing = db.regs.find(r => r.activityId === actId && r.userId === uid && CONFIG.ACTIVE.includes(r.status));
-    if (existing) return { ok: false, msg: '[Demo] 已报名，无法重复加入' };
-    const seated = db.regs.filter(r => r.activityId === actId && CONFIG.SEATED.includes(r.status)).length;
-    const hasWaitlist = db.regs.some(r => r.activityId === actId && r.status === 'WAITLIST');
-    const status = seated < Number(act.capacity || 0) && !hasWaitlist
-      ? (kind === 'UNREACHABLE' ? 'PENDING_CONTACT' : 'CONFIRMED')
-      : 'WAITLIST';
+    if (status.registered) return { ok: false, msg: t('demo.duplicate') };
+    const registrationStatus = status.joinsWaitlist
+      ? 'WAITLIST' : (kind === 'UNREACHABLE' ? 'PENDING_CONTACT' : 'CONFIRMED');
 
     db.regs = db.regs.filter(r => !(r.activityId === actId && r.userId === uid));
     db.regs.push({
       activityId: actId,
       userId: uid,
       userName: name || uid,
-      status,
-      queueSeq: status === 'WAITLIST' ? nextWaitlistSeq(db, actId) : null,
+      status: registrationStatus,
+      queueSeq: registrationStatus === 'WAITLIST' ? nextWaitlistSeq(db, actId) : null,
       createdAt: db.now
     });
     reindexWaitlist(db, actId);
     saveDemoDb(db);
-    return { ok: true, msg: `[Demo] 已提交（${status}）`, data: { status, state: clone(db) } };
+    return { ok: true, msg: t('demo.joined', { status: t(`status.short.${registrationStatus}`) }), data: { status: registrationStatus, state: clone(db) } };
   }
 
   if (action === 'confirm') {
     const act = db.acts.find(a => a.id === payload.actId);
-    if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
-    if (act.cutoffResult === 'ABORTED') return { ok: false, msg: '[Demo] 活动已中止，无法确认参加' };
+    if (!act) return { ok: false, msg: t('demo.notFound') };
+    const now = parse(db.now);
+    if (isNaN(now)) return { ok: false, msg: t('demo.nowInvalid') };
+    const activityState = getActivityState(act, { now, registrations: db.regs });
+    if (activityState.phase === 'ABORTED') return { ok: false, msg: t('demo.aborted') };
+    if (activityState.phase === 'ENDED') return { ok: false, msg: t('demo.ended') };
+    if (activityState.deadlinePassed) return { ok: false, msg: t('demo.closed') };
     const reg = db.regs.find(r => r.activityId === payload.actId && r.userId === payload.uid);
-    if (reg) reg.status = 'CONFIRMED';
+    if (!reg || reg.status !== 'PENDING_CONTACT') return { ok: false, msg: t('demo.noPending') };
+    reg.status = 'CONFIRMED';
     saveDemoDb(db);
-    return { ok: true, msg: '[Demo] 已确认参加', data: { state: clone(db) } };
+    return { ok: true, msg: t('demo.confirmed'), data: { state: clone(db) } };
   }
 
   if (action === 'cancel') {
@@ -363,7 +359,7 @@ export async function demoApi(action, payload = {}) {
     }
     if (act && act.cutoffResult !== 'ABORTED') promoteWaitlist(db, act, db.now);
     saveDemoDb(db);
-    return { ok: true, msg: '[Demo] 已取消', data: { state: clone(db) } };
+    return { ok: true, msg: t('demo.cancelled'), data: { state: clone(db) } };
   }
 
   if (action === 'createActivity') {
@@ -385,12 +381,12 @@ export async function demoApi(action, payload = {}) {
       cutoffJudgedAt: ''
     });
     saveDemoDb(db);
-    return { ok: true, id: nextId, msg: '[Demo] 已创建活动', data: { state: clone(db) } };
+    return { ok: true, id: nextId, msg: t('demo.created'), data: { state: clone(db) } };
   }
 
   if (action === 'updateActivity') {
     const act = db.acts.find(a => a.id === payload.id);
-    if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
+    if (!act) return { ok: false, msg: t('demo.notFound') };
     const startChanged = payload.start && payload.start !== act.startTime;
     act.title = payload.title ?? act.title;
     act.location = payload.location ?? act.location;
@@ -420,31 +416,31 @@ export async function demoApi(action, payload = {}) {
       promoteWaitlist(db, act, db.now);
     }
     saveDemoDb(db);
-    return { ok: true, msg: '[Demo] 已保存修改', data: { act, state: clone(db) } };
+    return { ok: true, msg: t('demo.saved'), data: { act, state: clone(db) } };
   }
 
   if (action === 'abortActivity') {
     const act = db.acts.find(a => a.id === payload.id);
-    if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
-    if (act.cutoffResult === 'ABORTED') return { ok: false, msg: '[Demo] 活动已中止' };
+    if (!act) return { ok: false, msg: t('demo.notFound') };
+    if (act.cutoffResult === 'ABORTED') return { ok: false, msg: t('demo.aborted') };
     act.cutoffResult = 'ABORTED';
     act.cutoffJudgedAt = db.now;
     saveDemoDb(db);
-    return { ok: true, msg: '[Demo] 已手动中止活动', data: { act, state: clone(db) } };
+    return { ok: true, msg: t('demo.abortDone'), data: { act, state: clone(db) } };
   }
 
   if (action === 'deleteActivity') {
     db.acts = db.acts.filter(a => a.id !== payload.id);
     db.regs = db.regs.filter(r => r.activityId !== payload.id);
     saveDemoDb(db);
-    return { ok: true, msg: '[Demo] 已删除活动', data: { state: clone(db) } };
+    return { ok: true, msg: t('demo.deleted'), data: { state: clone(db) } };
   }
 
   if (action === 'reserve') {
     const uid = payload.uid || 'U0';
     const act = db.acts.find(a => a.id === payload.actId);
-    if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
-    if (act.cutoffResult === 'ABORTED') return { ok: false, msg: '[Demo] 活动已中止，无法预留名额' };
+    if (!act) return { ok: false, msg: t('demo.notFound') };
+    if (act.cutoffResult === 'ABORTED') return { ok: false, msg: t('demo.aborted') };
 
     const seated = db.regs.filter(
       r => r.activityId === payload.actId && CONFIG.SEATED.includes(r.status)
@@ -452,7 +448,7 @@ export async function demoApi(action, payload = {}) {
     const overCap = seated >= Number(act.capacity || 0);
 
     if (overCap && !payload.toWaitlist) {
-      return { ok: false, needConfirm: true, msg: '[Demo] 名额已满，需确认后加入候补' };
+      return { ok: false, needConfirm: true, msg: t('demo.full') };
     }
 
     const status = overCap ? 'WAITLIST' : 'RESERVED';
@@ -472,20 +468,20 @@ export async function demoApi(action, payload = {}) {
     return {
       ok: true,
       msg: status === 'WAITLIST'
-        ? `[Demo] 名额已满，已将 ${uid} 加入候补 #${nextSeq}`
-        : `[Demo] 已为 ${uid} 预留名额`
+        ? t('demo.waitlisted', { uid, pos: nextSeq })
+        : t('demo.reserved', { uid })
     };
   }
 
   if (action === 'removeBlacklist') {
     db.bl = db.bl.filter(b => b.userId !== payload.uid);
     saveDemoDb(db);
-    return { ok: true, msg: '[Demo] 已移出黑名单' };
+    return { ok: true, msg: t('demo.blacklistRemoved') };
   }
 
   if (action === 'openchatSummary') {
     const act = db.acts.find(a => a.id === payload.actId);
-    if (!act) return { ok: false, msg: '[Demo] 活动不存在' };
+    if (!act) return { ok: false, msg: t('demo.notFound') };
     const activeRegs = db.regs.filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status));
     const seated = activeRegs.filter(r => r.status !== 'WAITLIST');
     const waitlist = activeRegs
@@ -494,16 +490,16 @@ export async function demoApi(action, payload = {}) {
 
     const lines = [
       act.title,
-      `正选（${seated.length}/${act.capacity}）：`,
+      t('demo.summarySeated', { count: seated.length, max: act.capacity }),
       ...seated.map((r, i) => `${i + 1}. ${r.userName || r.userId}`)
     ];
     if (waitlist.length) {
-      lines.push(`候补（${waitlist.length}）：`);
+      lines.push(t('demo.summaryWaitlist', { count: waitlist.length }));
       waitlist.forEach((r, i) => lines.push(`#${i + 1} ${r.userName || r.userId}`));
     }
-    if (act.note) lines.push('', act.note);
+    if (act.note) lines.push('', localizePresetNote(act.note));
     return { ok: true, data: { text: lines.join('\n') } };
   }
 
-  return { ok: true, msg: `[Demo] 已模拟 ${action}` };
+  return { ok: false, msg: t('demo.unknownAction', { action }) };
 }

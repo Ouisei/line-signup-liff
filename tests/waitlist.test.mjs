@@ -10,7 +10,9 @@ globalThis.localStorage = {
   removeItem: key => storage.delete(key)
 };
 
-const { DEMO_DB_KEY, demoApi } = await import('../assets/demo.js?v=20261228h');
+const { DEMO_DB_KEY, demoApi } = await import('../assets/demo.js?v=20261228n');
+const { getActivityState, getActivityPhase } = await import('../assets/activity.js?v=20261228n');
+const { state } = await import('../assets/config.js?v=20261227p');
 
 function fixture(now = '2027-01-15 17:00:00') {
   return {
@@ -101,4 +103,95 @@ test('Demo and GAS reject signup for ended and aborted events', async () => {
     assert.equal((await demoApi('signup', { actId: 1, uid: 'new' })).ok, false);
     assert.equal(gasContext(db).signup(1, 'new', 'NORMAL', 'new').ok, false);
   }
+});
+
+test('browser and GAS agree on state boundaries, reserved seats, and eligibility', () => {
+  const cases = [
+    ['2027-01-15 15:29:59', 1, '', 'OPEN', false],
+    ['2027-01-15 15:30:00', 1, '', 'EMERGENCY', false],
+    ['2027-01-15 16:00:00', 2, 'FORMED', 'OPEN', false],
+    ['2027-01-15 16:00:00', 1, 'FORMED', 'EMERGENCY', false],
+    ['2027-01-15 18:30:00', 1, 'FORMED', 'EMERGENCY', true],
+    ['2027-01-15 20:00:00', 1, 'ABORTED', 'ABORTED', true],
+    ['2027-01-15 21:00:00', 1, '', 'ENDED', true]
+  ];
+  for (const [now, count, result, phase, deadlinePassed] of cases) {
+    const db = fixture(now);
+    db.acts[0].cutoffTime = '15:30';
+    db.acts[0].cutoffResult = result;
+    db.regs = db.regs.slice(0, count);
+    const gas = gasContext(db);
+    const front = getActivityState(db.acts[0], { now: new Date(now.replace(' ', 'T')), registrations: db.regs, userId: 'new' });
+    const back = gas.getActivityStateServer(db, db.acts[0], 'new');
+    for (const key of ['phase', 'deadlinePassed', 'current', 'waiting', 'registered', 'canJoin', 'joinsWaitlist']) {
+      assert.equal(front[key], back[key], `${now}: ${key}`);
+    }
+    assert.equal(front.phase, phase);
+    assert.equal(front.deadlinePassed, deadlinePassed);
+  }
+  const db = fixture('2027-01-15 17:30:00');
+  db.acts[0].startTime = '2027-01-15 17:00:00';
+  state.db = db;
+  assert.equal(getActivityPhase(db.acts[0]), 'OPEN');
+  const full = getActivityState(db.acts[0], { now: new Date('2027-01-15T17:30:00'), registrations: db.regs, userId: 'new' });
+  assert.equal(full.current, 2);
+  assert.equal(full.canJoin, true);
+  assert.equal(full.joinsWaitlist, true);
+  assert.equal(getActivityState(db.acts[0], { now: new Date('2027-01-15T17:30:00'), registrations: db.regs, userId: 'seated2' }).registered, true);
+  const gas = gasContext(db);
+  assert.equal(gas.calcDeadline('2027-01-15 19:00:00'), '2027-01-15 18:30');
+  assert.equal(gas.calcDeadline('2027-01-15 17:00:00'), '2027-01-15 18:30');
+});
+
+test('Demo and GAS only confirm pending registrations before the deadline', async () => {
+  for (const [time, status, expected] of [
+    ['2027-01-15 18:29:59', 'PENDING_CONTACT', true],
+    ['2027-01-15 18:30:00', 'PENDING_CONTACT', false],
+    ['2027-01-15 17:00:00', 'WAITLIST', false]
+  ]) {
+    const db = fixture(time);
+    db.regs[0].status = status;
+    db.regs[0].queueSeq = status === 'WAITLIST' ? 1 : null;
+    storage.clear();
+    localStorage.setItem(DEMO_DB_KEY, JSON.stringify(db));
+    const demo = await demoApi('confirm', { actId: 1, uid: 'seated1' });
+    const gas = gasContext(db).confirmReg(1, 'seated1');
+    assert.equal(demo.ok, expected, `Demo ${time} ${status}`);
+    assert.equal(gas.ok, expected, `GAS ${time} ${status}`);
+  }
+});
+
+test('Demo messages use the active language and unknown actions fail explicitly', async () => {
+  for (const [lang, word] of [['zh', '已报名'], ['ja', '申込完了'], ['en', 'Signed up']]) {
+    storage.clear();
+    localStorage.setItem('signup_bot_lang', lang);
+    localStorage.setItem(DEMO_DB_KEY, JSON.stringify(fixture()));
+    assert.ok((await demoApi('signup', { actId: 1, uid: 'new' })).msg.includes(word));
+    assert.equal((await demoApi('unsupported')).ok, false);
+  }
+});
+
+test('first under-minimum check remains open for recruitment in Demo and GAS', async () => {
+  const db = fixture('2027-01-15 15:30:00');
+  db.acts[0].cutoffResult = '';
+  db.acts[0].cutoffTime = '15:30';
+  db.regs = db.regs.slice(0, 1);
+  storage.clear();
+  localStorage.setItem(DEMO_DB_KEY, JSON.stringify(db));
+  const demo = await demoApi('state');
+  const gas = gasContext(db);
+  gas.tickInternal(db);
+  assert.notEqual(demo.data.acts[0].cutoffResult, 'ABORTED');
+  assert.notEqual(db.acts[0].cutoffResult, 'ABORTED');
+  assert.equal(getActivityState(demo.data.acts[0], { now: new Date('2027-01-15T15:30:00'), registrations: demo.data.regs }).phase, 'EMERGENCY');
+  assert.equal(gas.getActivityStateServer(db, db.acts[0]).phase, 'EMERGENCY');
+});
+
+test('a reservation in another activity does not block a normal signup', async () => {
+  const db = fixture();
+  db.acts.push({ ...db.acts[0], id: 2 });
+  storage.clear();
+  localStorage.setItem(DEMO_DB_KEY, JSON.stringify(db));
+  assert.equal((await demoApi('signup', { actId: 2, uid: 'seated2' })).data.status, 'CONFIRMED');
+  assert.equal(gasContext(db).signup(2, 'seated2', 'NORMAL', 'seated2').data.status, 'CONFIRMED');
 });

@@ -1,5 +1,5 @@
 import { getActivityDatePart, nowDate, parse } from './format.js?v=20261227p';
-import { occupied } from './ui.js?v=20261228m';
+import { CONFIG, state } from './config.js?v=20261227p';
 
 export const DEFAULT_MIN_CAPACITY = 10;
 export const DEFAULT_CUTOFF_TIME = '15:30';
@@ -55,28 +55,33 @@ export function getCutoffResult(act) {
   return '';
 }
 
+export function getActivityState(act, { now = nowDate(), registrations = state.db?.regs || [], userId = null } = {}) {
+  const rows = registrations.filter(r => r.activityId === act.id);
+  const current = rows.filter(r => CONFIG.SEATED.includes(r.status)).length;
+  const waiting = rows.filter(r => r.status === 'WAITLIST').length;
+  const registered = userId != null && rows.some(r => r.userId === userId && CONFIG.ACTIVE.includes(r.status));
+  const { end } = getActivityRange(act);
+  const { date: checkDate } = getActivityCutoffDate(act);
+  const datePart = getActivityDatePart(act);
+  const deadline = /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? parse(`${datePart} 18:30:00`) : new Date(NaN);
+  const deadlinePassed = !isNaN(deadline) && now >= deadline;
+  const emergency = !isNaN(checkDate) && now >= checkDate && current < getActivityMinCapacity(act);
+  const phase = getCutoffResult(act) === 'ABORTED' ? 'ABORTED'
+    : !isNaN(end) && now >= end ? 'ENDED'
+      : emergency ? 'EMERGENCY' : 'OPEN';
+  return {
+    phase, deadlinePassed, current, waiting, registered,
+    canJoin: phase !== 'ABORTED' && phase !== 'ENDED' && !deadlinePassed && !registered,
+    joinsWaitlist: current >= Number(act.capacity || 0) || waiting > 0
+  };
+}
+
 export function getActivityPhase(act) {
-  const now = nowDate();
-  const { start, end } = getActivityRange(act);
-
-  const result = getCutoffResult(act);
-  if (result === 'ABORTED') return 'ABORTED';
-  if (!isNaN(end) && now >= end) return 'ENDED';
-  if (result === 'FORMED') {
-    if (!isNaN(start) && now >= start) return 'DEADLINE';
-    return 'OPEN';
-  }
-
-  if (!isNaN(start) && now >= start) return 'DEADLINE';
-  return 'OPEN';
+  const { phase, deadlinePassed } = getActivityState(act);
+  return phase === 'OPEN' || phase === 'EMERGENCY'
+    ? (deadlinePassed ? 'DEADLINE' : phase) : phase;
 }
 
 export function isFormedUnderMin(act) {
-  if (!act) return false;
-  if (getCutoffResult(act) === 'ABORTED') return false;
-  const { date: cutoffDate } = getActivityCutoffDate(act);
-  if (isNaN(cutoffDate) || nowDate() < cutoffDate) return false;
-  const { end } = getActivityRange(act);
-  if (!isNaN(end) && nowDate() >= end) return false;
-  return occupied(act.id) < getActivityMinCapacity(act);
+  return Boolean(act) && getActivityState(act).phase === 'EMERGENCY';
 }

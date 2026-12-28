@@ -1,7 +1,7 @@
 import { CONFIG, state } from './config.js?v=20261227p';
 import { parse, nowDate, escapeHtml } from './format.js?v=20261227p';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261228m';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261228h';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261228n';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261228n';
 
 const ICON = {
   ball: `<svg class="icon" viewBox="0 0 24 24"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
@@ -129,6 +129,12 @@ export function occupied(actId){
   ).length;
 }
 
+export function getCapacityBand(current, capacity) {
+  if (current <= 0 || capacity <= 0) return 'empty';
+  const ratio = current / capacity;
+  return ratio < 0.5 ? 'low' : ratio < 0.85 ? 'medium' : ratio < 1 ? 'high' : 'full';
+}
+
 export function waitlistCount(actId){
   const regs = state.db?.regs || [];
   return regs.filter(r =>
@@ -193,6 +199,7 @@ export function renderHeader(pageName, headerOptions = {}){
 
   const opts = headerOptions || {};
   const lang = getLang();
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
   const nextLang = SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(lang) + 1) % SUPPORTED_LANGS.length];
 
   const modeSwitch = pageName === 'admin'

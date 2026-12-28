@@ -2,14 +2,14 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261228l">
+<link rel="stylesheet" href="assets/style.css?v=20261228n">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -63,18 +63,20 @@
 <script type="module">
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
-  statusBadge, quotaHtml, nowDate, parse, api, toast, initPage
-} from './assets/app.js?v=20261228m';
-import { withLoading } from './assets/ui.js?v=20261228m';
-import { t } from './assets/i18n.js?v=20261228m';
+  statusBadge, quotaHtml, api, toast, initPage
+} from './assets/app.js?v=20261228n';
+import { withLoading, getCapacityBand } from './assets/ui.js?v=20261228n';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261228n';
 import {
-  getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
-} from './assets/activity.js?v=20261228m';
+  getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, getActivityState, isFormedUnderMin
+} from './assets/activity.js?v=20261228n';
 import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261228m';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261228n';
+import { createEmergencyTransitions } from './assets/transitions.js?v=20261228n';
+import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261228n';
 
 let PAST_EXPANDED = false;
-let emergencyResolvedPending = new Set();
+const emergencyTransitions = createEmergencyTransitions();
 let syncPendingToastShown = false;
 let pendingCancelActId = null;
 let lastCancelTrigger = null;
@@ -93,49 +95,14 @@ function normalizeLocationNumbering(raw) {
   return raw.replace(/([^\s\d])(\d+)(?=\s*(?:定員|定员|Capacity))/g, '$1 #$2');
 }
 
-function getActivityCategory(act) {
-  const raw = String(act?.category || act?.specialDay || act?.title || '').trim().toLowerCase();
-  if (raw.includes('casual') || raw.includes('娱乐篮球') || raw.includes('娯楽バスケ')) return 'casual';
-  if (raw.includes('class') || raw.includes('篮球教室') || raw.includes('バスケ教室')) return 'class';
-  if (raw.includes('game') || raw.includes('练习比赛') || raw.includes('練習試合')) return 'game';
-  return 'other';
-}
-
-function renderCategoryTag(act) {
-  const category = getActivityCategory(act);
-  return category === 'other'
-    ? ''
-    : `<span class="category-tag">${escapeHtml(t(`category.${category}`))}</span>`;
-}
-
 function formatCardTitleHtml(act) {
   const escaped = escapeHtml(formatCardTitleWithoutMinCap(act));
   return escaped.replace(/(定員\d+名|定员\d+名|Capacity\s*\d+)/g,
     '<span class="title-capacity">$1</span>');
 }
 
-function normalizePresetNote(note) {
-  const legacyNotes = [
-    '集合: 提前10分钟热身 // 取消截止: 当日18:30',
-    '集合: 開始10分前 // 取消締切: 当日18:30',
-    'ARRIVE: 10 MIN EARLY // CANCEL BY: 18:30',
-    '请提前10分钟到场热身，如需取消报名请于活动当天 18:30 前操作。',
-    '開始10分前までに会場へお越しください。キャンセルする場合は、活動当日18:30までに操作してください。',
-    'Please arrive 10 minutes early for warm-up. If you need to cancel, please do so before 18:30 on the activity day.',
-    '万圣节特别场 // 可穿戴万圣节元素 // 注意场地防滑 // 取消截止: 当日18:30',
-    '圣诞节特别场 // 现场小礼物/互动 // 可自带圣诞饰品 // 取消截止: 当日18:30',
-    '篮球生日场 // 篮球纪念日/生日局 // 取消截止: 当日18:30'
-  ];
-  return legacyNotes.includes(String(note || '').trim())
-    ? t('user.standardNote')
-    : note;
-}
-
 function isPastCutoff(act) {
-  const datePart = getActivityDatePart(act);
-  const cutoff = parse(`${datePart} 18:30`);
-  if (isNaN(cutoff)) return false;
-  return nowDate() >= cutoff;
+  return getActivityState(act).deadlinePassed;
 }
 
 function isEmergencyAct(act) {
@@ -154,7 +121,7 @@ function animateCardReorder(app, previousRects) {
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     app.querySelectorAll('[data-act-id]').forEach(card => {
       const previous = previousRects.get(card.dataset.actId);
-      if (!previous) return;
+      if (!previous || typeof card.animate !== 'function') return;
       const current = card.getBoundingClientRect();
       const deltaY = previous.top - current.top;
       if (Math.abs(deltaY) < 1) return;
@@ -163,7 +130,7 @@ function animateCardReorder(app, previousRects) {
         [{ transform: `translateY(${deltaY}px)` }, { transform: 'translateY(0)' }],
         { duration: 380, easing: 'cubic-bezier(0.22,1,0.36,1)', fill: 'both' }
       );
-      animation.finished.finally(() => card.classList.remove('is-reordering'));
+      animation.onfinish = animation.oncancel = () => card.classList.remove('is-reordering');
     });
   }
 }
@@ -181,6 +148,7 @@ function updateCancelSheetText() {
 
 function applyStaticTexts() {
   document.title = t('page.user.title');
+  document.documentElement.lang = getLang() === 'zh' ? 'zh-CN' : getLang();
   const titleEl = document.getElementById('cancelSheetTitle');
   if (titleEl) titleEl.textContent = t('user.cancelSheet.title');
   const dismissEl = document.getElementById('cancelSheetDismiss');
@@ -197,16 +165,6 @@ function applyStaticTexts() {
   const detailTitle = document.getElementById('detailSheetTitle');
   if (detailTitle) detailTitle.textContent = t('detail.title');
   if (pendingCancelActId != null) updateCancelSheetText();
-}
-
-function sortParticipants(rows) {
-  return [...rows].sort((a, b) => {
-    const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };
-    const oa = (order[a.status] ?? 9) - (order[b.status] ?? 9);
-    if (oa !== 0) return oa;
-    if (a.status === 'WAITLIST') return (a.queueSeq || 0) - (b.queueSeq || 0);
-    return (a.createdAt || '').localeCompare(b.createdAt || '');
-  });
 }
 
 function renderMyStatusBar(upcoming, uid) {
@@ -241,63 +199,6 @@ function renderMyStatusBar(upcoming, uid) {
     <span class="my-status-dot"></span>
     <span>${escapeHtml(t('user.myStatusLabel'))}</span>
     ${mine.map(m => `<button type="button" class="chip is-me badge" data-status="${m.status}" data-jump-act="${m.actId}">${escapeHtml(m.text)}</button>`).join('')}
-  </div>`;
-}
-
-function renderRosterPanel(act, rows, { singleGrid = false } = {}) {
-  const uid = state.currentUser;
-  const seated = rows.filter(r => r.status !== 'WAITLIST');
-  const waitlist = rows.filter(r => r.status === 'WAITLIST');
-
-  const statusMeta = {
-    RESERVED: { cls: 'is-reserved', label: t(singleGrid ? 'roster.badge.RESERVED' : 'status.short.RESERVED') },
-    CONFIRMED: { cls: 'is-confirmed', label: t(singleGrid ? 'roster.badge.CONFIRMED' : 'status.short.CONFIRMED') },
-    PENDING_CONTACT: { cls: 'is-pending', label: t(singleGrid ? 'roster.badge.PENDING_CONTACT' : 'status.short.PENDING_CONTACT') },
-    WAITLIST: { cls: 'is-wait', label: t('status.short.WAITLIST') }
-  };
-
-  const renderCell = (r, isWait) => {
-    const pos = isWait ? waitlistPosition(act.id, r.queueSeq, r) : 0;
-    const meta = statusMeta[r.status] || { cls: '', label: '' };
-    const isMe = r.userId === uid;
-    const name = singleGrid && r.status === 'RESERVED' && !String(r.userName || '').trim()
-      ? t('roster.reservedPlaceholder')
-      : r.userName || r.userId;
-    const badgeLabel = singleGrid && isWait
-      ? t('status.short.WAITLIST_POS', { pos })
-      : meta.label;
-    const badge = badgeLabel
-      ? `<span class="roster-badge ${meta.cls}">${escapeHtml(badgeLabel)}</span>`
-      : '';
-    const waitNo = isWait && !singleGrid
-      ? `<span class="wait-no">#${pos || r.queueSeq || ''}</span>`
-      : '';
-    const meTag = isMe
-      ? `<span class="me-tag">${escapeHtml(t('user.meTag'))}</span>`
-      : '';
-
-    const identity = singleGrid
-      ? `<span class="roster-identity"><span class="roster-name">${escapeHtml(name)}</span>${meTag}</span>`
-      : `<span class="roster-name">${waitNo}${escapeHtml(name)}${meTag}</span>`;
-
-    return `<div class="roster-cell ${meta.cls} ${isMe ? 'is-me' : ''}"
-                 title="${escapeHtml(name)}">
-      ${identity}
-      ${badge}
-    </div>`;
-  };
-
-  if (singleGrid) {
-    return `<div class="roster-panel"><div class="roster-grid">${rows.map(r => renderCell(r, r.status === 'WAITLIST')).join('')}</div></div>`;
-  }
-
-  return `<div class="roster-panel">
-    <div class="roster-section-title">${escapeHtml(t('roster.seatedTitle', { count: seated.length }))}</div>
-    <div class="roster-grid">${seated.map(r => renderCell(r, false)).join('') || `<span class="sub">${escapeHtml(t('common.none'))}</span>`}</div>
-    ${waitlist.length ? `
-      <div class="roster-section-title" style="margin-top:12px;">${escapeHtml(t('roster.waitlistTitle', { count: waitlist.length }))}</div>
-      <div class="roster-grid">${waitlist.map(r => renderCell(r, true)).join('')}</div>
-    ` : ''}
   </div>`;
 }
 
@@ -427,8 +328,8 @@ async function handleJoinButton(btn) {
       });
       toast(r.msg, !r.ok);
       if (r.ok) {
-        await syncAfterWrite(r);
-        await renderUser();
+        const refreshed = await syncAfterWrite(r);
+        await renderUser({ refresh: refreshed });
         closeDetailSheet();
         if (activeRosterActId === actId) openRosterSheet(actId);
       }
@@ -452,8 +353,8 @@ async function handleConfirmButton(btn) {
       const r = await api(btn.dataset.action, { actId, uid: state.currentUser });
       toast(r.msg, !r.ok);
       if (r.ok) {
-        await syncAfterWrite(r);
-        await renderUser();
+        const refreshed = await syncAfterWrite(r);
+        await renderUser({ refresh: refreshed });
         closeDetailSheet();
         if (activeRosterActId === actId) openRosterSheet(actId);
       }
@@ -500,7 +401,6 @@ function renderActivitySummary(act, phase, cardIdx = 1) {
       <span class="summary-id-row">
         <span class="index-sticker">${indexSticker}</span>
         <span class="${formedUnderMin ? 'emergency-label' : 'phase-code'}">${phaseCode}</span>
-        ${renderCategoryTag(act)}
       </span>
       <span class="summary-status ${formedUnderMin ? 'is-emergency' : ''}">${escapeHtml(statusLabel)}</span>
     </span>
@@ -513,27 +413,24 @@ function renderActivitySummary(act, phase, cardIdx = 1) {
 }
 
 function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPrefix = 'act') {
-  const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid);
+  const activityState = getActivityState(act, { userId: uid });
+  const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid && CONFIG.ACTIVE.includes(r.status));
   const status = reg ? reg.status : null;
-  const active = status && CONFIG.ACTIVE.includes(status);
+  const active = activityState.registered;
   const pos = status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq, reg) : 0;
 
   const participantRows = sortParticipants(
     state.db.regs.filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
   );
 
-  const formedUnderMin = isEmergencyAct(act);
+  const formedUnderMin = activityState.phase === 'EMERGENCY';
   const minCap = getActivityMinCapacity(act);
   const occNow = occupied(act.id);
   const maxCap = Number(act.capacity || 0);
   const waitCount = participantRows.filter(r => r.status === 'WAITLIST').length;
-  const joinsWaitlist = (maxCap > 0 && occNow >= maxCap) || waitCount > 0;
   const capacityRatio = maxCap > 0 ? occNow / maxCap : 0;
-  const capacityBand = occNow === 0 || !(maxCap > 0) ? 'empty'
-    : capacityRatio < 0.5 ? 'low'
-      : capacityRatio < 0.85 ? 'medium'
-        : capacityRatio < 1 ? 'high' : 'full';
-  const deadlinePassed = isPastCutoff(act);
+  const capacityBand = getCapacityBand(occNow, maxCap);
+  const deadlinePassed = activityState.deadlinePassed;
   const displayPhase = phase === 'ENDED' || phase === 'ABORTED'
     ? phase
     : deadlinePassed ? 'DEADLINE' : 'OPEN';
@@ -545,9 +442,9 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
     actionHtml = `<button class="btn danger" type="button" disabled>${escapeHtml(t('phase.ABORTED'))}</button>`;
   } else if (deadlinePassed) {
     actionHtml = `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.DEADLINE'))}</button>`;
-  } else if (!active) {
+  } else if (activityState.canJoin) {
     actionHtml = `
-      <button class="btn primary btn-join" data-join="${act.id}" type="button">${escapeHtml(t(joinsWaitlist ? 'user.btnJoinWaitlist' : 'user.btnJoin'))}</button>
+      <button class="btn primary btn-join" data-join="${act.id}" type="button">${escapeHtml(t('user.btnJoin'))}</button>
       <label class="unreachable-toggle btn-unreach">
         <input type="checkbox" id="${idPrefix}_unreachable_${act.id}">
         <span>${escapeHtml(t('user.unreachable'))}</span>
@@ -558,23 +455,20 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
     if (status === 'PENDING_CONTACT') {
       btns.push(`<button style="flex:1;" class="btn primary btn-confirm" data-action="confirm" data-act="${act.id}" type="button">${escapeHtml(t('user.btnConfirm'))}</button>`);
     }
-    btns.push(`<button style="flex:1;" class="btn btn-cancel" data-open-cancel="${act.id}" type="button">${escapeHtml(t(status === 'WAITLIST' ? 'user.btnCancelWaitlist' : 'user.btnCancel'))}</button>`);
+    btns.push(`<button style="flex:1;" class="btn btn-cancel" data-open-cancel="${act.id}" type="button">${escapeHtml(t('user.btnCancel'))}</button>`);
     actionHtml = btns.join('');
   }
 
-  const noteText = normalizePresetNote(getActivityNote(act, cache));
-  const noteHtml = formedUnderMin
-    ? `<div class="note-box">${escapeHtml(t('user.standardNote'))}</div>`
-    : noteText
-      ? `<div class="note-box">${escapeHtml(noteText)}</div>`
-      : '';
+  const noteText = localizePresetNote(getActivityNote(act, cache));
+  const visibleNote = noteText || (formedUnderMin ? t('user.standardNote') : '');
+  const noteHtml = visibleNote ? `<div class="note-box">${escapeHtml(visibleNote)}</div>` : '';
 
   const rosterTitle = t('roster.toggle', { count: participantRows.length });
   const rosterSummary = t('roster.summary', { seated: occNow, max: maxCap, wait: waitCount });
   const participantsHtml = `<section class="detail-roster" aria-label="${escapeHtml(rosterTitle)}">
     <div class="roster-section-title">${escapeHtml(rosterTitle)}</div>
     <div class="detail-roster-summary">${escapeHtml(rosterSummary)}</div>
-    ${participantRows.length ? renderRosterPanel(act, participantRows, { singleGrid: true }) : `<div class="sub">${escapeHtml(t('roster.detailEmpty'))}</div>`}
+    ${participantRows.length ? renderRosterPanel(act, participantRows) : `<div class="sub">${escapeHtml(t('roster.detailEmpty'))}</div>`}
   </section>`;
 
   const datePart = getActivityDatePart(act);
@@ -592,14 +486,14 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
       ? `<span class="formation-seg${i < segFilled ? ' is-filled' : ' is-missing'}${occNow === 0 ? ' is-empty' : ''}"></span>`
       : `<span class="seg${i < segFilled ? ' ' + segCls : ''}"></span>`
   ).join('');
-  const phaseBadge = formedUnderMin
-    ? `<span class="pill pill-open formation-recruiting">${escapeHtml(t('user.recruitingStatus'))}</span>`
-    : displayPhase === 'ENDED'
+  const phaseBadge = displayPhase === 'ENDED'
       ? `<span class="pill pill-ended">${escapeHtml(t('phase.ENDED'))}</span>`
       : displayPhase === 'ABORTED'
         ? `<span class="pill pill-danger">${escapeHtml(t('phase.ABORTED'))}</span>`
         : displayPhase === 'DEADLINE'
           ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
+          : formedUnderMin
+            ? `<span class="pill pill-open formation-recruiting">${escapeHtml(t('user.recruitingStatus'))}</span>`
           : `<span class="pill pill-open">${escapeHtml(t('phase.OPEN'))}</span>`;
 
   const myBadge = active
@@ -645,7 +539,6 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
             <span class="index-sticker${indexAltCls}">${indexSticker}</span>
             ${formedUnderMin ? '<span class="emergency-label">EMERGENCY</span>' : ''}
             ${formedUnderMin ? '' : `<span class="phase-code">${escapeHtml(displayPhase)}</span>`}
-            ${renderCategoryTag(act)}
           </div>
           <h3 class="card-title">${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
         </div>
@@ -697,7 +590,7 @@ function closeCancelSheet() {
   sheet.setAttribute('aria-hidden', 'true');
 }
 
-async function renderUser() {
+async function renderUser({ refresh = false } = {}) {
   const uid = state.currentUser;
   const app = document.getElementById('app');
   if (!app) return;
@@ -719,7 +612,6 @@ async function renderUser() {
     }
   }
 
-  const cache = readNotesCache();
   const upcoming = [];
   const past = [];
 
@@ -732,41 +624,19 @@ async function renderUser() {
   const currentEmergencyActIds = new Set(
     upcoming.filter(({ act }) => isEmergencyAct(act)).map(({ act }) => String(act.id))
   );
-  const previousEmergencyCards = [...app.querySelectorAll('.summary-card.is-emergency')];
-  const previousEmergencyActIds = new Set(
-    previousEmergencyCards.map(card => card.dataset.actId)
+  const transition = emergencyTransitions.update(
+    currentEmergencyActIds,
+    upcoming.map(({ act }) => String(act.id)),
+    refresh && !state.loadFailed
   );
-  const resolvedEmergencyActIds = [...previousEmergencyActIds]
-    .filter(actId => !currentEmergencyActIds.has(actId));
-
-  resolvedEmergencyActIds.forEach(actId => emergencyResolvedPending.add(actId));
-  emergencyResolvedPending.forEach(actId => {
-    if (!previousEmergencyActIds.has(actId)) emergencyResolvedPending.delete(actId);
-  });
-
-  const pinnedActIds = new Set([
-    ...currentEmergencyActIds,
-    ...emergencyResolvedPending
-  ]);
+  const pinnedActIds = transition.pinned;
   upcoming.sort((a, b) => {
     const aEmergency = pinnedActIds.has(String(a.act.id));
     const bEmergency = pinnedActIds.has(String(b.act.id));
     if (aEmergency !== bEmergency) return aEmergency ? -1 : 1;
     return 0;
   });
-  const previousRects = captureCardRects(app);
-
-  const pinAnimations = previousEmergencyCards
-    .filter(card => resolvedEmergencyActIds.includes(card.dataset.actId))
-    .map(card => card.querySelector('.summary-pin'))
-    .filter(Boolean)
-    .map(pin => pin.animate(
-      [{ opacity: 1 }, { opacity: 0 }],
-      { duration: 160, easing: 'ease-out', fill: 'forwards' }
-    ).finished.catch(() => {}));
-  if (pinAnimations.length) {
-    await Promise.all(pinAnimations);
-  }
+  const previousRects = transition.animate ? captureCardRects(app) : null;
 
   let html = renderMyStatusBar(upcoming, uid);
   html += `<h2>${escapeHtml(t('user.heading'))}</h2>`;
@@ -792,8 +662,8 @@ async function renderUser() {
 
   app.innerHTML = html;
 
-  animateCardReorder(app, previousRects);
-  if (resolvedEmergencyActIds.length) {
+  if (previousRects) animateCardReorder(app, previousRects);
+  if (transition.resolved.length) {
     toast(t('user.emergencyResolved'));
   }
 
@@ -812,74 +682,6 @@ async function renderUser() {
     renderUser();
   });
 
-  app.querySelectorAll('[data-open-roster]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      openRosterSheet(Number(btn.dataset.openRoster), btn);
-    });
-  });
-
-  app.querySelectorAll('[data-join]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      if (btn.disabled) return;
-      const actId = Number(btn.dataset.join);
-      const act = state.db.acts.find(a => a.id === actId);
-      if (act && getActivityPhase(act) === 'ABORTED') {
-        toast(t('user.abortedToast'), true);
-        return;
-      }
-      btn.disabled = true;
-      try {
-        await withLoading(async () => {
-          const kind = document.getElementById('unreachable_' + actId)?.checked ? 'UNREACHABLE' : 'NORMAL';
-          const r = await api('signup', {
-            actId,
-            uid: state.currentUser,
-            name: state.currentName || state.currentUser,
-            kind
-          });
-          toast(r.msg, !r.ok);
-          if (r.ok) {
-            await syncAfterWrite(r);
-            await renderUser();
-            if (activeRosterActId === actId) openRosterSheet(actId);
-          }
-        }, t('user.loadingSignup'));
-      } finally {
-        btn.disabled = false;
-      }
-    });
-  });
-
-  app.querySelectorAll('[data-open-cancel]').forEach(btn => {
-    btn.addEventListener('click', () => openCancelSheet(Number(btn.dataset.openCancel), btn));
-  });
-
-  app.querySelectorAll('[data-action]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      if (btn.disabled) return;
-      const actId = Number(btn.dataset.act);
-      const act = state.db.acts.find(a => a.id === actId);
-      if (btn.dataset.action === 'confirm' && act && getActivityPhase(act) === 'ABORTED') {
-        toast(t('user.confirmAbortedToast'), true);
-        return;
-      }
-      btn.disabled = true;
-      try {
-        await withLoading(async () => {
-          const r = await api(btn.dataset.action, { actId, uid: state.currentUser });
-          toast(r.msg, !r.ok);
-          if (r.ok) {
-            await syncAfterWrite(r);
-            await renderUser();
-            if (activeRosterActId === actId) openRosterSheet(actId);
-          }
-        }, t('user.loadingConfirm'));
-      } finally {
-        btn.disabled = false;
-      }
-    });
-  });
-
   if (activeRosterActId != null) openRosterSheet(activeRosterActId);
 }
 
@@ -895,8 +697,8 @@ document.getElementById('cancelSheetConfirm').addEventListener('click', async ()
     const r = await api('cancel', { actId, uid: state.currentUser });
     toast(r.msg, !r.ok);
     if (r.ok) {
-      await syncAfterWrite(r);
-      await renderUser();
+      const refreshed = await syncAfterWrite(r);
+      await renderUser({ refresh: refreshed });
       renderDetailSheet();
       if (activeRosterActId === actId) openRosterSheet(actId);
     }
@@ -933,7 +735,7 @@ document.addEventListener('bot:langchange', () => {
   }
 });
 
-initPage('user', async () => {
+initPage('user', async (reason) => {
   pageReady = true;
   if (!state.db.now) {
     const cached = loadStateCache();
@@ -942,7 +744,7 @@ initPage('user', async () => {
     }
   }
   saveStateCache(state.db);
-  await renderUser();
+  await renderUser({ refresh: reason === 'refresh' });
   renderDetailSheet();
 }, { showUserBar: false, showDemoSwitcher: true });
 </script>
