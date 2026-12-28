@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261228j">
+<link rel="stylesheet" href="assets/style.css?v=20261228k">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -64,14 +64,14 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, nowDate, parse, api, toast, initPage
-} from './assets/app.js?v=20261228j';
-import { withLoading } from './assets/ui.js?v=20261228j';
-import { t } from './assets/i18n.js?v=20261228j';
+} from './assets/app.js?v=20261228k';
+import { withLoading } from './assets/ui.js?v=20261228k';
+import { t } from './assets/i18n.js?v=20261228k';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
-} from './assets/activity.js?v=20261228j';
+} from './assets/activity.js?v=20261228k';
 import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261228j';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261228k';
 
 let PAST_EXPANDED = false;
 let emergencyResolvedPending = new Set();
@@ -250,9 +250,9 @@ function renderRosterPanel(act, rows, { singleGrid = false } = {}) {
   const waitlist = rows.filter(r => r.status === 'WAITLIST');
 
   const statusMeta = {
-    RESERVED: { cls: 'is-reserved', label: t('status.short.RESERVED') },
-    CONFIRMED: { cls: 'is-confirmed', label: t('status.short.CONFIRMED') },
-    PENDING_CONTACT: { cls: 'is-pending', label: t('status.short.PENDING_CONTACT') },
+    RESERVED: { cls: 'is-reserved', label: t(singleGrid ? 'roster.badge.RESERVED' : 'status.short.RESERVED') },
+    CONFIRMED: { cls: 'is-confirmed', label: t(singleGrid ? 'roster.badge.CONFIRMED' : 'status.short.CONFIRMED') },
+    PENDING_CONTACT: { cls: 'is-pending', label: t(singleGrid ? 'roster.badge.PENDING_CONTACT' : 'status.short.PENDING_CONTACT') },
     WAITLIST: { cls: 'is-wait', label: t('status.short.WAITLIST') }
   };
 
@@ -569,8 +569,11 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
       ? `<div class="note-box">${escapeHtml(noteText)}</div>`
       : '';
 
-  const participantsHtml = `<section class="detail-roster" aria-label="${escapeHtml(t('roster.toggle', { count: occNow }))}">
-    <div class="roster-section-title">${escapeHtml(t('roster.toggle', { count: occNow }))}</div>
+  const rosterTitle = t('roster.toggle', { count: participantRows.length });
+  const rosterSummary = t('roster.summary', { seated: occNow, max: maxCap, wait: waitCount });
+  const participantsHtml = `<section class="detail-roster" aria-label="${escapeHtml(rosterTitle)}">
+    <div class="roster-section-title">${escapeHtml(rosterTitle)}</div>
+    <div class="detail-roster-summary">${escapeHtml(rosterSummary)}</div>
     ${participantRows.length ? renderRosterPanel(act, participantRows, { singleGrid: true }) : `<div class="sub">${escapeHtml(t('roster.detailEmpty'))}</div>`}
   </section>`;
 

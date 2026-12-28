@@ -1737,23 +1737,27 @@ input.is-invalid, textarea.is-invalid{
 .detail-roster .roster-grid{
   grid-template-columns:repeat(2, minmax(0, 1fr));
 }
+.detail-roster-summary{
+  margin:-4px 0 8px;
+  color:var(--ink-soft);
+  font-size:11px;
+  font-weight:800;
+}
 .detail-roster .roster-cell{
-  display:grid;
-  grid-template-columns:minmax(0, 1fr);
-  grid-template-rows:16px 16px;
-  justify-items:start;
-  align-content:center;
-  gap:3px;
-  padding:6px;
+  display:flex;
+  justify-content:flex-start;
+  gap:4px;
+  padding:8px 10px;
   border:1.5px solid var(--ink);
-  border-radius:var(--radius-pill);
+  border-radius:12px;
+  white-space:nowrap;
   -webkit-text-fill-color:currentColor;
 }
 .detail-roster .roster-identity{
   display:flex;
   align-items:center;
-  gap:4px;
-  width:100%;
+  flex:0 1 auto;
+  gap:3px;
   min-width:0;
   white-space:nowrap;
 }
@@ -1778,9 +1782,7 @@ input.is-invalid, textarea.is-invalid{
   border-color:#6D28D9;
 }
 .detail-roster .roster-badge{
-  max-width:100%;
-  overflow:hidden;
-  text-overflow:ellipsis;
+  flex:none;
   white-space:nowrap;
   font-size:clamp(8px, 2.5vw, 10px);
   line-height:1;
@@ -1800,6 +1802,12 @@ input.is-invalid, textarea.is-invalid{
   white-space:nowrap;
   color:var(--ink);
   -webkit-text-fill-color:currentColor;
+}
+@media (max-width:360px){
+  .detail-roster .roster-cell{ padding-left:6px; padding-right:6px; gap:3px; }
+  .detail-roster .roster-identity{ gap:2px; }
+  .detail-roster .roster-name{ font-size:11px; }
+  .detail-roster .me-tag{ padding-left:2px; padding-right:2px; }
 }
 .detail-sheet-body .card-footer-actions{
   flex:none;

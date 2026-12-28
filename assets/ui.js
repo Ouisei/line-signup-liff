@@ -1,6 +1,6 @@
 import { CONFIG, state } from './config.js?v=20261227p';
 import { parse, nowDate, escapeHtml } from './format.js?v=20261227p';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261228j';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261228k';
 import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261228h';
 
 const ICON = {
