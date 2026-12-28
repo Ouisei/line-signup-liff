@@ -72,6 +72,7 @@ const zh = {
   'roster.waitlistTitle': '候补队列（{count}）',
   'roster.toggle': '参加者一览（{count}）',
   'roster.empty': '暂无报名。',
+  'roster.detailEmpty': '还没有人报名。',
 
   'user.myStatusLabel': '我的状态：',
   'user.myStatusEmpty': '我的状态：暂无进行中报名',
@@ -333,6 +334,7 @@ const ja = {
   'roster.waitlistTitle': 'キャンセル待ち（{count}）',
   'roster.toggle': '参加者一覧（{count}）',
   'roster.empty': '申込なし。',
+  'roster.detailEmpty': '申込なし。',
 
   'user.myStatusLabel': '自分の状況：',
   'user.myStatusEmpty': '自分の状況：進行中の申込なし',
@@ -594,6 +596,7 @@ const en = {
   'roster.waitlistTitle': 'WAITLIST ({count})',
   'roster.toggle': 'PARTICIPANTS ({count})',
   'roster.empty': 'No signups.',
+  'roster.detailEmpty': 'No signups yet.',
 
   'user.myStatusLabel': 'My status: ',
   'user.myStatusEmpty': 'My status: no active signup',

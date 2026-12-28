@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227p">
+<link rel="stylesheet" href="assets/style.css?v=20261228a">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -66,7 +66,7 @@ import {
   statusBadge, quotaHtml, nowDate, parse, api, toast, initPage
 } from './assets/app.js?v=20261227p';
 import { withLoading } from './assets/ui.js?v=20261227p';
-import { t } from './assets/i18n.js?v=20261227p';
+import { t } from './assets/i18n.js?v=20261228a';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, isFormedUnderMin
 } from './assets/activity.js?v=20261227p';
@@ -325,25 +325,30 @@ function closeRosterSheet() {
 function openDetailSheet(actId, triggerEl = null) {
   const act = state.db.acts.find(a => a.id === actId);
   if (!act) return;
-  const phase = getActivityPhase(act);
-  const isPast = phase === 'ENDED' || phase === 'ABORTED';
-  const uid = state.currentUser;
-  const cache = readNotesCache();
   const sheet = document.getElementById('detailSheet');
-  const body = document.getElementById('detailSheetBody');
   const title = document.getElementById('detailSheetTitle');
   activeDetailActId = actId;
   lastDetailTrigger = triggerEl || document.activeElement;
   if (lastDetailTrigger?.setAttribute) lastDetailTrigger.setAttribute('aria-expanded', 'true');
   if (title) title.textContent = t('detail.title');
-  if (body) {
-    body.innerHTML = renderActivityDetails(act, uid, cache, phase, isPast, 1, 'detail');
-    bindActivityActionEvents(body);
-  }
+  renderDetailSheet();
+  document.querySelector('#detailSheetBody .card-head-mobile').scrollTop = 0;
   sheet.inert = false;
   sheet.setAttribute('aria-hidden', 'false');
   sheet.classList.add('is-open');
   document.body.classList.add('sheet-open');
+}
+
+function renderDetailSheet() {
+  const act = state.db.acts.find(a => a.id === activeDetailActId);
+  const body = document.getElementById('detailSheetBody');
+  if (!act || !body) return;
+  const scrollTop = body.querySelector('.card-head-mobile')?.scrollTop || 0;
+  const phase = getActivityPhase(act);
+  const isPast = phase === 'ENDED' || phase === 'ABORTED';
+  body.innerHTML = renderActivityDetails(act, state.currentUser, readNotesCache(), phase, isPast, 1, 'detail');
+  bindActivityActionEvents(body);
+  body.querySelector('.card-head-mobile').scrollTop = scrollTop;
 }
 
 function closeDetailSheet() {
@@ -525,12 +530,10 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
       : '';
 
   const waitCount = participantRows.filter(r => r.status === 'WAITLIST').length;
-  const participantsHtml = `<div class="roster-box" style="margin-top:6px;">
-         <button type="button" class="roster-toggle" data-open-roster="${act.id}">
-           <span>${escapeHtml(t('roster.toggle', { count: participantRows.length }))}</span>
-           <span>▸</span>
-         </button>
-       </div>`;
+  const participantsHtml = `<section class="detail-roster" aria-label="${escapeHtml(t('roster.toggle', { count: participantRows.length }))}">
+    <div class="roster-section-title">${escapeHtml(t('roster.toggle', { count: participantRows.length }))}</div>
+    ${participantRows.length ? renderRosterPanel(act, participantRows) : `<div class="sub">${escapeHtml(t('roster.detailEmpty'))}</div>`}
+  </section>`;
 
   const datePart = getActivityDatePart(act);
   const { cutoffTime } = getActivityCutoffDate(act);
@@ -758,10 +761,10 @@ async function renderUser() {
     btn.addEventListener('click', () => {
       document.getElementById(`act_${btn.dataset.jumpAct}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
+  });
 
-    app.querySelectorAll('[data-open-detail]').forEach(btn => {
-      btn.addEventListener('click', () => openDetailSheet(Number(btn.dataset.openDetail), btn));
-    });
+  app.querySelectorAll('[data-open-detail]').forEach(btn => {
+    btn.addEventListener('click', () => openDetailSheet(Number(btn.dataset.openDetail), btn));
   });
 
   document.getElementById('btnTogglePast')?.addEventListener('click', () => {
@@ -854,6 +857,7 @@ document.getElementById('cancelSheetConfirm').addEventListener('click', async ()
     if (r.ok) {
       await syncAfterWrite(r);
       await renderUser();
+      renderDetailSheet();
       if (activeRosterActId === actId) openRosterSheet(actId);
     }
   }, t('user.loadingCancel'));
@@ -869,18 +873,24 @@ document.getElementById('detailSheet')?.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (document.getElementById('detailSheet')?.classList.contains('is-open')) closeDetailSheet();
-  if (document.getElementById('rosterSheet')?.classList.contains('is-open')) closeRosterSheet();
   if (document.getElementById('cancelSheet')?.classList.contains('is-open')) closeCancelSheet();
+  else if (document.getElementById('rosterSheet')?.classList.contains('is-open')) closeRosterSheet();
+  else if (document.getElementById('detailSheet')?.classList.contains('is-open')) closeDetailSheet();
 });
 
 applyStaticTexts();
 document.addEventListener('bot:userchange', () => {
-  if (pageReady) renderUser();
+  if (pageReady) {
+    renderUser();
+    renderDetailSheet();
+  }
 });
 document.addEventListener('bot:langchange', () => {
   applyStaticTexts();
-  if (pageReady) renderUser();
+  if (pageReady) {
+    renderUser();
+    renderDetailSheet();
+  }
 });
 
 initPage('user', async () => {
@@ -893,6 +903,7 @@ initPage('user', async () => {
   }
   saveStateCache(state.db);
   await renderUser();
+  renderDetailSheet();
 }, { showUserBar: false, showDemoSwitcher: true });
 </script>
 </body>
