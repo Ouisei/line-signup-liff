@@ -450,23 +450,27 @@ function renderActivitySummary(act, phase, cardIdx = 1) {
         ? t('phase.ENDED')
         : t('phase.OPEN');
   const emergencySticker = formedUnderMin
-    ? `<span class="emergency-sticker">! ${escapeHtml(t('user.recoveryHint', { gap: Math.max(0, getActivityMinCapacity(act) - occupied(act.id)) }))}</span>`
+    ? `<span class="emergency-sticker">${escapeHtml(t('user.recoverySticker', { gap: Math.max(0, getActivityMinCapacity(act) - occupied(act.id)) }))}</span>`
     : '';
+  const categoryTag = category === 'other'
+    ? ''
+    : `<span class="category-tag">${escapeHtml(categoryLabel)}</span>`;
 
   return `<button type="button" class="summary-card ${formedUnderMin ? 'is-emergency' : ''}" data-open-detail="${act.id}" data-act-id="${act.id}" aria-expanded="false" aria-label="${escapeHtml(t('detail.open'))}">
     ${formedUnderMin ? '<span class="summary-pin" aria-hidden="true"></span>' : ''}
-    <span class="summary-watermark">${indexSticker} · BALL</span>
     <span class="summary-top">
       <span class="summary-id-row">
         <span class="index-sticker">${indexSticker}</span>
         <span class="${formedUnderMin ? 'emergency-label' : 'phase-code'}">${formedUnderMin ? 'EMERGENCY' : 'OPEN'}</span>
-        <span class="category-tag">${escapeHtml(categoryLabel)}</span>
+        ${categoryTag}
       </span>
       <span class="summary-status ${formedUnderMin ? 'is-emergency' : ''}">${escapeHtml(statusLabel)}</span>
     </span>
     <span class="summary-title">${formatCardTitleHtml(act)}</span>
-    ${emergencySticker}
-    <span class="summary-detail">${escapeHtml(t('detail.open'))} <span aria-hidden="true">▸</span></span>
+    <span class="summary-footer">
+      ${emergencySticker}
+      <span class="summary-detail">${escapeHtml(t('detail.open'))}</span>
+    </span>
   </button>`;
 }
 
