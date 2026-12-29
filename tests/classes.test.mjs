@@ -252,81 +252,75 @@ test('new overnight activities store their end on the following day', async () =
   assert.match(demo.data.state.acts.find(act => act.id === demo.id).endTime, /^2027-01-16 01:00/);
 });
 
-test('legacy LINE creation commands always return a notice without creating an activity', () => {
-  const db = fixture();
-  const gas = gasContext(db);
-  gas.getConfig = () => ({ ADMIN_IDS: ['admin'] });
-  gas.createActivity = () => { throw new Error('must not create an activity'); };
-  gas.loadDB = () => { throw new Error('must not load classes'); };
-  const notice = 'チャットコマンドでのイベント作成は終了しました。管理画面または申込Botをご利用ください。';
-  for (const uid of ['admin', 'other']) {
-    for (const text of ['作成', '作成 Title|Venue|2027-01-16 19:00|10', '作成 c1|Title|Venue|2027-01-16 19:00|10']) {
-      assert.equal(gas.routeLine(uid, text), notice);
-    }
-  }
-  assert.equal(db.acts.length, 1);
-});
-
-test('LINE information commands and help remain available without creation instructions', () => {
+test('LINE list and personal status include class labels and waitlist position', () => {
   const db = fixture();
   db.acts[0].title = 'Basketball';
   db.acts[0].location = 'Gym';
-  db.regs.push({ activityId: 1, userId: 'member', status: 'CONFIRMED' });
+  db.classes.push({ ...db.classes[0], classId: 'c2', name: 'Volleyball' });
+  db.acts.push(
+    { ...db.acts[0], id: 2, classId: 'c2', title: 'Second' },
+    { ...db.acts[0], id: 3, classId: '', title: 'Legacy' },
+    { ...db.acts[0], id: 4, classId: 'deleted', title: 'Orphan' }
+  );
+  db.regs.push(
+    { activityId: 1, userId: 'member', status: 'CONFIRMED' },
+    { activityId: 2, userId: 'other', status: 'WAITLIST', queueSeq: 1 },
+    { activityId: 2, userId: 'member', status: 'WAITLIST', queueSeq: 2 },
+    { activityId: 3, userId: 'member', status: 'PENDING_CONTACT' },
+    { activityId: 4, userId: 'member', status: 'RESERVED' },
+    { activityId: 5, userId: 'member', status: 'CONFIRMED' },
+    { activityId: 1, userId: 'member', status: 'CANCELLED' }
+  );
   const gas = gasContext(db);
-  gas.getConfig = () => ({ ADMIN_IDS: ['admin'] });
   gas.getState = () => ({ data: db });
-  gas.listBlacklist = () => ({ data: [{ userId: 'blocked', until: '2027-01-22' }] });
-  assert.match(gas.routeLine('member', '一覧'), /Basketball.*1\/2/);
-  assert.match(gas.routeLine('member', '確認'), /Basketball.*参加確定/);
-  assert.match(gas.routeLine('admin', 'ブラックリスト'), /blocked/);
-  assert.match(gas.routeLine('member', 'ブラックリスト'), /管理者のみ/);
-  for (const command of ['ヘルプ', 'unknown']) {
-    const help = gas.routeLine('member', command);
-    assert.match(help, /一覧/);
-    assert.match(help, /確認/);
-    assert.match(help, /予約/);
-    assert.doesNotMatch(help, /作成|创建/);
-  }
+  const list = gas.routeLine('member', '一覧');
+  assert.equal(gas.routeLine('member', '列表'), list);
+  assert.match(list, /^\[Team\] #1 Basketball.*1\/2/m);
+  assert.match(list, /^\[Volleyball\] #2 Second/m);
+  assert.match(list, /^\[未分類\] #3 Legacy/m);
+  assert.match(list, /^\[クラス不明\] #4 Orphan/m);
+  const personal = gas.routeLine('member', '確認');
+  assert.equal(gas.routeLine('member', '我的'), personal);
+  assert.match(personal, /^\[Team\] #1 Basketball.*参加確定/m);
+  assert.match(personal, /^\[Volleyball\] #2 Second.*キャンセル待ち（待ち2番）/m);
+  assert.match(personal, /^\[未分類\] #3 Legacy.*連絡不可・確認待ち/m);
+  assert.match(personal, /^\[クラス不明\] #4 Orphan.*管理者予約/m);
+  assert.match(personal, /^\[クラス不明\] イベント#5 は存在しません/m);
+  assert.doesNotMatch(personal, /キャンセル済/);
 });
 
-test('LINE commands accept only Japanese aliases and reject unsupported signup options', () => {
+test('LINE confirmation aliases delegate to confirmReg', () => {
   const gas = gasContext(fixture());
-  gas.getConfig = () => ({ ADMIN_IDS: ['admin'] });
-  const signupCalls = [];
-  gas.signup = (...args) => { signupCalls.push(args); return { msg: 'ok' }; };
-  for (const name of ['cancelReg', 'confirmReg', 'reserveSpot', 'removeFromBlacklist', 'getState', 'listBlacklist', 'createActivity']) {
+  const calls = [];
+  gas.confirmReg = (...args) => { calls.push(args); return { msg: 'confirm result' }; };
+  for (const command of ['確定', '确认']) {
+    assert.equal(gas.routeLine('member', command), '使い方：確定 イベントID');
+    assert.equal(gas.routeLine('member', `${command} 42`), 'confirm result');
+  }
+  assert.deepEqual(calls, [[42, 'member'], [42, 'member']]);
+});
+
+test('disabled LINE commands return one notice without invoking business operations', () => {
+  const gas = gasContext(fixture());
+  for (const name of ['signup', 'cancelReg', 'confirmReg', 'reserveSpot', 'removeFromBlacklist', 'getState', 'listBlacklist', 'createActivity']) {
     gas[name] = () => { throw new Error('unsupported command must not execute'); };
   }
-  const help = gas.routeLine('admin', 'unknown');
-  for (const command of ['列表', '报名 1', '取消 1', '确认 1', '我的', '创建 1', '预留 1 user', '黑名单', '移除黑名单 user']) {
-    assert.equal(gas.routeLine('admin', command), help);
+  const notice = 'このチャットコマンドは終了しました。申込Botまたは管理画面をご利用ください。';
+  const disabled = ['作成', '创建', '申込', '报名', 'キャンセル', '取消', '予約', '预留',
+    'ブラックリスト', '黑名单', '解除', '移除', '移除黑名单'];
+  for (const uid of ['admin', 'member']) {
+    for (const command of disabled) {
+      assert.equal(gas.routeLine(uid, command), notice);
+      assert.equal(gas.routeLine(uid, `${command} 1 user`), notice);
+    }
   }
-  assert.equal(gas.routeLine('member', '申込 1 无法联系'), '使い方：申込 イベントID [連絡不可]');
-  assert.equal(gas.routeLine('member', '申込 1 連絡不可 extra'), '使い方：申込 イベントID [連絡不可]');
-  assert.equal(signupCalls.length, 0);
-  assert.equal(gas.routeLine('member', '申込 1'), 'ok');
-  assert.equal(gas.routeLine('member', '申込 1 連絡不可'), 'ok');
-  assert.equal(signupCalls[0][2], 'NORMAL');
-  assert.equal(signupCalls[1][2], 'UNREACHABLE');
 });
 
-test('Japanese LINE action commands retain their routing and administrator checks', () => {
+test('LINE help lists exactly the three retained commands', () => {
   const gas = gasContext(fixture());
-  gas.getConfig = () => ({ ADMIN_IDS: ['admin'] });
-  const calls = [];
-  for (const name of ['cancelReg', 'confirmReg', 'reserveSpot', 'removeFromBlacklist']) {
-    gas[name] = (...args) => { calls.push([name, ...args]); return { msg: name }; };
+  for (const command of ['help', '帮助', 'ヘルプ', 'unknown', '']) {
+    assert.equal(gas.routeLine('member', command), 'コマンド：\n一覧\n確定 イベントID\n確認');
   }
-  assert.equal(gas.routeLine('member', 'キャンセル 1'), 'cancelReg');
-  assert.equal(gas.routeLine('member', '確定 1'), 'confirmReg');
-  assert.equal(gas.routeLine('member', '予約 1 user'), '管理者のみ利用可能です');
-  assert.equal(gas.routeLine('member', '解除 user'), '管理者のみ利用可能です');
-  assert.equal(gas.routeLine('admin', '予約 1 user'), 'reserveSpot');
-  assert.equal(gas.routeLine('admin', '解除 user'), 'removeFromBlacklist');
-  assert.deepEqual(calls, [
-    ['cancelReg', 1, 'member'], ['confirmReg', 1, 'member'],
-    ['reserveSpot', 1, 'user', false], ['removeFromBlacklist', 'user']
-  ]);
 });
 
 test('GAS writes class, registrations, sequence and audit in one Sheets API batch', () => {

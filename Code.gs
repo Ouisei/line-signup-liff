@@ -1050,42 +1050,24 @@ function handleLineWebhook(body) {
 }
 
 function routeLine(uid, text) {
-  const isAdmin = getConfig().ADMIN_IDS.includes(uid);
   const [cmd, ...args] = text.split(/\s+/);
+  if (['作成', '创建', '申込', '报名', 'キャンセル', '取消', '予約', '预留',
+    'ブラックリスト', '黑名单', '解除', '移除', '移除黑名单'].includes(cmd)) {
+    return 'このチャットコマンドは終了しました。申込Botまたは管理画面をご利用ください。';
+  }
   switch (cmd) {
     case '一覧':
+    case '列表':
       return listActivitiesMsg();
-    case '申込': {
-      if (!args.length || args.length > 2 || (args[1] && args[1] !== '連絡不可')) {
-        return '使い方：申込 イベントID [連絡不可]';
-      }
-      const kind = args[1] === '連絡不可' ? 'UNREACHABLE' : 'NORMAL';
-      return signup(Number(args[0]), uid, kind).msg;
-    }
-    case 'キャンセル':
-      if (!args.length) return '使い方：キャンセル イベントID';
-      return cancelReg(Number(args[0]), uid).msg;
     case '確定':
+    case '确认':
       if (!args.length) return '使い方：確定 イベントID';
       return confirmReg(Number(args[0]), uid).msg;
     case '確認':
+    case '我的':
       return myView(uid);
-    case '作成':
-      return 'チャットコマンドでのイベント作成は終了しました。管理画面または申込Botをご利用ください。';
-    case '予約': {
-      if (!isAdmin) return '管理者のみ利用可能です';
-      if (args.length < 2) return '使い方：予約 イベントID ユーザーID';
-      return reserveSpot(Number(args[0]), args[1], false).msg;
-    }
-    case 'ブラックリスト':
-      if (!isAdmin) return '管理者のみ利用可能です';
-      return formatBlacklist();
-    case '解除':
-      if (!isAdmin) return '管理者のみ利用可能です';
-      if (!args.length) return '使い方：解除 ユーザーID';
-      return removeFromBlacklist(args[0]).msg;
     default:
-      return 'コマンド：\n一覧\n申込 イベントID [連絡不可]\nキャンセル イベントID\n確定 イベントID\n確認\n管理：予約 イベントID ユーザーID / ブラックリスト / 解除 ユーザーID';
+      return 'コマンド：\n一覧\n確定 イベントID\n確認';
   }
 }
 
@@ -1106,13 +1088,19 @@ function replyLine(replyToken, text) {
   }
 }
 
+function lineClassLabel(act, classes) {
+  if (!act.classId) return '未分類';
+  const cls = (classes || []).find(c => c.classId === act.classId);
+  return cls ? cls.name : 'クラス不明';
+}
+
 function myView(uid) {
   const snap = getState().data;
   const myRegs = snap.regs.filter(r => r.userId === uid && ACTIVE.includes(r.status));
   if (!myRegs.length) return '申込中のイベントはありません';
   return myRegs.map(r => {
     const act = snap.acts.find(a => a.id === r.activityId);
-    if (!act) return `イベント#${r.activityId} は存在しません`;
+    if (!act) return `[クラス不明] イベント#${r.activityId} は存在しません`;
     let extra = '';
     if (r.status === 'WAITLIST') {
       const pos = snap.regs.filter(x => x.activityId === r.activityId &&
@@ -1120,7 +1108,7 @@ function myView(uid) {
       extra = `（待ち${pos}番）`;
     }
     const phaseNote = act.phase === 'ABORTED' ? ' [中止]' : '';
-    return `#${act.id} ${act.title} | ${act.startTime} | ${act.location} | ${STATUS_JA[r.status]}${extra}${phaseNote}`;
+    return `[${lineClassLabel(act, snap.classes)}] #${act.id} ${act.title} | ${act.startTime} | ${act.location} | ${STATUS_JA[r.status]}${extra}${phaseNote}`;
   }).join('\n');
 }
 
@@ -1130,14 +1118,8 @@ function listActivitiesMsg() {
   return snap.acts.map(a => {
     const occ = snap.regs.filter(r => r.activityId === a.id && SEATED.includes(r.status)).length;
     const tag = a.phase === 'ABORTED' ? ' [中止]' : a.phase === 'ENDED' ? ' [終了]' : '';
-    return `#${a.id} ${a.title} | ${a.startTime} | ${a.location} | ${occ}/${a.capacity}${tag}`;
+    return `[${lineClassLabel(a, snap.classes)}] #${a.id} ${a.title} | ${a.startTime} | ${a.location} | ${occ}/${a.capacity}${tag}`;
   }).join('\n');
-}
-
-function formatBlacklist() {
-  const res = listBlacklist();
-  if (!res.data.length) return 'ブラックリストは空です';
-  return res.data.map(b => `${b.userId} 〜 ${b.until}`).join('\n');
 }
 
 /* ================== 定時トリガー ================== */
