@@ -2239,20 +2239,58 @@ textarea{
 .admin-page .admin-card-actions .btn:nth-last-child(2):nth-child(3n+1),
 .admin-page .admin-card-actions .btn:last-child:nth-child(3n+2){ grid-column:span 3; }
 .admin-page .admin-card-actions .btn:last-child:nth-child(3n+1){ grid-column:span 6; }
-.admin-page .admin-participant{
+.admin-page .admin-roster-toggle{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  width:100%;
+  min-height:44px;
+  padding:0;
+  text-align:left;
+}
+.admin-page .admin-roster-heading{
   display:flex;
   flex-direction:column;
+  gap:4px;
+  min-width:0;
+}
+.admin-page .admin-roster-heading .roster-section-title,
+.admin-page .admin-roster-heading .detail-roster-summary{ margin:0; }
+.admin-page .admin-roster-arrow{ flex:none; }
+.admin-page .admin-roster-toggle[aria-expanded="true"] .admin-roster-arrow{ transform:rotate(180deg); }
+.admin-page .detail-roster .admin-participant-grid{
+  grid-template-columns:minmax(0, 1fr);
+  max-height:220px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  padding:4px;
+}
+.admin-page .admin-participant{
+  display:flex;
+  align-items:center;
   gap:6px;
   min-width:0;
 }
-.admin-page .admin-participant .roster-cell{ min-height:38px; }
+.admin-page .admin-participant .roster-cell{ flex:1 1 0; }
 .admin-page .admin-participant > .btn{
-  min-height:44px;
-  margin-top:auto;
-  padding:6px;
+  flex:none;
+  width:auto;
+  min-height:36px;
+  padding:4px 8px;
   font-size:11px;
+  white-space:nowrap;
 }
-.admin-page .admin-participant > .pill{ align-self:flex-start; }
+.admin-page .admin-participant > .pill{
+  display:block;
+  flex:0 1 auto;
+  min-width:0;
+  max-width:25%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
 @media (hover:hover){
   .admin-page .admin-activity-card[data-alert="true"]:not(.is-past):hover{
     box-shadow:0 7px 0 #F43F5E;

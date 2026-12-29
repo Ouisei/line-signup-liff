@@ -66,7 +66,7 @@ test('admin capacity bands use the user-view thresholds', () => {
   let count = 0;
   let title = 'Test';
   const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
-    COLLAPSED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand,
+    COLLAPSED: new Set(), EDITING: new Set(), ROSTER_EXPANDED: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand,
     getActivityNote: () => '', localizePresetNote,
     getActivityDatePart: () => '2027-01-15', getActivityCutoffDate: () => ({}),
     isFormedUnderMin: () => false, occupied: () => count,
@@ -81,6 +81,67 @@ test('admin capacity bands use the user-view thresholds', () => {
   title = "Team <A & B's 42>";
   assert.ok(render({ id: 1, capacity: 20 }, {}, 'OPEN', false)
     .includes(`Team &lt;A &amp; B&#39;s <span class="admin-number">42</span>&gt;`));
+});
+
+test('admin roster starts collapsed while retaining counts and participant controls', () => {
+  const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const first = admin.indexOf('function renderAdminActivityCard(');
+  const last = admin.indexOf('\nasync function renderAdmin()', first);
+  const expanded = new Set();
+  const rows = [
+    { activityId: 1, userId: 'A', userName: 'Long username', status: 'CONFIRMED' },
+    { activityId: 1, userId: 'B', status: 'WAITLIST', queueSeq: 1 }
+  ];
+  state.db.regs = rows;
+  localStorage.setItem(LANG_KEY, 'ja');
+  const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
+    COLLAPSED: new Set(), EDITING: new Set(), ROSTER_EXPANDED: expanded,
+    t, escapeHtml, state, CONFIG, getCapacityBand, sortParticipants, renderRosterCell,
+    getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
+    getActivityCutoffDate: () => ({}), isFormedUnderMin: () => false, occupied: () => 1,
+    getActivityMinCapacity: () => 0, getCutoffResult: () => '', formatDisplayTitle: () => 'Test',
+    quotaHtml: () => '', blacklistActive: id => id === 'A'
+  });
+  const act = { id: 1, capacity: 2 };
+  const collapsed = render(act, {}, 'OPEN', false);
+  assert.match(collapsed, /data-roster-toggle="1" aria-expanded="false" aria-controls="adminRoster_1"/);
+  assert.match(collapsed, /参加者一覧（2）/);
+  assert.match(collapsed, /正選 1\/2 · 候補 1/);
+  assert.match(collapsed, /id="adminRoster_1" hidden/);
+  assert.match(collapsed, /Long username/);
+  assert.match(collapsed, /class="pill pill-danger" title="ブラックリスト"/);
+  assert.match(collapsed, /data-cancel-act="1" data-uid="A"/);
+  assert.match(collapsed, /data-reserve="1"/);
+  expanded.add(1);
+  const open = render(act, {}, 'ENDED', true);
+  assert.match(open, /data-roster-toggle="1" aria-expanded="true"/);
+  assert.match(open, /id="adminRoster_1">/);
+  assert.match(open, /data-cancel-act="1" data-uid="A" type="button" disabled/);
+  assert.match(css, /\.admin-page \.detail-roster \.admin-participant-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);[^}]*max-height:\s*220px;[^}]*overflow-y:\s*auto;/);
+  assert.match(css, /\.admin-page \.admin-participant > \.pill\s*\{[^}]*max-width:\s*25%;[^}]*text-overflow:\s*ellipsis;/);
+
+  const listenerStart = admin.indexOf("  app.querySelectorAll('[data-roster-toggle]')");
+  const listenerEnd = admin.indexOf("  app.querySelectorAll('[data-copy]')", listenerStart);
+  assert.ok(listenerStart >= 0 && listenerEnd > listenerStart);
+  let click;
+  const panel = { hidden: false };
+  const button = {
+    dataset: { rosterToggle: '1' },
+    addEventListener: (event, handler) => { if (event === 'click') click = handler; },
+    setAttribute: (name, value) => { button[name] = value; }
+  };
+  vm.runInNewContext(admin.slice(listenerStart, listenerEnd), {
+    ROSTER_EXPANDED: expanded,
+    app: { querySelectorAll: () => [button] },
+    document: { getElementById: id => id === 'adminRoster_1' ? panel : null }
+  });
+  click();
+  assert.equal(button['aria-expanded'], 'false');
+  assert.equal(panel.hidden, true);
+  click();
+  assert.equal(button['aria-expanded'], 'true');
+  assert.equal(panel.hidden, false);
 });
 
 test('admin create form is collapsed by default and keeps its accessible full-row toggle', () => {
