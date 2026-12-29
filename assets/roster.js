@@ -1,7 +1,7 @@
 import { state } from './config.js?v=20261227p';
-import { escapeHtml } from './format.js?v=20261230b';
-import { t } from './i18n.js?v=20261230b';
-import { waitlistPosition } from './ui.js?v=20261230b';
+import { escapeHtml } from './format.js?v=20261230c';
+import { t } from './i18n.js?v=20261230c';
+import { waitlistPosition } from './ui.js?v=20261230c';
 
 export function sortParticipants(rows) {
   const order = { RESERVED: 0, CONFIRMED: 1, PENDING_CONTACT: 2, WAITLIST: 3 };

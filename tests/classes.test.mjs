@@ -10,10 +10,10 @@ globalThis.localStorage = {
   removeItem: key => storage.delete(key)
 };
 
-const { DEMO_DB_KEY, demoApi, runDemoTick } = await import('../assets/demo.js?v=20261230b');
-const { getActivityState } = await import('../assets/activity.js?v=20261230b');
+const { DEMO_DB_KEY, demoApi, runDemoTick } = await import('../assets/demo.js?v=20261230c');
+const { getActivityState } = await import('../assets/activity.js?v=20261230c');
 const { state } = await import('../assets/config.js?v=20261227p');
-const { saveStateCache, loadStateCache } = await import('../assets/sync.js?v=20261230b');
+const { saveStateCache, loadStateCache } = await import('../assets/sync.js?v=20261230c');
 const code = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 
 function fixture() {

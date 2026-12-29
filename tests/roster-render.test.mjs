@@ -11,7 +11,7 @@ globalThis.localStorage = {
 };
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
-const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230b');
+const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230c');
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
@@ -59,6 +59,19 @@ test('live summary indicators have an ink outline and respect reduced motion', (
   assert.match(indicator, /border:\s*1\.5px\s+solid\s+var\(--ink\)\s*;/);
   assert.match(indicator, /animation:\s*status-pulse\b/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.summary-status\.is-live::before\s*\{\s*animation:\s*none\s*;/);
+});
+
+test('user ended and cancelled styles distinguish badges without fading cards', () => {
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const rule = selector => [...css.matchAll(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'g'))].map(match => match[1]).join('\n');
+  assert.match(rule('.summary-status.is-aborted'), /border-color:\s*var\(--red-deep\)/);
+  assert.match(rule('.summary-status.is-aborted'), /color:\s*var\(--red-deep\)/);
+  assert.match(rule('.summary-status.is-ended'), /border-color:\s*#6B7280/);
+  assert.match(rule('.summary-status.is-ended'), /color:\s*#4B5563/);
+  assert.match(rule('.summary-card.is-ended'), /background:\s*#F1F2F4/);
+  assert.doesNotMatch(rule('.summary-card.is-ended'), /opacity\s*:/);
+  assert.match(rule('.detail-sheet-body > .event-card.is-past'), /opacity:\s*1/);
+  assert.match(rule('.detail-sheet-body > .event-card.is-ended.card'), /background:\s*#F1F2F4/);
 });
 
 test('my status collapses by default and includes all active upcoming registration states', () => {
@@ -213,6 +226,16 @@ test('admin actions keep their order and danger states across activity phases', 
       assert.match(buttons[4], /class="btn btn-cancel" data-delete="1"/);
     }
   }
+  const endedCard = render({ id: 1, capacity: 10 }, {}, 'ENDED', true);
+  const abortedCard = render({ id: 1, capacity: 10 }, {}, 'ABORTED', true);
+  assert.match(endedCard, /class="card admin-activity-card is-past is-ended"/);
+  assert.match(abortedCard, /class="card admin-activity-card is-past" data-alert="true"/);
+  assert.doesNotMatch(abortedCard, /is-ended/);
+  const endedStyle = css.match(/\.admin-page \.admin-activity-card\.is-ended\s*\{([^}]*)\}/)?.[1] || '';
+  assert.match(endedStyle, /background:\s*#F1F2F4/);
+  assert.match(endedStyle, /border-color:\s*#6B7280/);
+  assert.match(endedStyle, /box-shadow:\s*0 4px 0 #9CA3AF/);
+  assert.doesNotMatch(endedStyle, /opacity\s*:/);
   assert.match(css, /\.admin-page \.admin-card-actions\s*\{[^}]*grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /\.admin-page \.admin-card-actions \.btn\s*\{[^}]*grid-column:\s*span 2;[^}]*min-height:\s*44px;[^}]*white-space:\s*nowrap;/);
   assert.match(css, /\.admin-page \.admin-card-actions \.btn:nth-child\(n\+4\)\s*\{\s*grid-column:\s*span 3;/);
@@ -550,9 +573,14 @@ for (const [lang, labels] of Object.entries(translations)) {
     summaryContext.isEmergencyAct = () => true;
     assert.ok(renderSummary(act, 'EMERGENCY').includes(`class="summary-status is-emergency is-live">${t('user.recruitingStatus')}</span>`));
     summaryContext.isEmergencyAct = () => false;
-    for (const phase of ['ENDED', 'ABORTED', 'DEADLINE']) {
-      assert.match(renderSummary(act, phase), /class="summary-status"/);
+    for (const [phase, cssClass, code] of [['ENDED', 'is-ended', 'CLOSED'], ['ABORTED', 'is-aborted', 'CANCEL']]) {
+      const summary = renderSummary(act, phase);
+      assert.match(summary, new RegExp(`class="summary-card ${cssClass}"`));
+      assert.match(summary, new RegExp(`class="summary-status ${cssClass}">${t(`phase.${phase}`)}`));
+      assert.match(summary, new RegExp(`class="phase-code">${code}</span>`));
+      assert.doesNotMatch(summary, /is-live/);
     }
+    assert.match(renderSummary(act, 'DEADLINE'), /class="summary-status"/);
     summaryContext.isPastCutoff = () => true;
     assert.match(renderSummary(act, 'OPEN'), /class="summary-status"/);
     assert.ok(!emergencyHtml.includes(`<span class="pill pill-warn">${t('user.waitCountPill', { count: 1 })}</span>`));
@@ -562,6 +590,10 @@ for (const [lang, labels] of Object.entries(translations)) {
     const endedHtml = renderDetail(act, 'new', {}, 'ENDED', false);
     assertNoHeaderStatus(abortedHtml);
     assertNoHeaderStatus(endedHtml);
+    assert.match(abortedHtml, /class="phase-code">CANCEL<\/span>/);
+    assert.match(endedHtml, /class="phase-code">CLOSED<\/span>/);
+    assert.ok(abortedHtml.includes(`class="summary-status is-aborted">${t('phase.ABORTED')}</span>`));
+    assert.ok(endedHtml.includes(`class="summary-status is-ended">${t('phase.ENDED')}</span>`));
     assert.match(abortedHtml, /class="btn danger" type="button" disabled/);
     assert.match(endedHtml, /class="btn btn-status-locked" type="button" disabled/);
     detailContext.isPastCutoff = () => true;

@@ -635,6 +635,14 @@ main.wrap{
   border-left:8px solid var(--red);
   box-shadow:0 6px 0 var(--red);
 }
+.summary-card.is-aborted,
+.summary-card.is-ended{
+  box-shadow:0 4px 0 #9CA3AF;
+}
+.summary-card.is-ended{
+  background:#F1F2F4;
+  border-color:#6B7280;
+}
 .summary-top,
 .summary-id-row{
   display:flex;
@@ -695,6 +703,16 @@ main.wrap{
   border-color:var(--yellow);
   background:var(--yellow);
   color:var(--ink);
+}
+.summary-status.is-aborted{
+  border-color:var(--red-deep);
+  background:var(--red-bg);
+  color:var(--red-deep);
+}
+.summary-status.is-ended{
+  border-color:#6B7280;
+  background:#F1F2F4;
+  color:#4B5563;
 }
 .summary-status.is-live::before{
   content:"";
@@ -1811,6 +1829,18 @@ input.is-invalid, textarea.is-invalid{
 .detail-sheet-body > .event-card.card{
   background:var(--cream);
 }
+.detail-sheet-body > .event-card.is-past{
+  opacity:1;
+  box-shadow:0 4px 0 #9CA3AF;
+}
+.detail-sheet-body > .event-card.is-ended.card{
+  background:#F1F2F4;
+  border-color:#6B7280;
+}
+.event-card.is-aborted .card-title-row,
+.event-card.is-ended .card-title-row{
+  flex-wrap:nowrap;
+}
 .detail-sheet-body > .event-card.is-emergency{
   border-left:var(--b);
   box-shadow:0 6px 0 var(--focus);
@@ -2164,6 +2194,11 @@ textarea{
   padding-bottom:26px;
 }
 .admin-page .admin-activity-card.is-past{ opacity:1; }
+.admin-page .admin-activity-card.is-ended{
+  background:#F1F2F4;
+  border-color:#6B7280;
+  box-shadow:0 4px 0 #9CA3AF;
+}
 .admin-page .admin-activity-card[data-alert="true"]{
   border-left:8px solid #F43F5E;
   box-shadow:0 6px 0 #F43F5E;
