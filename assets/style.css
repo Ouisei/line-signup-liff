@@ -2239,26 +2239,6 @@ textarea{
 .admin-page .admin-card-actions .btn:nth-last-child(2):nth-child(3n+1),
 .admin-page .admin-card-actions .btn:last-child:nth-child(3n+2){ grid-column:span 3; }
 .admin-page .admin-card-actions .btn:last-child:nth-child(3n+1){ grid-column:span 6; }
-.admin-page .admin-roster-toggle{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  width:100%;
-  min-height:44px;
-  padding:0;
-  text-align:left;
-}
-.admin-page .admin-roster-heading{
-  display:flex;
-  flex-direction:column;
-  gap:4px;
-  min-width:0;
-}
-.admin-page .admin-roster-heading .roster-section-title,
-.admin-page .admin-roster-heading .detail-roster-summary{ margin:0; }
-.admin-page .admin-roster-arrow{ flex:none; }
-.admin-page .admin-roster-toggle[aria-expanded="true"] .admin-roster-arrow{ transform:rotate(180deg); }
 .admin-page .detail-roster .admin-participant-grid{
   grid-template-columns:minmax(0, 1fr);
   max-height:220px;

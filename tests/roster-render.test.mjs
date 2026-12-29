@@ -66,7 +66,7 @@ test('admin capacity bands use the user-view thresholds', () => {
   let count = 0;
   let title = 'Test';
   const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
-    COLLAPSED: new Set(), EDITING: new Set(), ROSTER_EXPANDED: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand,
+    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand,
     getActivityNote: () => '', localizePresetNote,
     getActivityDatePart: () => '2027-01-15', getActivityCutoffDate: () => ({}),
     isFormedUnderMin: () => false, occupied: () => count,
@@ -83,7 +83,7 @@ test('admin capacity bands use the user-view thresholds', () => {
     .includes(`Team &lt;A &amp; B&#39;s <span class="admin-number">42</span>&gt;`));
 });
 
-test('admin roster starts collapsed while retaining counts and participant controls', () => {
+test('admin view/manage starts closed and shows the roster directly when opened', () => {
   const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
   const first = admin.indexOf('function renderAdminActivityCard(');
@@ -96,7 +96,7 @@ test('admin roster starts collapsed while retaining counts and participant contr
   state.db.regs = rows;
   localStorage.setItem(LANG_KEY, 'ja');
   const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
-    COLLAPSED: new Set(), EDITING: new Set(), ROSTER_EXPANDED: expanded,
+    EXPANDED: expanded, EDITING: new Set(),
     t, escapeHtml, state, CONFIG, getCapacityBand, sortParticipants, renderRosterCell,
     getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
     getActivityCutoffDate: () => ({}), isFormedUnderMin: () => false, occupied: () => 1,
@@ -105,43 +105,63 @@ test('admin roster starts collapsed while retaining counts and participant contr
   });
   const act = { id: 1, capacity: 2 };
   const collapsed = render(act, {}, 'OPEN', false);
-  assert.match(collapsed, /data-roster-toggle="1" aria-expanded="false" aria-controls="adminRoster_1"/);
-  assert.match(collapsed, /参加者一覧（2）/);
-  assert.match(collapsed, /正選 1\/2 · 候補 1/);
-  assert.match(collapsed, /id="adminRoster_1" hidden/);
-  assert.match(collapsed, /Long username/);
-  assert.match(collapsed, /class="pill pill-danger" title="ブラックリスト"/);
-  assert.match(collapsed, /data-cancel-act="1" data-uid="A"/);
-  assert.match(collapsed, /data-reserve="1"/);
+  assert.match(collapsed, /data-expand="1" type="button" aria-expanded="false">表示\/操作/);
+  assert.doesNotMatch(collapsed, /参加者一覧（2）|data-cancel-act="1"|data-reserve="1"/);
   expanded.add(1);
-  const open = render(act, {}, 'ENDED', true);
-  assert.match(open, /data-roster-toggle="1" aria-expanded="true"/);
-  assert.match(open, /id="adminRoster_1">/);
-  assert.match(open, /data-cancel-act="1" data-uid="A" type="button" disabled/);
+  const open = render(act, {}, 'OPEN', false);
+  assert.match(open, /data-expand="1" type="button" aria-expanded="true">閉じる/);
+  assert.match(open, /参加者一覧（2）/);
+  assert.match(open, /正選 1\/2 · 候補 1/);
+  assert.match(open, /Long username/);
+  assert.match(open, /class="pill pill-danger" title="ブラックリスト"/);
+  assert.match(open, /data-cancel-act="1" data-uid="A"/);
+  assert.match(open, /data-reserve="1"/);
+  assert.doesNotMatch(open, /data-roster-toggle|id="adminRoster_1" hidden/);
+  assert.match(render(act, {}, 'ENDED', true), /data-cancel-act="1" data-uid="A" type="button" disabled/);
   assert.match(css, /\.admin-page \.detail-roster \.admin-participant-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);[^}]*max-height:\s*220px;[^}]*overflow-y:\s*auto;/);
   assert.match(css, /\.admin-page \.admin-participant > \.pill\s*\{[^}]*max-width:\s*25%;[^}]*text-overflow:\s*ellipsis;/);
 
-  const listenerStart = admin.indexOf("  app.querySelectorAll('[data-roster-toggle]')");
+  const listenerStart = admin.indexOf("  app.querySelectorAll('[data-expand]')");
   const listenerEnd = admin.indexOf("  app.querySelectorAll('[data-copy]')", listenerStart);
   assert.ok(listenerStart >= 0 && listenerEnd > listenerStart);
   let click;
-  const panel = { hidden: false };
   const button = {
-    dataset: { rosterToggle: '1' },
-    addEventListener: (event, handler) => { if (event === 'click') click = handler; },
-    setAttribute: (name, value) => { button[name] = value; }
+    dataset: { expand: '1' },
+    addEventListener: (event, handler) => { if (event === 'click') click = handler; }
   };
+  let renders = 0;
   vm.runInNewContext(admin.slice(listenerStart, listenerEnd), {
-    ROSTER_EXPANDED: expanded,
+    EXPANDED: expanded,
     app: { querySelectorAll: () => [button] },
-    document: { getElementById: id => id === 'adminRoster_1' ? panel : null }
+    renderAdmin: () => { renders++; }
   });
   click();
-  assert.equal(button['aria-expanded'], 'false');
-  assert.equal(panel.hidden, true);
+  assert.equal(expanded.has(1), false);
   click();
-  assert.equal(button['aria-expanded'], 'true');
-  assert.equal(panel.hidden, false);
+  assert.equal(expanded.has(1), true);
+  assert.equal(renders, 2);
+});
+
+test('admin live status badges reuse the user summary styles without changing other phases', () => {
+  const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  const first = admin.indexOf('function renderAdminActivityCard(');
+  const last = admin.indexOf('\nasync function renderAdmin()', first);
+  let emergency = false;
+  localStorage.setItem(LANG_KEY, 'ja');
+  const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
+    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand,
+    getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
+    getActivityCutoffDate: () => ({}), isFormedUnderMin: () => emergency, occupied: () => 2,
+    getActivityMinCapacity: () => 10, getCutoffResult: () => '', formatDisplayTitle: () => 'Test',
+    quotaHtml: () => ''
+  });
+  const act = { id: 1, capacity: 2 };
+  assert.match(render(act, {}, 'OPEN', false), /class="summary-status is-live">受付中/);
+  emergency = true;
+  assert.match(render(act, {}, 'EMERGENCY', false), /class="summary-status is-emergency is-live">追加募集中/);
+  for (const phase of ['DEADLINE', 'ENDED', 'ABORTED']) {
+    assert.doesNotMatch(render(act, {}, phase, false), /summary-status/);
+  }
 });
 
 test('admin create form is collapsed by default and keeps its accessible full-row toggle', () => {

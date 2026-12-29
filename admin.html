@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 管理员后台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261229h">
+<link rel="stylesheet" href="assets/style.css?v=20261229i">
 </head>
 <body class="admin-page">
 <header id="siteHeader"></header>
@@ -47,9 +47,8 @@ import {
   getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime, formatDateTime
 } from './assets/demo.js?v=20261229a';
 
-const COLLAPSED = new Set();
+const EXPANDED = new Set();
 const EDITING = new Set();
-const ROSTER_EXPANDED = new Set();
 let PAST_EXPANDED = false;
 let PENDING_CREATE_DRAFT = null;
 let PENDING_DELETE_ACT = null;
@@ -285,7 +284,7 @@ function openDeleteConfirmSheet(act) {
 }
 
 function renderAdminActivityCard(act, cache, phase, isPast) {
-  const expanded = !COLLAPSED.has(act.id);
+  const expanded = EXPANDED.has(act.id);
   const editing = EDITING.has(act.id);
   const noteText = localizePresetNote(getActivityNote(act, cache));
   const datePart = getActivityDatePart(act);
@@ -309,7 +308,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       ? `<span class="pill pill-danger">${escapeHtml(t('phase.ABORTED'))}</span>`
       : phase === 'DEADLINE'
         ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
-        : `<span class="pill pill-open">${escapeHtml(t(formedUnderMin ? 'user.recruitingStatus' : 'phase.OPEN'))}</span>`;
+        : `<span class="summary-status${formedUnderMin ? ' is-emergency' : ''} is-live">${escapeHtml(t(formedUnderMin ? 'user.recruitingStatus' : 'phase.OPEN'))}</span>`;
   const formedBadge = (!isEnded && !isAborted && !formedUnderMin && cutoffResult === 'FORMED')
     ? `<span class="pill pill-warn">${escapeHtml(t('phase.FORMED'))}</span>`
     : '';
@@ -335,7 +334,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       ${isAborted ? `<button class="btn danger" type="button" disabled>${escapeHtml(t('phase.ABORTED'))}</button>` : ''}
       ${!isEnded && !isAborted ? `<button class="btn danger" data-abort="${act.id}" type="button">${escapeHtml(t('admin.btnManualAbort'))}</button>` : ''}
       <button class="btn ${editing ? 'btn-cancel' : ''}" data-edit="${act.id}" type="button">${escapeHtml(editing ? t('admin.btnCancelEdit') : t('admin.btnEdit'))}</button>
-      <button class="btn" data-expand="${act.id}" type="button">${escapeHtml(expanded ? t('admin.btnCollapse') : t('admin.btnExpand'))}</button>
+      <button class="btn" data-expand="${act.id}" type="button" aria-expanded="${expanded}">${escapeHtml(expanded ? t('admin.btnCollapse') : t('admin.btnExpand'))}</button>
       <button class="btn btn-copy" data-copy="${act.id}" type="button">${escapeHtml(t('admin.btnCopySummary'))}</button>
       <button class="btn danger" data-delete="${act.id}" type="button">${escapeHtml(t('admin.btnDelete'))}</button>
     </div>`;
@@ -411,16 +410,9 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
   if (expanded) {
     const regs = sortParticipants(state.db.regs.filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status)));
     const wait = regs.filter(r => r.status === 'WAITLIST').length;
-    const rosterExpanded = ROSTER_EXPANDED.has(act.id);
     html += `<div class="roster-panel detail-roster">
-      <button type="button" class="admin-roster-toggle" data-roster-toggle="${act.id}" aria-expanded="${rosterExpanded}" aria-controls="adminRoster_${act.id}">
-        <span class="admin-roster-heading">
-          <span class="roster-section-title">${escapeHtml(t('roster.toggle', { count: regs.length }))}</span>
-          <span class="detail-roster-summary">${escapeHtml(t('roster.summary', { seated: occNow, max: capacity, wait }))}</span>
-        </span>
-        <span class="admin-roster-arrow" aria-hidden="true">▼</span>
-      </button>
-      <div id="adminRoster_${act.id}"${rosterExpanded ? '' : ' hidden'}>`;
+      <div class="roster-section-title">${escapeHtml(t('roster.toggle', { count: regs.length }))}</div>
+      <div class="detail-roster-summary">${escapeHtml(t('roster.summary', { seated: occNow, max: capacity, wait }))}</div>`;
     if (!regs.length) {
       html += `<p class="hint">${escapeHtml(t('roster.empty'))}</p>`;
     } else {
@@ -435,7 +427,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       });
       html += '</div>';
     }
-    html += `</div><div class="create-form-row" style="margin-top:12px;">
+    html += `<div class="create-form-row" style="margin-top:12px;">
       <input id="reserve_${act.id}" placeholder="${escapeHtml(t('admin.reservePlaceholder'))}" style="flex:1;" ${isLocked ? 'disabled' : ''}>
       <button class="btn primary" data-reserve="${act.id}" type="button" ${isLocked ? 'disabled' : ''}>${escapeHtml(isEnded ? t('phase.ENDED') : isAborted ? t('phase.ABORTED') : t('admin.btnReserve'))}</button>
     </div></div>`;
@@ -832,15 +824,8 @@ async function renderAdmin() {
   }));
   app.querySelectorAll('[data-expand]').forEach(b => b.addEventListener('click', () => {
     const id = Number(b.dataset.expand);
-    COLLAPSED.has(id) ? COLLAPSED.delete(id) : COLLAPSED.add(id);
+    EXPANDED.has(id) ? EXPANDED.delete(id) : EXPANDED.add(id);
     renderAdmin();
-  }));
-  app.querySelectorAll('[data-roster-toggle]').forEach(button => button.addEventListener('click', () => {
-    const id = Number(button.dataset.rosterToggle);
-    const expanded = !ROSTER_EXPANDED.has(id);
-    expanded ? ROSTER_EXPANDED.add(id) : ROSTER_EXPANDED.delete(id);
-    button.setAttribute('aria-expanded', String(expanded));
-    document.getElementById(`adminRoster_${id}`).hidden = !expanded;
   }));
   app.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyOpenChatSummary(Number(b.dataset.copy))));
   app.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => {
