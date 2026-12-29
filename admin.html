@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 管理员后台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261229e">
+<link rel="stylesheet" href="assets/style.css?v=20261229f">
 </head>
 <body class="admin-page">
 <header id="siteHeader"></header>
@@ -55,6 +55,7 @@ let PENDING_DELETE_ACT = null;
 let pageReady = false;
 let adminAuthed = false;
 let settingsOpen = false;
+let createFormOpen = false;
 let serverClockTimer = null;
 
 function presetNote(specialDay) {
@@ -491,8 +492,11 @@ async function renderAdmin() {
     </div>
   </details>`;
 
-  html += `<div class="card create-box">
-    <h3 style="margin:0 0 12px;">${escapeHtml(t('admin.createHeading'))}</h3>
+  html += `<details id="createDetails" class="card create-box"${createFormOpen ? ' open' : ''}>
+    <summary class="create-box-summary" aria-expanded="${createFormOpen}">
+      <span class="create-box-title">${escapeHtml(t('admin.createHeading'))}</span>
+      <span class="create-box-chevron" aria-hidden="true">▼</span>
+    </summary>
     <div class="create-form-grid">
       <div class="edit-field">
         <label for="newLocation">${escapeHtml(t('admin.field.location'))}</label>
@@ -546,7 +550,7 @@ async function renderAdmin() {
       </div>
       <button id="btnCreate" class="btn primary" type="button">${escapeHtml(t('admin.btnCreate'))}</button>
     </div>
-  </div>`;
+  </details>`;
 
   if (!state.db.acts.length) {
     html += `<p class="empty">${escapeHtml(t('admin.emptyAll'))}</p>`;
@@ -606,6 +610,11 @@ async function renderAdmin() {
 
   document.getElementById('adminSettingsDetails')?.addEventListener('toggle', (e) => {
     settingsOpen = e.currentTarget.open;
+  });
+
+  document.getElementById('createDetails')?.addEventListener('toggle', (e) => {
+    createFormOpen = e.currentTarget.open;
+    e.currentTarget.querySelector('summary')?.setAttribute('aria-expanded', String(createFormOpen));
   });
 
   document.getElementById('btnTogglePast')?.addEventListener('click', () => {

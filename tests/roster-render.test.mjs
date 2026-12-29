@@ -83,6 +83,24 @@ test('admin capacity bands use the user-view thresholds', () => {
     .includes(`Team &lt;A &amp; B&#39;s <span class="admin-number">42</span>&gt;`));
 });
 
+test('admin create form is collapsed by default and keeps its accessible full-row toggle', () => {
+  const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const activity = readFileSync(new URL('../assets/activity.js', import.meta.url), 'utf8');
+  assert.match(admin, /<details id="createDetails" class="card create-box"\$\{createFormOpen \? ' open' : ''\}>/);
+  assert.match(admin, /<summary class="create-box-summary" aria-expanded="\$\{createFormOpen\}">/);
+  assert.match(admin, /createDetails'\)\?\.addEventListener\('toggle'/);
+  assert.match(admin, /setAttribute\('aria-expanded', String\(createFormOpen\)\)/);
+  assert.match(css, /\.create-box-summary\s*\{[^}]*display:\s*flex;[^}]*min-height:\s*44px;/);
+  assert.match(css, /\.create-box-summary:focus-visible\s*\{/);
+  assert.match(activity, /DEFAULT_MIN_CAPACITY\s*=\s*10/);
+  assert.match(activity, /DEFAULT_CUTOFF_TIME\s*=\s*'15:30'/);
+  assert.match(admin, /startTime:\s*'19:00'/);
+  assert.match(admin, /endTime:\s*'21:00'/);
+  assert.match(admin, /draft\.date\)} 18:30/);
+  assert.match(admin, /id="btnCreate"[\s\S]*?addEventListener\('click'/);
+});
+
 const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 function extract(start, end) {
   const first = page.indexOf(start);

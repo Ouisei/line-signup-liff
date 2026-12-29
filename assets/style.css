@@ -2045,6 +2045,40 @@ textarea{
   background:#F1ECFF;
   border-radius:20px;
 }
+.create-box:not([open]){
+  padding-bottom:0;
+}
+.create-box-summary{
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-height:44px;
+  margin:-16px -14px 0;
+  padding:16px 14px;
+  cursor:pointer;
+  list-style:none;
+  user-select:none;
+}
+.create-box-summary::-webkit-details-marker{ display:none; }
+.create-box-summary:focus-visible{
+  outline:3px solid var(--focus);
+  outline-offset:-3px;
+}
+.create-box[open] .create-box-summary{ margin-bottom:12px; }
+.create-box-title{
+  font-family:var(--font-display);
+  font-size:18px;
+  line-height:1.35;
+  font-weight:900;
+  letter-spacing:-.02em;
+}
+.create-box-chevron{
+  flex:none;
+  transition:transform 180ms ease-out;
+}
+.create-box[open] .create-box-chevron{ transform:rotate(180deg); }
 .admin-page .sheet-panel{
   background:var(--cream);
   border-radius:20px;
