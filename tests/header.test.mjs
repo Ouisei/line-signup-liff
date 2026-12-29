@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const storage = new Map();
@@ -24,6 +25,18 @@ globalThis.window = { location: { assign(url) { destination = url; } } };
 
 const { renderHeader } = await import('../assets/ui.js?v=20261229a');
 const { t, LANG_KEY } = await import('../assets/i18n.js?v=20261229a');
+
+test('basketball retains its compact proportions and larger touch target', async () => {
+  const css = await readFile(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const rule = selector => css.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+
+  assert.match(rule('.brand'), /align-items:\s*center\s*;/);
+  assert.match(rule('.brand .ball'), /width:\s*30px\s*;/);
+  assert.match(rule('.brand .ball'), /height:\s*30px\s*;/);
+  assert.match(rule('.brand .ball .icon'), /width:\s*22px\s*;/);
+  assert.match(rule('.brand .ball .icon'), /height:\s*22px\s*;/);
+  assert.match(rule('.brand .ball::before'), /inset:\s*-9px\s*;/);
+});
 
 for (const lang of ['zh', 'ja', 'en']) {
   test(`basketball toggles user/admin views and countdown label is shared (${lang})`, () => {

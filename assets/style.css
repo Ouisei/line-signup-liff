@@ -156,8 +156,8 @@ main.wrap{
 }
 .brand .ball{
   position:relative;
-  width:44px;
-  height:44px;
+  width:30px;
+  height:30px;
   padding:0;
   display:inline-grid;
   place-items:center;
@@ -179,6 +179,11 @@ main.wrap{
   transform:translate(2px,2px);
   box-shadow:0 1px 0 var(--ink);
   transition:transform 100ms linear, box-shadow 100ms linear;
+}
+.brand .ball::before{
+  content:"";
+  position:absolute;
+  inset:-9px;
 }
 .brand .ball::after{
   content:"";
