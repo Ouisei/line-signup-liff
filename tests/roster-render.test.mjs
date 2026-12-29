@@ -11,11 +11,42 @@ globalThis.localStorage = {
 };
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
-const { escapeHtml, getActivityDatePart } = await import('../assets/format.js?v=20261227p');
+const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230b');
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
 const { isMinimumEnabled } = await import('../assets/activity.js?v=20261228n');
+
+test('activity titles render one location number marker on user and admin screens', () => {
+  localStorage.setItem(LANG_KEY, 'ja');
+  const pages = ['index.html', 'admin.html'].map(file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
+  const user = vm.runInNewContext(
+    `${pages[0].slice(pages[0].indexOf('function formatCardTitleWithoutMinCap('), pages[0].indexOf('\nfunction isPastCutoff('))}\n({ text: formatCardTitleWithoutMinCap, html: formatCardTitleHtml })`,
+    { normalizeLocationNumbering, escapeHtml, t }
+  );
+  const admin = vm.runInNewContext(
+    `${pages[1].slice(pages[1].indexOf('function formatCardTitleWithoutMinCap('), pages[1].indexOf('\nfunction applyStaticTexts('))}\n({ text: formatDisplayTitle, saved: formatCardTitleWithoutMinCap })`,
+    { normalizeLocationNumbering, t }
+  );
+  for (const number of [1, 2]) {
+    const expected = `1/15(金) 19:00〜21:00 蕨市立東中学校 #${number} 定員12名`;
+    const source = formatOpenChatTitle('2027-01-15', '19:00', '21:00', `蕨市立東中学校 #${number}`, '', 12);
+    assert.equal(source, expected);
+    for (const title of [source, source.replace(`#${number}`, `# #${number}`), source.replace(` #${number}`, String(number))]) {
+      const act = { title };
+      assert.equal(normalizeLocationNumbering(title), expected);
+      assert.equal(normalizeLocationNumbering(normalizeLocationNumbering(title)), expected);
+      assert.equal(user.text(act), expected);
+      assert.equal(admin.text(act), expected);
+      assert.equal(admin.saved(act), expected);
+      assert.ok(user.html(act).includes(`蕨市立東中学校 #${number} <span class="title-capacity">定員12名</span>`));
+    }
+  }
+  assert.equal(normalizeLocationNumbering('2027/01/15 19:00〜21:00 Court 2'), '2027/01/15 19:00〜21:00 Court 2');
+  for (const venue of ['蕨市立東中学校 #2', '蕨市立東中学校 # #2', '蕨市立東中学校2']) {
+    assert.equal(normalizeVenueNumbering(venue), '蕨市立東中学校 #2');
+  }
+});
 
 test('live summary indicators have an ink outline and respect reduced motion', () => {
   const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');

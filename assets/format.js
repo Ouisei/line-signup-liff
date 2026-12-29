@@ -27,6 +27,18 @@ export function getActivityDatePart(act) {
   return String(raw).slice(0, 10);
 }
 
+export function normalizeLocationNumbering(raw) {
+  return String(raw || '')
+    .replace(/(?:#\s*){2,}(?=\d+\s*(?:定員|定员|Capacity))/g, '#')
+    .replace(/([^\s\d#])(\d+)(?=\s*(?:定員|定员|Capacity))/g, '$1 #$2');
+}
+
+export function normalizeVenueNumbering(raw) {
+  return String(raw || '').trim()
+    .replace(/(?:#\s*){2,}(?=\d+$)/g, '#')
+    .replace(/([^\s\d#])(\d+)$/, '$1 #$2');
+}
+
 export function formatOpenChatTitle(dateStr, startHHMM, endHHMM, location, capMin, capMax) {
   if (!dateStr) return '';
   const d = parse(`${dateStr} ${startHHMM || '19:00'}`);

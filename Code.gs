@@ -874,6 +874,18 @@ function deleteActivity(id) {
   });
 }
 
+function normalizeLocationNumbering(raw) {
+  return String(raw || '')
+    .replace(/(?:#\s*){2,}(?=\d+\s*(?:定員|定员|Capacity))/g, '#')
+    .replace(/([^\s\d#])(\d+)(?=\s*(?:定員|定员|Capacity))/g, '$1 #$2');
+}
+
+function normalizeVenueNumbering(raw) {
+  return String(raw || '').trim()
+    .replace(/(?:#\s*){2,}(?=\d+$)/g, '#')
+    .replace(/([^\s\d#])(\d+)$/, '$1 #$2');
+}
+
 function getOpenChatSummary(actId) {
   const db = loadDB();
   const act = db.acts.find(a => a.id === actId);
@@ -886,9 +898,9 @@ function getOpenChatSummary(actId) {
     .sort((a,b) => (a.queueSeq||0) - (b.queueSeq||0))
     .map(label);
   const lines = [
-    `【${act.title}】`,
+    `【${normalizeLocationNumbering(act.title)}】`,
     `状態：${STATUS_JA[phase] || phase}`,
-    `場所：${act.location}`,
+    `場所：${normalizeVenueNumbering(act.location)}`,
     `時間：${act.startTime}（開催判定 ${act.cutoffTime || DEFAULT_CUTOFF_TIME} / 締切 ${act.deadline}）`,
     `定員：${seated.length}/${act.capacity}`,
     `参加：${seated.length ? seated.join('、') : 'なし'}`,
@@ -1108,7 +1120,7 @@ function myView(uid) {
       extra = `（待ち${pos}番）`;
     }
     const phaseNote = act.phase === 'ABORTED' ? ' [中止]' : '';
-    return `[${lineClassLabel(act, snap.classes)}] #${act.id} ${act.title} | ${act.startTime} | ${act.location} | ${STATUS_JA[r.status]}${extra}${phaseNote}`;
+    return `[${lineClassLabel(act, snap.classes)}] #${act.id} ${normalizeLocationNumbering(act.title)} | ${act.startTime} | ${normalizeVenueNumbering(act.location)} | ${STATUS_JA[r.status]}${extra}${phaseNote}`;
   }).join('\n');
 }
 
@@ -1118,7 +1130,7 @@ function listActivitiesMsg() {
   return snap.acts.map(a => {
     const occ = snap.regs.filter(r => r.activityId === a.id && SEATED.includes(r.status)).length;
     const tag = a.phase === 'ABORTED' ? ' [中止]' : a.phase === 'ENDED' ? ' [終了]' : '';
-    return `[${lineClassLabel(a, snap.classes)}] #${a.id} ${a.title} | ${a.startTime} | ${a.location} | ${occ}/${a.capacity}${tag}`;
+    return `[${lineClassLabel(a, snap.classes)}] #${a.id} ${normalizeLocationNumbering(a.title)} | ${a.startTime} | ${normalizeVenueNumbering(a.location)} | ${occ}/${a.capacity}${tag}`;
   }).join('\n');
 }
 

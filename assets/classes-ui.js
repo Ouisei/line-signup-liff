@@ -1,11 +1,11 @@
 import { state } from './config.js?v=20261227p';
-import { escapeHtml } from './format.js?v=20261227p';
-import { api } from './api.js?v=20261230a';
-import { getActivityPhase } from './activity.js?v=20261230a';
-import { isDemoEnabled } from './demo.js?v=20261230a';
-import { applyServerState } from './sync.js?v=20261230a';
-import { t } from './i18n.js?v=20261230a';
-import { toast, updateHeaderCountdown } from './ui.js?v=20261230a';
+import { escapeHtml } from './format.js?v=20261230b';
+import { api } from './api.js?v=20261230b';
+import { getActivityPhase } from './activity.js?v=20261230b';
+import { isDemoEnabled } from './demo.js?v=20261230b';
+import { applyServerState } from './sync.js?v=20261230b';
+import { t } from './i18n.js?v=20261230b';
+import { toast, updateHeaderCountdown } from './ui.js?v=20261230b';
 
 let selectedClassId = '';
 let admin = false;

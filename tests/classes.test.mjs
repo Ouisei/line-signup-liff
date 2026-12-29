@@ -10,10 +10,10 @@ globalThis.localStorage = {
   removeItem: key => storage.delete(key)
 };
 
-const { DEMO_DB_KEY, demoApi, runDemoTick } = await import('../assets/demo.js?v=20261230a');
-const { getActivityState } = await import('../assets/activity.js?v=20261230a');
+const { DEMO_DB_KEY, demoApi, runDemoTick } = await import('../assets/demo.js?v=20261230b');
+const { getActivityState } = await import('../assets/activity.js?v=20261230b');
 const { state } = await import('../assets/config.js?v=20261227p');
-const { saveStateCache, loadStateCache } = await import('../assets/sync.js?v=20261230a');
+const { saveStateCache, loadStateCache } = await import('../assets/sync.js?v=20261230b');
 const code = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 
 function fixture() {
@@ -287,6 +287,30 @@ test('LINE list and personal status include class labels and waitlist position',
   assert.match(personal, /^\[クラス不明\] #4 Orphan.*管理者予約/m);
   assert.match(personal, /^\[クラス不明\] イベント#5 は存在しません/m);
   assert.doesNotMatch(personal, /キャンセル済/);
+});
+
+test('GAS and Demo summaries and LINE queries normalize duplicate title markers', async () => {
+  const db = fixture();
+  const original = '1/15(金) 19:00〜21:00 蕨市立東中学校 # #2 定員12名';
+  const expected = original.replace('# #2', '#2');
+  db.acts[0].title = original;
+  db.acts[0].location = '蕨市立東中学校 # #2';
+  db.regs.push({ activityId: 1, userId: 'member', status: 'CONFIRMED' });
+  const gas = gasContext(db);
+  gas.getState = () => ({ data: db });
+  for (const output of [
+    gas.getOpenChatSummary(1).data.text,
+    gas.routeLine('member', '一覧'),
+    gas.routeLine('member', '確認')
+  ]) {
+    assert.ok(output.includes(expected));
+    assert.doesNotMatch(output, /#\s+#2/);
+  }
+  setDemo(db);
+  const demo = await demoApi('openchatSummary', { actId: 1 });
+  assert.ok(demo.data.text.includes(expected));
+  assert.doesNotMatch(demo.data.text, /#\s+#2/);
+  assert.equal(db.acts[0].title, original);
 });
 
 test('LINE confirmation aliases delegate to confirmReg', () => {
