@@ -102,13 +102,20 @@ main.wrap{
 }
 .class-tabs{
   display:flex;
+  flex-wrap:nowrap;
   gap:4px;
   overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
   overscroll-behavior-x:contain;
   scrollbar-width:none;
-  padding:4px 0 8px;
+  padding:4px 2px 8px;
 }
 .class-tabs::-webkit-scrollbar{ display:none; }
+@media (hover:hover) and (pointer:fine){
+  .class-tabs, .class-tabs .class-tab{ cursor:grab; }
+  .class-tabs.is-dragging, .class-tabs.is-dragging .class-tab{ cursor:grabbing; }
+}
+.class-tabs.is-dragging{ user-select:none; -webkit-user-select:none; }
 .class-tab{
   flex:0 0 calc((100% - 12px) / 3.5);
   min-width:0;
@@ -637,11 +644,9 @@ main.wrap{
 }
 .summary-card.is-aborted,
 .summary-card.is-ended{
-  box-shadow:0 4px 0 #9CA3AF;
-}
-.summary-card.is-ended{
-  background:#F1F2F4;
+  background:#E5E7EB;
   border-color:#6B7280;
+  box-shadow:0 4px 0 #9CA3AF;
 }
 .summary-top,
 .summary-id-row{
@@ -1831,11 +1836,9 @@ input.is-invalid, textarea.is-invalid{
 }
 .detail-sheet-body > .event-card.is-past{
   opacity:1;
-  box-shadow:0 4px 0 #9CA3AF;
-}
-.detail-sheet-body > .event-card.is-ended.card{
-  background:#F1F2F4;
+  background:#E5E7EB;
   border-color:#6B7280;
+  box-shadow:0 4px 0 #9CA3AF;
 }
 .event-card.is-aborted .card-title-row,
 .event-card.is-ended .card-title-row{
@@ -1884,11 +1887,17 @@ input.is-invalid, textarea.is-invalid{
 .detail-roster .roster-grid{
   grid-template-columns:repeat(2, minmax(0, 1fr));
 }
-.detail-roster-summary{
-  margin:-4px 0 8px;
-  color:var(--ink-soft);
-  font-size:11px;
-  font-weight:800;
+.detail-sheet-body .roster-panel--unified > .roster-grid{
+  max-height:220px;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  padding:2px;
+}
+.detail-sheet-body .detail-roster > .roster-section-title{
+  margin-bottom:6px;
+}
+.admin-page .detail-roster > .roster-section-title{
+  margin-bottom:4px;
 }
 .detail-roster .roster-cell{
   display:flex;
@@ -2193,15 +2202,15 @@ textarea{
 .admin-page .admin-activity-card{
   padding-bottom:26px;
 }
-.admin-page .admin-activity-card.is-past{ opacity:1; }
-.admin-page .admin-activity-card.is-ended{
-  background:#F1F2F4;
-  border-color:#6B7280;
-  box-shadow:0 4px 0 #9CA3AF;
-}
 .admin-page .admin-activity-card[data-alert="true"]{
   border-left:8px solid #F43F5E;
   box-shadow:0 6px 0 #F43F5E;
+}
+.admin-page .admin-activity-card.is-past{
+  opacity:1;
+  background:#E5E7EB;
+  border-color:#6B7280;
+  box-shadow:0 4px 0 #9CA3AF;
 }
 .admin-page .admin-collapse,
 .admin-page .admin-toolbar{

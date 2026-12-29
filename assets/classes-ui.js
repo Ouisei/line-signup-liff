@@ -1,11 +1,11 @@
 import { state } from './config.js?v=20261227p';
-import { escapeHtml } from './format.js?v=20261230c';
-import { api } from './api.js?v=20261230c';
-import { getActivityPhase } from './activity.js?v=20261230c';
-import { isDemoEnabled } from './demo.js?v=20261230c';
-import { applyServerState } from './sync.js?v=20261230c';
-import { t } from './i18n.js?v=20261230c';
-import { toast, updateHeaderCountdown } from './ui.js?v=20261230c';
+import { escapeHtml } from './format.js?v=20261230g';
+import { api } from './api.js?v=20261230g';
+import { getActivityPhase } from './activity.js?v=20261230g';
+import { isDemoEnabled } from './demo.js?v=20261230g';
+import { applyServerState } from './sync.js?v=20261230g';
+import { t } from './i18n.js?v=20261230g';
+import { toast, updateHeaderCountdown } from './ui.js?v=20261230g';
 
 let selectedClassId = '';
 let admin = false;
@@ -14,6 +14,53 @@ let pending = false;
 
 function sortedClasses() {
   return [...(state.db.classes || [])].sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+function enableClassTabDrag(container) {
+  let gesture = null;
+  let suppressClick = false;
+
+  const finish = event => {
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    if (event.type === 'pointerup' && gesture.dragging) {
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 0);
+    }
+    gesture = null;
+    container.classList.remove('is-dragging');
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', finish);
+    window.removeEventListener('pointercancel', finish);
+  };
+  const move = event => {
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    const distance = event.clientX - gesture.startX;
+    if (!gesture.dragging && Math.abs(distance) > 5) {
+      gesture.dragging = true;
+      container.classList.add('is-dragging');
+      container.setPointerCapture(event.pointerId);
+    }
+    if (gesture.dragging) {
+      event.preventDefault();
+      container.scrollLeft = gesture.startScroll - distance;
+    }
+  };
+  container.addEventListener('pointerdown', event => {
+    if (gesture || event.pointerType !== 'mouse' || event.button !== 0 ||
+        container.scrollWidth <= container.clientWidth) return;
+    suppressClick = false;
+    gesture = { pointerId: event.pointerId, startX: event.clientX, startScroll: container.scrollLeft, dragging: false };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+  });
+  container.addEventListener('lostpointercapture', finish);
+  container.addEventListener('click', event => {
+    if (!suppressClick || event.detail === 0) return;
+    suppressClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
 }
 
 export function initClassTabs(options) {
@@ -43,6 +90,8 @@ export function renderClassTabs() {
   </div>` : ''}
   ${admin ? `<button type="button" class="class-add" aria-label="${escapeHtml(t('class.add'))}">+</button>` : ''}`;
 
+  const tabList = host.querySelector('.class-tabs');
+  if (tabList) enableClassTabDrag(tabList);
   host.querySelector('.class-add')?.addEventListener('click', () => openClassDialog(null));
   const tabs = [...host.querySelectorAll('[data-class-id]')];
   const select = async tab => {

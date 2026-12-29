@@ -10,10 +10,10 @@ globalThis.localStorage = {
   removeItem: key => storage.delete(key)
 };
 
-const { DEMO_DB_KEY, demoApi, runDemoTick } = await import('../assets/demo.js?v=20261230c');
-const { getActivityState } = await import('../assets/activity.js?v=20261230c');
+const { DEMO_DB_KEY, demoApi, runDemoTick } = await import('../assets/demo.js?v=20261230g');
+const { getActivityState } = await import('../assets/activity.js?v=20261230g');
 const { state } = await import('../assets/config.js?v=20261227p');
-const { saveStateCache, loadStateCache } = await import('../assets/sync.js?v=20261230c');
+const { saveStateCache, loadStateCache } = await import('../assets/sync.js?v=20261230g');
 const code = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 
 function fixture() {
@@ -44,6 +44,82 @@ function setDemo(db) {
   storage.clear();
   localStorage.setItem(DEMO_DB_KEY, JSON.stringify(db));
 }
+
+test('class tabs drag with a mouse without turning a drag into a click', async () => {
+  const source = readFileSync(new URL('../assets/classes-ui.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const events = () => ({
+    listeners: new Map(),
+    addEventListener(type, fn) { this.listeners.set(type, fn); },
+    removeEventListener(type) { this.listeners.delete(type); },
+    dispatch(type, data = {}) {
+      const event = {
+        type, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100, detail: 1,
+        preventDefault() { this.prevented = true; },
+        stopImmediatePropagation() { this.stopped = true; },
+        ...data
+      };
+      this.listeners.get(type)?.(event);
+      return event;
+    }
+  });
+  const win = events();
+  const classes = new Set();
+  const container = Object.assign(events(), {
+    classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+    scrollWidth: 600, clientWidth: 300, scrollLeft: 100,
+    setPointerCapture(id) { this.captured = id; }
+  });
+  const enable = vm.runInNewContext(
+    `${source.slice(source.indexOf('function enableClassTabDrag('), source.indexOf('export function initClassTabs('))}\nenableClassTabDrag`,
+    { window: win, setTimeout }
+  );
+  enable(container);
+
+  container.dispatch('pointerdown');
+  win.dispatch('pointermove', { clientX: 96 });
+  win.dispatch('pointerup', { clientX: 96 });
+  assert.equal(container.scrollLeft, 100);
+  assert.notEqual(container.dispatch('click').prevented, true);
+
+  container.dispatch('pointerdown');
+  assert.equal(win.dispatch('pointermove', { clientX: 70 }).prevented, true);
+  assert.equal(container.scrollLeft, 130);
+  assert.equal(container.captured, 1);
+  assert.ok(classes.has('is-dragging'));
+  win.dispatch('pointerup', { clientX: 70 });
+  assert.ok(!classes.has('is-dragging'));
+  assert.notEqual(container.dispatch('click', { detail: 0 }).prevented, true);
+  const dragClick = container.dispatch('click');
+  assert.equal(dragClick.prevented, true);
+  assert.equal(dragClick.stopped, true);
+  assert.notEqual(container.dispatch('click').prevented, true);
+
+  container.dispatch('pointerdown', { pointerType: 'touch' });
+  assert.equal(win.listeners.has('pointermove'), false);
+  container.dispatch('pointerdown');
+  win.dispatch('pointermove', { clientX: 80 });
+  win.dispatch('pointercancel');
+  assert.notEqual(container.dispatch('click').prevented, true);
+  assert.ok(!classes.has('is-dragging'));
+
+  container.dispatch('pointerdown');
+  win.dispatch('pointermove', { clientX: 80 });
+  win.dispatch('pointerup');
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.notEqual(container.dispatch('click').prevented, true);
+  container.scrollWidth = container.clientWidth;
+  container.dispatch('pointerdown');
+  assert.equal(win.listeners.has('pointermove'), false);
+
+  const tabsStyle = css.match(/\.class-tabs\s*\{([^}]*)\}/)?.[1] || '';
+  assert.match(tabsStyle, /flex-wrap:\s*nowrap/);
+  assert.match(tabsStyle, /overflow-x:\s*auto/);
+  assert.match(tabsStyle, /-webkit-overflow-scrolling:\s*touch/);
+  assert.match(tabsStyle, /scrollbar-width:\s*none/);
+  assert.match(css, /\.class-tabs::-webkit-scrollbar\s*\{\s*display:\s*none/);
+  assert.match(css, /\.class-tab\s*\{[^}]*flex:\s*0 0 /);
+});
 
 test('Demo class names are trimmed, case-sensitive, unique, and activity class is required', async () => {
   const db = fixture();

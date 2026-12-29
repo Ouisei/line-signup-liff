@@ -11,7 +11,7 @@ globalThis.localStorage = {
 };
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
-const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230c');
+const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230g');
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
@@ -68,10 +68,15 @@ test('user ended and cancelled styles distinguish badges without fading cards', 
   assert.match(rule('.summary-status.is-aborted'), /color:\s*var\(--red-deep\)/);
   assert.match(rule('.summary-status.is-ended'), /border-color:\s*#6B7280/);
   assert.match(rule('.summary-status.is-ended'), /color:\s*#4B5563/);
-  assert.match(rule('.summary-card.is-ended'), /background:\s*#F1F2F4/);
-  assert.doesNotMatch(rule('.summary-card.is-ended'), /opacity\s*:/);
-  assert.match(rule('.detail-sheet-body > .event-card.is-past'), /opacity:\s*1/);
-  assert.match(rule('.detail-sheet-body > .event-card.is-ended.card'), /background:\s*#F1F2F4/);
+  const pastStyles = css.match(/\.summary-card\.is-aborted,\s*\.summary-card\.is-ended\s*\{([^}]*)\}/)?.[1] || '';
+  assert.match(pastStyles, /background:\s*#E5E7EB/);
+  assert.match(pastStyles, /border-color:\s*#6B7280/);
+  assert.match(pastStyles, /box-shadow:\s*0 4px 0 #9CA3AF/);
+  assert.doesNotMatch(pastStyles, /opacity\s*:/);
+  const detailStyles = rule('.detail-sheet-body > .event-card.is-past');
+  assert.match(detailStyles, /opacity:\s*1/);
+  assert.match(detailStyles, /background:\s*#E5E7EB/);
+  assert.match(detailStyles, /border-color:\s*#6B7280/);
 });
 
 test('my status collapses by default and includes all active upcoming registration states', () => {
@@ -231,11 +236,12 @@ test('admin actions keep their order and danger states across activity phases', 
   assert.match(endedCard, /class="card admin-activity-card is-past is-ended"/);
   assert.match(abortedCard, /class="card admin-activity-card is-past" data-alert="true"/);
   assert.doesNotMatch(abortedCard, /is-ended/);
-  const endedStyle = css.match(/\.admin-page \.admin-activity-card\.is-ended\s*\{([^}]*)\}/)?.[1] || '';
-  assert.match(endedStyle, /background:\s*#F1F2F4/);
-  assert.match(endedStyle, /border-color:\s*#6B7280/);
-  assert.match(endedStyle, /box-shadow:\s*0 4px 0 #9CA3AF/);
-  assert.doesNotMatch(endedStyle, /opacity\s*:/);
+  const pastStyle = css.match(/\.admin-page \.admin-activity-card\.is-past\s*\{([^}]*)\}/)?.[1] || '';
+  assert.match(pastStyle, /background:\s*#E5E7EB/);
+  assert.match(pastStyle, /border-color:\s*#6B7280/);
+  assert.match(pastStyle, /box-shadow:\s*0 4px 0 #9CA3AF/);
+  assert.match(pastStyle, /opacity:\s*1/);
+  assert.ok(css.indexOf('.admin-page .admin-activity-card.is-past{') > css.indexOf('.admin-page .admin-activity-card[data-alert="true"]{'));
   assert.match(css, /\.admin-page \.admin-card-actions\s*\{[^}]*grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /\.admin-page \.admin-card-actions \.btn\s*\{[^}]*grid-column:\s*span 2;[^}]*min-height:\s*44px;[^}]*white-space:\s*nowrap;/);
   assert.match(css, /\.admin-page \.admin-card-actions \.btn:nth-child\(n\+4\)\s*\{\s*grid-column:\s*span 3;/);
@@ -272,7 +278,7 @@ test('admin view/manage starts closed and shows the roster directly when opened'
   const open = render(act, {}, 'OPEN', false);
   assert.match(open, /data-expand="1" type="button" aria-expanded="true">閉じる/);
   assert.match(open, /参加者一覧（2）/);
-  assert.match(open, /正選 1\/2 · 候補 1/);
+  assert.doesNotMatch(open, /detail-roster-summary|正選 1\/2 · 候補 1/);
   assert.match(open, /Long username/);
   assert.match(open, /class="pill pill-danger" title="ブラックリスト"/);
   assert.match(open, /data-cancel-act="1" data-uid="A"/);
@@ -280,6 +286,7 @@ test('admin view/manage starts closed and shows the roster directly when opened'
   assert.doesNotMatch(open, /data-roster-toggle|id="adminRoster_1" hidden/);
   assert.match(render(act, {}, 'ENDED', true), /data-cancel-act="1" data-uid="A" type="button" disabled/);
   assert.match(css, /\.admin-page \.detail-roster \.admin-participant-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);[^}]*max-height:\s*220px;[^}]*overflow-y:\s*auto;/);
+  assert.match(css, /\.admin-page \.detail-roster > \.roster-section-title\s*\{\s*margin-bottom:\s*4px;/);
   assert.match(css, /\.admin-page \.admin-participant > \.pill\s*\{[^}]*max-width:\s*25%;[^}]*text-overflow:\s*ellipsis;/);
 
   const listenerStart = admin.indexOf("  app.querySelectorAll('[data-expand]')");
@@ -435,21 +442,18 @@ test('entry points share the stylesheet cache version and user translations matc
 const translations = {
   ja: {
     wait: '候補', reserved: '予約枠', confirmed: '確定', pending: '確認待ち', placeholder: '管理者枠', me: '自分',
-    join: '参加', cancel: 'キャンセル', title: '参加者一覧（3）', summary: '正選 2/2 · 候補 1',
-    seatedTitle: '参加者一覧（2）', seatedSummary: '正選 2/2 · 候補 0',
-    emptyTitle: '参加者一覧（0）', emptySummary: '正選 0/2 · 候補 0'
+    join: '参加', cancel: 'キャンセル', title: '参加者一覧（3）',
+    seatedTitle: '参加者一覧（2）', emptyTitle: '参加者一覧（0）'
   },
   zh: {
     wait: '候补', reserved: '预留', confirmed: '确定', pending: '待确认', placeholder: '管理员预留', me: '我',
-    join: '参加', cancel: '取消', title: '参加者一览（3）', summary: '正选 2/2 · 候补 1',
-    seatedTitle: '参加者一览（2）', seatedSummary: '正选 2/2 · 候补 0',
-    emptyTitle: '参加者一览（0）', emptySummary: '正选 0/2 · 候补 0'
+    join: '参加', cancel: '取消', title: '参加者一览（3）',
+    seatedTitle: '参加者一览（2）', emptyTitle: '参加者一览（0）'
   },
   en: {
     wait: 'WL', reserved: 'SLOT', confirmed: 'IN', pending: 'TBC', placeholder: 'ADMIN', me: 'YOU',
-    join: 'JOIN', cancel: 'CANCEL', title: 'PARTICIPANTS (3)', summary: 'SEATED 2/2 · WAITLIST 1',
-    seatedTitle: 'PARTICIPANTS (2)', seatedSummary: 'SEATED 2/2 · WAITLIST 0',
-    emptyTitle: 'PARTICIPANTS (0)', emptySummary: 'SEATED 0/2 · WAITLIST 0'
+    join: 'JOIN', cancel: 'CANCEL', title: 'PARTICIPANTS (3)',
+    seatedTitle: 'PARTICIPANTS (2)', emptyTitle: 'PARTICIPANTS (0)'
   }
 };
 
@@ -512,6 +516,19 @@ test('waitlist ranks follow the displayed queue even with missing or duplicate s
   assert.ok(html.includes('>WL #3</span>'));
 });
 
+test('only the user detail participant grid has a five-row scrolling limit', () => {
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.detail-sheet-body \.roster-panel--unified > \.roster-grid\s*\{([^}]*)\}/)?.[1] || '';
+  assert.match(rule, /max-height:\s*220px/);
+  assert.match(rule, /overflow-y:\s*auto/);
+  assert.match(rule, /-webkit-overflow-scrolling:\s*touch/);
+  assert.match(rule, /padding:\s*2px/);
+  assert.match(css, /\.detail-sheet-body \.detail-roster > \.roster-section-title\s*\{\s*margin-bottom:\s*6px;/);
+  const html = renderRosterPanel({ id: 1 }, []);
+  assert.match(html, /class="roster-panel roster-panel--unified detail-roster"><div class="roster-grid"/);
+  assert.match(css, /\.detail-roster \.roster-grid\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+});
+
 for (const [lang, labels] of Object.entries(translations)) {
   test(`full and waitlisted detail actions retain the short labels (${lang})`, () => {
     localStorage.setItem(LANG_KEY, lang);
@@ -562,7 +579,7 @@ for (const [lang, labels] of Object.entries(translations)) {
     assert.ok(waitingHtml.includes(`data-open-cancel="1" type="button">${labels.cancel}</button>`));
     assert.ok(waitingHtml.includes(`>${labels.wait} #1</span>`));
     assert.ok(waitingHtml.includes(`<div class="roster-section-title">${labels.title}</div>`));
-    assert.ok(waitingHtml.includes(`<div class="detail-roster-summary">${labels.summary}</div>`));
+    assert.doesNotMatch(waitingHtml, /detail-roster-summary/);
     assert.ok(!waitingHtml.includes(`<span class="pill pill-warn">${t('user.waitCountPill', { count: 1 })}</span>`));
     detailContext.isEmergencyAct = () => true;
     const emergencyHtml = renderDetail(act, 'W1', {}, 'OPEN', false);
@@ -584,7 +601,7 @@ for (const [lang, labels] of Object.entries(translations)) {
     summaryContext.isPastCutoff = () => true;
     assert.match(renderSummary(act, 'OPEN'), /class="summary-status"/);
     assert.ok(!emergencyHtml.includes(`<span class="pill pill-warn">${t('user.waitCountPill', { count: 1 })}</span>`));
-    assert.ok(emergencyHtml.includes(`<div class="detail-roster-summary">${labels.summary}</div>`));
+    assert.doesNotMatch(emergencyHtml, /detail-roster-summary/);
     detailContext.isEmergencyAct = () => false;
     const abortedHtml = renderDetail(act, 'new', {}, 'ABORTED', false);
     const endedHtml = renderDetail(act, 'new', {}, 'ENDED', false);
@@ -603,11 +620,11 @@ for (const [lang, labels] of Object.entries(translations)) {
     state.db.regs = rows.filter(row => row.status !== 'WAITLIST');
     const seatedHtml = renderDetail(act, 'new', {}, 'OPEN', false);
     assert.ok(seatedHtml.includes(`<div class="roster-section-title">${labels.seatedTitle}</div>`));
-    assert.ok(seatedHtml.includes(`<div class="detail-roster-summary">${labels.seatedSummary}</div>`));
+    assert.doesNotMatch(seatedHtml, /detail-roster-summary/);
     state.db.regs = [];
     const emptyHtml = renderDetail(act, 'new', {}, 'OPEN', false);
     assert.ok(emptyHtml.includes(`<div class="roster-section-title">${labels.emptyTitle}</div>`));
-    assert.ok(emptyHtml.includes(`<div class="detail-roster-summary">${labels.emptySummary}</div>`));
+    assert.doesNotMatch(emptyHtml, /detail-roster-summary/);
     assert.ok(emptyHtml.includes(`<div class="sub">${t('roster.detailEmpty')}</div>`));
   });
 }
