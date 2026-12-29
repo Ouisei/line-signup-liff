@@ -11,11 +11,11 @@ globalThis.localStorage = {
 };
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
-const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230o');
+const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230p');
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
-const { isMinimumEnabled, getActivityState, getActivityPhase, getActivityCutoffDate, getActivityMinCapacity, hasActivityStarted, isActivityInProgress } = await import('../assets/activity.js?v=20261230o');
+const { isMinimumEnabled, getActivityState, getActivityPhase, getActivityCutoffDate, getActivityMinCapacity, hasActivityStarted, isActivityInProgress } = await import('../assets/activity.js?v=20261230p');
 
 test('activity titles render one location number marker on user and admin screens', () => {
   localStorage.setItem(LANG_KEY, 'ja');
@@ -325,10 +325,10 @@ test('admin live status badges reuse the user summary styles without changing ot
     getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
     getActivityCutoffDate: () => ({}), isFormedUnderMin: () => emergency && !started, hasActivityStarted: () => started,
     isActivityInProgress: () => started, occupied: () => 2,
-    getActivityMinCapacity: () => 10, getCutoffResult: () => '', formatDisplayTitle: () => 'Test',
+    getActivityMinCapacity: () => 10, getCutoffResult: act => act.cutoffResult, formatDisplayTitle: () => 'Test',
     quotaHtml: () => ''
   });
-  const act = { id: 1, capacity: 2 };
+  const act = { id: 1, capacity: 2, cutoffResult: 'FORMED' };
   assert.match(render(act, {}, 'OPEN', false), /class="summary-status is-live">受付中/);
   emergency = true;
   assert.match(render(act, {}, 'EMERGENCY', false), /class="summary-status is-emergency is-live">追加募集中/);
@@ -343,6 +343,14 @@ test('admin live status badges reuse the user summary styles without changing ot
     localStorage.setItem(LANG_KEY, lang);
     assert.ok(render(act, {}, 'DEADLINE', false).includes(`class="summary-status is-in-progress">${label}</span>`));
     assert.doesNotMatch(render(act, {}, 'ABORTED', true), /is-in-progress/);
+    for (const isStarted of [false, true]) {
+      started = isStarted;
+      for (const phase of ['OPEN', 'EMERGENCY', 'DEADLINE', 'ENDED', 'ABORTED']) {
+        const card = render(act, {}, phase, phase === 'ENDED' || phase === 'ABORTED');
+        assert.ok(!card.includes(t('phase.FORMED')), `${lang} ${phase} ${isStarted}`);
+      }
+    }
+    started = true;
   }
   started = false;
   for (const phase of ['ENDED', 'ABORTED']) {
@@ -593,9 +601,10 @@ for (const [lang, labels] of Object.entries(translations)) {
       assert.ok(header);
       assert.doesNotMatch(header[1], /class="(?:pill|summary-status)(?:\s|")/);
     };
-    const act = { id: 1, capacity: 2 };
+    const act = { id: 1, capacity: 2, cutoffResult: 'FORMED' };
     const fullHtml = renderDetail(act, 'new', {}, 'OPEN', false);
     const waitingHtml = renderDetail(act, 'W1', {}, 'OPEN', false);
+    assert.ok(!fullHtml.includes(t('phase.FORMED')));
     assertNoHeaderStatus(fullHtml);
     assert.match(fullHtml, /class="index-sticker">#01<\/span>/);
     assert.match(fullHtml, /class="phase-code">OPEN<\/span>/);
