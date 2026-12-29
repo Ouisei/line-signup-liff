@@ -101,6 +101,21 @@ test('admin create form is collapsed by default and keeps its accessible full-ro
   assert.match(admin, /id="btnCreate"[\s\S]*?addEventListener\('click'/);
 });
 
+test('special-day chips visually hide native checkboxes and show keyboard focus', () => {
+  const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const inputStyle = css.match(/\.admin-page \.special-chip input\s*\{([^}]*)\}/)?.[1] || '';
+  for (const day of ['halloween', 'christmas', 'basketball_birthday']) {
+    assert.match(admin, new RegExp(`<input type="checkbox" class="special-day-cb" value="${day}">`));
+  }
+  assert.match(inputStyle, /position:\s*absolute;/);
+  assert.match(inputStyle, /clip-path:\s*inset\(50%\);/);
+  assert.doesNotMatch(inputStyle, /display:\s*none|visibility:\s*hidden/);
+  assert.match(css, /\.admin-page \.special-chip:has\(input:focus-visible\)\s*\{[^}]*outline:/);
+  assert.match(css, /\.admin-page \.special-chip\.is-checked\s*\{[^}]*background:[^}]*border-color:/);
+  assert.doesNotMatch(css, /\.admin-page \.special-chip input:checked::after/);
+});
+
 const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 function extract(start, end) {
   const first = page.indexOf(start);

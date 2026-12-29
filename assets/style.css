@@ -2167,26 +2167,26 @@ textarea{
   color:var(--ink);
 }
 .admin-page .special-chip input{
-  appearance:none;
-  -webkit-appearance:none;
-  display:grid;
-  place-items:center;
-  width:13px;
-  height:13px;
-  border:2px solid var(--ink);
-  border-radius:4px;
-  background:var(--cream);
+  position:absolute;
+  width:1px;
+  height:1px;
+  margin:-1px;
+  padding:0;
+  border:0;
+  overflow:hidden;
+  clip:rect(0, 0, 0, 0);
+  clip-path:inset(50%);
+  white-space:nowrap;
 }
-.admin-page .special-chip input:checked{
-  background:#C6FF00;
-  border-color:#6D28D9;
+.admin-page .special-chip:has(input:focus-visible){
+  outline:3px solid #6D28D9;
+  outline-offset:-4px;
 }
-.admin-page .special-chip input:checked::after{
-  content:"\2713";
-  color:var(--ink);
-  font-size:13px;
-  font-weight:900;
-  line-height:1;
+@supports not selector(:has(*)){
+  .admin-page .special-chip:focus-within{
+    outline:3px solid #6D28D9;
+    outline-offset:-4px;
+  }
 }
 .admin-page .btn{
   border-radius:12px;
