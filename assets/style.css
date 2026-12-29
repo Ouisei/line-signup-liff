@@ -2233,12 +2233,19 @@ textarea{
   width:100%;
   min-width:0;
   min-height:44px;
-  padding:8px 4px;
+  padding:8px 2px;
+  font-size:clamp(9px, 2.8vw, 12px);
   line-height:1.2;
+  white-space:nowrap;
+  -webkit-text-fill-color:currentColor;
 }
-.admin-page .admin-card-actions .btn:nth-last-child(2):nth-child(3n+1),
-.admin-page .admin-card-actions .btn:last-child:nth-child(3n+2){ grid-column:span 3; }
-.admin-page .admin-card-actions .btn:last-child:nth-child(3n+1){ grid-column:span 6; }
+.admin-page .admin-card-actions .btn:nth-child(n+4){ grid-column:span 3; }
+.admin-page .admin-card-actions [data-delete]:not(:disabled){
+  color:#C91832 !important;
+}
+.admin-page .admin-card-actions [data-delete]:not(:disabled):active{
+  color:var(--cream) !important;
+}
 .admin-page .detail-roster .admin-participant-grid{
   grid-template-columns:minmax(0, 1fr);
   max-height:220px;
@@ -2286,6 +2293,9 @@ textarea{
   .admin-page .btn.btn-cancel:not(:disabled):hover{
     background:#C91832;
     color:var(--cream);
+  }
+  .admin-page .admin-card-actions [data-delete]:not(:disabled):hover{
+    color:var(--cream) !important;
   }
   .admin-page .btn:not(.primary):not(.danger):not(.btn-cancel):not(:disabled):hover{
     background:#D4FF47;

@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 管理员后台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261229i">
+<link rel="stylesheet" href="assets/style.css?v=20261229j">
 </head>
 <body class="admin-page">
 <header id="siteHeader"></header>
@@ -330,13 +330,13 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       ${noteText ? `<div class="note-box">${escapeHtml(t('admin.noteLabel', { note: noteText }))}</div>` : ''}
     </div>
     <div class="admin-card-actions">
+      <button class="btn primary" data-expand="${act.id}" type="button" aria-expanded="${expanded}">${escapeHtml(expanded ? t('admin.btnCollapse') : t('admin.btnExpand'))}</button>
+      <button class="btn ${editing ? 'btn-cancel' : ''}" data-edit="${act.id}" type="button">${escapeHtml(editing ? t('admin.btnCancelEdit') : t('admin.btnEdit'))}</button>
+      <button class="btn btn-copy" data-copy="${act.id}" type="button">${escapeHtml(t('admin.btnCopySummary'))}</button>
       ${isEnded ? `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.ENDED'))}</button>` : ''}
       ${isAborted ? `<button class="btn danger" type="button" disabled>${escapeHtml(t('phase.ABORTED'))}</button>` : ''}
       ${!isEnded && !isAborted ? `<button class="btn danger" data-abort="${act.id}" type="button">${escapeHtml(t('admin.btnManualAbort'))}</button>` : ''}
-      <button class="btn ${editing ? 'btn-cancel' : ''}" data-edit="${act.id}" type="button">${escapeHtml(editing ? t('admin.btnCancelEdit') : t('admin.btnEdit'))}</button>
-      <button class="btn" data-expand="${act.id}" type="button" aria-expanded="${expanded}">${escapeHtml(expanded ? t('admin.btnCollapse') : t('admin.btnExpand'))}</button>
-      <button class="btn btn-copy" data-copy="${act.id}" type="button">${escapeHtml(t('admin.btnCopySummary'))}</button>
-      <button class="btn danger" data-delete="${act.id}" type="button">${escapeHtml(t('admin.btnDelete'))}</button>
+      <button class="btn btn-cancel" data-delete="${act.id}" type="button">${escapeHtml(t('admin.btnDelete'))}</button>
     </div>`;
 
   if (editing) {

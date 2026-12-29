@@ -83,6 +83,40 @@ test('admin capacity bands use the user-view thresholds', () => {
     .includes(`Team &lt;A &amp; B&#39;s <span class="admin-number">42</span>&gt;`));
 });
 
+test('admin actions keep their order and danger states across activity phases', () => {
+  const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const first = admin.indexOf('function renderAdminActivityCard(');
+  const last = admin.indexOf('\nasync function renderAdmin()', first);
+  const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
+    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand,
+    getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
+    getActivityCutoffDate: () => ({}), isFormedUnderMin: () => false, occupied: () => 0,
+    getActivityMinCapacity: () => 0, getCutoffResult: () => '', formatDisplayTitle: () => 'Test',
+    quotaHtml: () => ''
+  });
+  for (const lang of ['zh', 'ja', 'en']) {
+    localStorage.setItem(LANG_KEY, lang);
+    for (const phase of ['OPEN', 'ENDED', 'ABORTED']) {
+      const actions = render({ id: 1, capacity: 10 }, {}, phase, false)
+        .match(/<div class="admin-card-actions">([\s\S]*?)<\/div>/)?.[1] || '';
+      const buttons = actions.match(/<button\b[^>]*>[^<]*<\/button>/g) || [];
+      assert.equal(buttons.length, 5);
+      assert.match(buttons[0], /class="btn primary" data-expand="1".*aria-expanded="false"/);
+      assert.match(buttons[1], /data-edit="1"/);
+      assert.match(buttons[2], /data-copy="1"/);
+      if (phase === 'OPEN') assert.match(buttons[3], /class="btn danger" data-abort="1"/);
+      else assert.match(buttons[3], /disabled/);
+      assert.match(buttons[4], /class="btn btn-cancel" data-delete="1"/);
+    }
+  }
+  assert.match(css, /\.admin-page \.admin-card-actions\s*\{[^}]*grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(css, /\.admin-page \.admin-card-actions \.btn\s*\{[^}]*grid-column:\s*span 2;[^}]*min-height:\s*44px;[^}]*white-space:\s*nowrap;/);
+  assert.match(css, /\.admin-page \.admin-card-actions \.btn:nth-child\(n\+4\)\s*\{\s*grid-column:\s*span 3;/);
+  assert.match(css, /\.admin-page \.admin-card-actions \.btn\s*\{[^}]*-webkit-text-fill-color:\s*currentColor;/);
+  assert.match(css, /\.admin-page \.admin-card-actions \[data-delete\]:not\(:disabled\)\s*\{\s*color:\s*#C91832\s*!important;/);
+});
+
 test('admin view/manage starts closed and shows the roster directly when opened', () => {
   const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
