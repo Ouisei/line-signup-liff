@@ -187,9 +187,25 @@ for (const [lang, labels] of Object.entries(translations)) {
       `${extract('function renderActivityDetails(', '\nfunction openCancelSheet(')}\nrenderActivityDetails`,
       detailContext
     );
+    const summaryContext = { ...detailContext, formatCardTitleHtml: () => '' };
+    const renderSummary = vm.runInNewContext(
+      `${extract('function renderActivitySummary(', '\nfunction renderActivityDetails(')}\nrenderActivitySummary`,
+      summaryContext
+    );
+    const assertNoHeaderStatus = html => {
+      const header = html.match(/<div class="card-title-row">([\s\S]*?)\n      <\/div>/);
+      assert.ok(header);
+      assert.doesNotMatch(header[1], /class="pill(?:\s|")/);
+    };
     const act = { id: 1, capacity: 2 };
     const fullHtml = renderDetail(act, 'new', {}, 'OPEN', false);
     const waitingHtml = renderDetail(act, 'W1', {}, 'OPEN', false);
+    assertNoHeaderStatus(fullHtml);
+    assert.match(fullHtml, /class="index-sticker">#01<\/span>/);
+    assert.match(fullHtml, /class="phase-code">OPEN<\/span>/);
+    assert.match(fullHtml, /class="pill pill-danger"/);
+    assert.match(fullHtml, /class="card-footer-actions actions"/);
+    assert.ok(renderSummary(act, 'OPEN').includes(`class="summary-status ">${t('phase.OPEN')}</span>`));
     assert.ok(fullHtml.includes(`data-join="1" type="button">${labels.join}</button>`));
     assert.ok(waitingHtml.includes(`data-open-cancel="1" type="button">${labels.cancel}</button>`));
     assert.ok(waitingHtml.includes(`>${labels.wait} #1</span>`));
@@ -198,13 +214,25 @@ for (const [lang, labels] of Object.entries(translations)) {
     assert.ok(!waitingHtml.includes(`<span class="pill pill-warn">${t('user.waitCountPill', { count: 1 })}</span>`));
     detailContext.isEmergencyAct = () => true;
     const emergencyHtml = renderDetail(act, 'W1', {}, 'OPEN', false);
+    assertNoHeaderStatus(emergencyHtml);
+    assert.match(emergencyHtml, /class="emergency-label">EMERGENCY<\/span>/);
+    assert.match(emergencyHtml, /class="pill pill-danger"/);
+    assert.match(emergencyHtml, /class="card-footer-actions actions"/);
+    summaryContext.isEmergencyAct = () => true;
+    assert.ok(renderSummary(act, 'OPEN').includes(`class="summary-status is-emergency">${t('user.recruitingStatus')}</span>`));
     assert.ok(!emergencyHtml.includes(`<span class="pill pill-warn">${t('user.waitCountPill', { count: 1 })}</span>`));
     assert.ok(emergencyHtml.includes(`<div class="detail-roster-summary">${labels.summary}</div>`));
     detailContext.isEmergencyAct = () => false;
-    assert.match(renderDetail(act, 'new', {}, 'ABORTED', false), /class="btn danger" type="button" disabled/);
-    assert.match(renderDetail(act, 'new', {}, 'ENDED', false), /class="btn btn-status-locked" type="button" disabled/);
+    const abortedHtml = renderDetail(act, 'new', {}, 'ABORTED', false);
+    const endedHtml = renderDetail(act, 'new', {}, 'ENDED', false);
+    assertNoHeaderStatus(abortedHtml);
+    assertNoHeaderStatus(endedHtml);
+    assert.match(abortedHtml, /class="btn danger" type="button" disabled/);
+    assert.match(endedHtml, /class="btn btn-status-locked" type="button" disabled/);
     detailContext.isPastCutoff = () => true;
-    assert.match(renderDetail(act, 'new', {}, 'OPEN', false), /class="btn btn-status-locked" type="button" disabled/);
+    const deadlineHtml = renderDetail(act, 'new', {}, 'OPEN', false);
+    assertNoHeaderStatus(deadlineHtml);
+    assert.match(deadlineHtml, /class="btn btn-status-locked" type="button" disabled/);
     state.db.regs = rows.filter(row => row.status !== 'WAITLIST');
     const seatedHtml = renderDetail(act, 'new', {}, 'OPEN', false);
     assert.ok(seatedHtml.includes(`<div class="roster-section-title">${labels.seatedTitle}</div>`));

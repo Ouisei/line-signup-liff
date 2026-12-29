@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261229b">
+<link rel="stylesheet" href="assets/style.css?v=20261229c">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -486,16 +486,6 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
       ? `<span class="formation-seg${i < segFilled ? ' is-filled' : ' is-missing'}${occNow === 0 ? ' is-empty' : ''}"></span>`
       : `<span class="seg${i < segFilled ? ' ' + segCls : ''}"></span>`
   ).join('');
-  const phaseBadge = displayPhase === 'ENDED'
-      ? `<span class="pill pill-ended">${escapeHtml(t('phase.ENDED'))}</span>`
-      : displayPhase === 'ABORTED'
-        ? `<span class="pill pill-danger">${escapeHtml(t('phase.ABORTED'))}</span>`
-        : displayPhase === 'DEADLINE'
-          ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
-          : formedUnderMin
-            ? `<span class="pill pill-open formation-recruiting">${escapeHtml(t('user.recruitingStatus'))}</span>`
-          : `<span class="pill pill-open">${escapeHtml(t('phase.OPEN'))}</span>`;
-
   const myBadge = active
     ? `<div style="margin-top:4px;">${escapeHtml(t('user.myStatusLabel'))}${statusBadge(status, pos)}</div>`
     : '';
@@ -542,7 +532,6 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
           </div>
           <h3 class="card-title">${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
         </div>
-        <div class="pill-row">${phaseBadge}</div>
       </div>
       ${cancelDeadlineHtml}
       ${formedUnderMin
