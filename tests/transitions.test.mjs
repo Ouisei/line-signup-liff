@@ -29,3 +29,12 @@ test('newly resolved on refresh waits for the next refresh; renewed emergencies 
   assert.equal(expired.animate, false);
   assert.deepEqual(expired.resolved, []);
 });
+
+test('an emergency leaving the eligible list is neither resolved nor kept pinned', () => {
+  const transitions = createEmergencyTransitions();
+  transitions.update(['1'], ['1']);
+  const started = transitions.update([], []);
+  assert.deepEqual(started.resolved, []);
+  assert.equal(started.pinned.has('1'), false);
+  assert.equal(transitions.update([], ['1']).pinned.has('1'), false);
+});

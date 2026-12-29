@@ -1,4 +1,4 @@
-import { getActivityDatePart, nowDate, parse } from './format.js?v=20261230h';
+import { getActivityDatePart, nowDate, parse } from './format.js?v=20261230m';
 import { CONFIG, state } from './config.js?v=20261227p';
 
 export const DEFAULT_MIN_CAPACITY = 10;
@@ -87,6 +87,17 @@ export function getActivityPhase(act) {
     ? (deadlinePassed ? 'DEADLINE' : phase) : phase;
 }
 
-export function isFormedUnderMin(act) {
-  return Boolean(act) && getActivityState(act).phase === 'EMERGENCY';
+export function hasActivityStarted(act, now = nowDate()) {
+  const { start } = getActivityRange(act);
+  return !isNaN(start) && now >= start;
+}
+
+export function isActivityInProgress(act, now = nowDate()) {
+  const { start, end } = getActivityRange(act);
+  return getCutoffResult(act) !== 'ABORTED'
+    && !isNaN(start) && !isNaN(end) && now >= start && now < end;
+}
+
+export function isFormedUnderMin(act, now = nowDate()) {
+  return Boolean(act) && !hasActivityStarted(act, now) && getActivityState(act, { now }).phase === 'EMERGENCY';
 }

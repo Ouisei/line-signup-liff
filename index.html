@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261230h">
+<link rel="stylesheet" href="assets/style.css?v=20261230m">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -65,18 +65,18 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, api, toast, initPage
-} from './assets/app.js?v=20261230h';
-import { withLoading, getCapacityBand } from './assets/ui.js?v=20261230h';
-import { normalizeLocationNumbering } from './assets/format.js?v=20261230h';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230h';
+} from './assets/app.js?v=20261230m';
+import { withLoading, getCapacityBand } from './assets/ui.js?v=20261230m';
+import { normalizeLocationNumbering } from './assets/format.js?v=20261230m';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230m';
 import {
-  getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, getActivityState, isFormedUnderMin
-} from './assets/activity.js?v=20261230h';
+  getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, getActivityState, hasActivityStarted, isActivityInProgress, isFormedUnderMin
+} from './assets/activity.js?v=20261230m';
 import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230h';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230m';
 import { createEmergencyTransitions } from './assets/transitions.js?v=20261228n';
-import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261230h';
-import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId } from './assets/classes-ui.js?v=20261230h';
+import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261230m';
+import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId } from './assets/classes-ui.js?v=20261230m';
 
 let PAST_EXPANDED = false;
 let MY_STATUS_EXPANDED = false;
@@ -312,8 +312,12 @@ async function handleJoinButton(btn) {
   if (btn.disabled) return;
   const actId = Number(btn.dataset.join);
   const act = state.db.acts.find(a => a.id === actId);
-  if (act && getActivityPhase(act) === 'ABORTED') {
-    toast(t('user.abortedToast'), true);
+  const phase = act ? getActivityPhase(act) : '';
+  if (act && (phase === 'ABORTED' || phase === 'ENDED' || hasActivityStarted(act) || getActivityState(act).deadlinePassed)) {
+    btn.disabled = true;
+    btn.setAttribute('aria-disabled', 'true');
+    btn.classList.add('is-unavailable');
+    toast(t(phase === 'ABORTED' ? 'user.abortedToast' : 'user.signupClosedToast'), true);
     return;
   }
   btn.disabled = true;
@@ -382,6 +386,7 @@ function bindActivityActionEvents(root) {
 
 function renderActivitySummary(act, phase, cardIdx = 1) {
   const formedUnderMin = phase !== 'ABORTED' && phase !== 'ENDED' && isEmergencyAct(act);
+  const inProgress = phase !== 'ABORTED' && phase !== 'ENDED' && isActivityInProgress(act);
   const deadlinePassed = isPastCutoff(act);
   const indexSticker = `#${String(cardIdx).padStart(2, '0')}`;
   const phaseClass = phase === 'ABORTED' ? ' is-aborted' : phase === 'ENDED' ? ' is-ended' : '';
@@ -393,9 +398,11 @@ function renderActivitySummary(act, phase, cardIdx = 1) {
     ? t('phase.ABORTED')
     : phase === 'ENDED'
       ? t('phase.ENDED')
-      : deadlinePassed
-        ? t('phase.DEADLINE')
-        : formedUnderMin ? t('user.recruitingStatus') : t('phase.OPEN');
+      : inProgress
+        ? t('phase.LIVE')
+        : deadlinePassed
+          ? t('phase.DEADLINE')
+          : formedUnderMin ? t('user.recruitingStatus') : t('phase.OPEN');
   const emergencySticker = formedUnderMin
     ? `<span class="emergency-sticker">${escapeHtml(t('user.recoverySticker', { gap: Math.max(0, getActivityMinCapacity(act) - occupied(act.id)) }))}</span>`
     : '';
@@ -410,7 +417,7 @@ function renderActivitySummary(act, phase, cardIdx = 1) {
         <span class="index-sticker">${indexSticker}</span>
         <span class="${formedUnderMin ? 'emergency-label' : 'phase-code'}">${phaseCode}</span>
       </span>
-      <span class="summary-status${formedUnderMin ? ' is-emergency' : ''}${phaseClass}${!deadlinePassed && (phase === 'OPEN' || phase === 'EMERGENCY') ? ' is-live' : ''}">${escapeHtml(statusLabel)}</span>
+      <span class="summary-status${formedUnderMin ? ' is-emergency' : ''}${phaseClass}${inProgress ? ' is-in-progress' : !deadlinePassed && (phase === 'OPEN' || phase === 'EMERGENCY') ? ' is-live' : ''}">${escapeHtml(statusLabel)}</span>
     </span>
     <span class="summary-title">${formatCardTitleHtml(act)}</span>
     ${stamp}
@@ -432,7 +439,7 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
     state.db.regs.filter(r => r.activityId === act.id && CONFIG.ACTIVE.includes(r.status))
   );
 
-  const formedUnderMin = phase !== 'ABORTED' && phase !== 'ENDED' && activityState.phase === 'EMERGENCY';
+  const formedUnderMin = !isPast && phase !== 'ABORTED' && phase !== 'ENDED' && isEmergencyAct(act);
   const minCap = getActivityMinCapacity(act);
   const occNow = occupied(act.id);
   const maxCap = Number(act.capacity || 0);
@@ -440,27 +447,33 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
   const capacityBand = getCapacityBand(occNow, maxCap);
   const deadlinePassed = activityState.deadlinePassed;
   const phaseClass = phase === 'ABORTED' ? ' is-aborted' : phase === 'ENDED' ? ' is-ended' : '';
+  const started = hasActivityStarted(act);
+  const inProgress = !isPast && !phaseClass && isActivityInProgress(act);
+  const deadlineClass = isPast || phaseClass || deadlinePassed || started ? 'pill-deadline' : 'pill-danger';
   const displayPhase = phase === 'ABORTED' ? 'CANCEL'
     : phase === 'ENDED' ? 'CLOSED' : deadlinePassed ? 'DEADLINE' : 'OPEN';
-  const phaseBadge = phaseClass
-    ? `<span class="summary-status${phaseClass}">${escapeHtml(t(`phase.${phase}`))}</span>`
-    : '';
+  const phaseBadge = inProgress
+    ? `<span class="summary-status is-in-progress">${escapeHtml(t('phase.LIVE'))}</span>`
+    : phaseClass
+      ? `<span class="summary-status${phaseClass}">${escapeHtml(t(`phase.${phase}`))}</span>`
+      : '';
 
   let actionHtml = '';
-  if (phase === 'ENDED') {
-    actionHtml = `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.ENDED'))}</button>`;
-  } else if (phase === 'ABORTED') {
-    actionHtml = `<button class="btn danger" type="button" disabled>${escapeHtml(t('phase.ABORTED'))}</button>`;
-  } else if (deadlinePassed) {
-    actionHtml = `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.DEADLINE'))}</button>`;
-  } else if (activityState.canJoin) {
+  const joinUnavailable = isPast || Boolean(phaseClass) || deadlinePassed || started;
+  if (!active && (activityState.canJoin || joinUnavailable)) {
     actionHtml = `
-      <button class="btn primary btn-join" data-join="${act.id}" type="button">${escapeHtml(t('user.btnJoin'))}</button>
+      <button class="btn primary btn-join${joinUnavailable ? ' is-unavailable' : ''}" data-join="${act.id}" type="button"${joinUnavailable ? ' disabled aria-disabled="true"' : ''}>${escapeHtml(t('user.btnJoin'))}</button>
       <label class="unreachable-toggle btn-unreach">
         <input type="checkbox" id="${idPrefix}_unreachable_${act.id}">
         <span>${escapeHtml(t('user.unreachable'))}</span>
       </label>
     `;
+  } else if (phase === 'ENDED') {
+    actionHtml = `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.ENDED'))}</button>`;
+  } else if (phase === 'ABORTED') {
+    actionHtml = `<button class="btn danger" type="button" disabled>${escapeHtml(t('phase.ABORTED'))}</button>`;
+  } else if (deadlinePassed) {
+    actionHtml = `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.DEADLINE'))}</button>`;
   } else {
     const btns = [];
     if (status === 'PENDING_CONTACT') {
@@ -523,7 +536,7 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
 
   const cancelDeadlineHtml = formedUnderMin
     ? `<div class="pill-row formation-deadline">
-         <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
+         <span class="pill ${deadlineClass}">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
        </div>`
     : '';
 
@@ -549,7 +562,7 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
              ${formationStatusHtml}
            </div>`
         : `<div class="pill-row">
-             <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
+             <span class="pill ${deadlineClass}">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
            </div>
            <div class="meta" data-capacity-band="${capacityBand}" style="--capacity-width:${Math.min(100, capacityRatio * 100)}%">${quotaHtml(act)}</div>`}
       ${myBadge}
@@ -632,7 +645,7 @@ async function renderUser({ refresh = false } = {}) {
   );
   const transition = emergencyTransitions.update(
     currentEmergencyActIds,
-    upcoming.map(({ act }) => String(act.id)),
+    upcoming.filter(({ act }) => !hasActivityStarted(act)).map(({ act }) => String(act.id)),
     refresh && !state.loadFailed
   );
   const pinnedActIds = transition.pinned;

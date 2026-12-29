@@ -11,11 +11,11 @@ globalThis.localStorage = {
 };
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
-const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230h');
+const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230m');
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
-const { isMinimumEnabled } = await import('../assets/activity.js?v=20261228n');
+const { isMinimumEnabled, getActivityState, getActivityPhase, getActivityCutoffDate, getActivityMinCapacity, hasActivityStarted, isActivityInProgress } = await import('../assets/activity.js?v=20261230m');
 
 test('activity titles render one location number marker on user and admin screens', () => {
   localStorage.setItem(LANG_KEY, 'ja');
@@ -190,7 +190,7 @@ test('admin capacity bands use the user-view thresholds', () => {
     EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand, isMinimumEnabled,
     getActivityNote: () => '', localizePresetNote,
     getActivityDatePart: () => '2027-01-15', getActivityCutoffDate: () => ({}),
-    isFormedUnderMin: () => false, occupied: () => count,
+    isFormedUnderMin: () => false, hasActivityStarted: () => false, isActivityInProgress: () => false, occupied: () => count,
     getActivityMinCapacity: () => 0, getCutoffResult: () => '',
     formatDisplayTitle: () => title, quotaHtml: () => '',
     sortParticipants, renderRosterCell, blacklistActive: () => false
@@ -212,7 +212,7 @@ test('admin actions keep their order and danger states across activity phases', 
   const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
     EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand, isMinimumEnabled,
     getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
-    getActivityCutoffDate: () => ({}), isFormedUnderMin: () => false, occupied: () => 0,
+    getActivityCutoffDate: () => ({}), isFormedUnderMin: () => false, hasActivityStarted: () => false, isActivityInProgress: () => false, occupied: () => 0,
     getActivityMinCapacity: () => 0, getCutoffResult: () => '', formatDisplayTitle: () => 'Test',
     quotaHtml: () => ''
   });
@@ -234,14 +234,15 @@ test('admin actions keep their order and danger states across activity phases', 
   const endedCard = render({ id: 1, capacity: 10 }, {}, 'ENDED', true);
   const abortedCard = render({ id: 1, capacity: 10 }, {}, 'ABORTED', true);
   assert.match(endedCard, /class="card admin-activity-card is-past is-ended"/);
-  assert.match(abortedCard, /class="card admin-activity-card is-past" data-alert="true"/);
+  assert.match(abortedCard, /class="card admin-activity-card is-past" data-alert="false"/);
   assert.doesNotMatch(abortedCard, /is-ended/);
   const pastStyle = css.match(/\.admin-page \.admin-activity-card\.is-past\s*\{([^}]*)\}/)?.[1] || '';
   assert.match(pastStyle, /background:\s*#E5E7EB/);
   assert.match(pastStyle, /border-color:\s*#6B7280/);
+  assert.match(pastStyle, /border-left-width:\s*var\(--border-w\)/);
   assert.match(pastStyle, /box-shadow:\s*0 4px 0 #9CA3AF/);
   assert.match(pastStyle, /opacity:\s*1/);
-  assert.ok(css.indexOf('.admin-page .admin-activity-card.is-past{') > css.indexOf('.admin-page .admin-activity-card[data-alert="true"]{'));
+  assert.ok(css.indexOf('.admin-page .admin-activity-card.is-past{') > css.indexOf('.admin-page .admin-activity-card[data-alert="true"]:not(.is-past){'));
   assert.match(css, /\.admin-page \.admin-card-actions\s*\{[^}]*grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /\.admin-page \.admin-card-actions \.btn\s*\{[^}]*grid-column:\s*span 2;[^}]*min-height:\s*44px;[^}]*white-space:\s*nowrap;/);
   assert.match(css, /\.admin-page \.admin-card-actions \.btn:nth-child\(n\+4\)\s*\{\s*grid-column:\s*span 3;/);
@@ -266,7 +267,7 @@ test('admin view/manage starts closed and shows the roster directly when opened'
     t, escapeHtml, state, CONFIG, getCapacityBand, sortParticipants, renderRosterCell, isMinimumEnabled,
     getSelectedClass: () => ({ blacklistEnabled: true }),
     getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
-    getActivityCutoffDate: () => ({}), isFormedUnderMin: () => false, occupied: () => 1,
+    getActivityCutoffDate: () => ({}), isFormedUnderMin: () => false, hasActivityStarted: () => false, isActivityInProgress: () => false, occupied: () => 1,
     getActivityMinCapacity: () => 0, getCutoffResult: () => '', formatDisplayTitle: () => 'Test',
     quotaHtml: () => '', blacklistActive: id => id === 'A'
   });
@@ -315,11 +316,13 @@ test('admin live status badges reuse the user summary styles without changing ot
   const first = admin.indexOf('function renderAdminActivityCard(');
   const last = admin.indexOf('\nasync function renderAdmin()', first);
   let emergency = false;
+  let started = false;
   localStorage.setItem(LANG_KEY, 'ja');
   const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
     EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand, isMinimumEnabled,
     getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
-    getActivityCutoffDate: () => ({}), isFormedUnderMin: () => emergency, occupied: () => 2,
+    getActivityCutoffDate: () => ({}), isFormedUnderMin: () => emergency && !started, hasActivityStarted: () => started,
+    isActivityInProgress: () => started, occupied: () => 2,
     getActivityMinCapacity: () => 10, getCutoffResult: () => '', formatDisplayTitle: () => 'Test',
     quotaHtml: () => ''
   });
@@ -327,6 +330,25 @@ test('admin live status badges reuse the user summary styles without changing ot
   assert.match(render(act, {}, 'OPEN', false), /class="summary-status is-live">受付中/);
   emergency = true;
   assert.match(render(act, {}, 'EMERGENCY', false), /class="summary-status is-emergency is-live">追加募集中/);
+  assert.match(render(act, {}, 'EMERGENCY', false), /data-alert="true"/);
+  started = true;
+  const liveCard = render(act, {}, 'EMERGENCY', false);
+  assert.match(liveCard, /data-alert="false"/);
+  assert.match(liveCard, /class="pill pill-deadline"/);
+  assert.match(liveCard, /class="summary-status is-in-progress">開催中/);
+  assert.doesNotMatch(liveCard, /is-emergency|is-past/);
+  for (const [lang, label] of [['ja', '開催中'], ['zh', '进行中'], ['en', 'LIVE']]) {
+    localStorage.setItem(LANG_KEY, lang);
+    assert.ok(render(act, {}, 'DEADLINE', false).includes(`class="summary-status is-in-progress">${label}</span>`));
+    assert.doesNotMatch(render(act, {}, 'ABORTED', true), /is-in-progress/);
+  }
+  started = false;
+  for (const phase of ['ENDED', 'ABORTED']) {
+    const pastCard = render(act, {}, phase, true);
+    assert.match(pastCard, /is-past[^"]*" data-alert="false"/);
+    assert.match(pastCard, /class="pill pill-deadline"/);
+    assert.doesNotMatch(pastCard, /is-emergency/);
+  }
   for (const phase of ['DEADLINE', 'ENDED', 'ABORTED']) {
     assert.doesNotMatch(render(act, {}, phase, false), /summary-status/);
   }
@@ -379,7 +401,7 @@ test('summary cards show localized stamps only for the current user’s active r
   const render = vm.runInNewContext(
     `${extract('function renderActivitySummary(', '\nfunction renderActivityDetails(')}\nrenderActivitySummary`,
     {
-      ...context, isEmergencyAct: () => true, isPastCutoff: () => false,
+      ...context, isEmergencyAct: () => true, isPastCutoff: () => false, isActivityInProgress: () => false,
       getActivityMinCapacity: () => 10, occupied: () => 2, formatCardTitleHtml: () => 'Long title'
     }
   );
@@ -442,17 +464,17 @@ test('entry points share the stylesheet cache version and user translations matc
 const translations = {
   ja: {
     wait: '候補', reserved: '予約枠', confirmed: '確定', pending: '確認待ち', placeholder: '管理者枠', me: '自分',
-    join: '参加', cancel: 'キャンセル', title: '参加者一覧（3）',
+    join: '参加', cancel: 'キャンセル', live: '開催中', title: '参加者一覧（3）',
     seatedTitle: '参加者一覧（2）', emptyTitle: '参加者一覧（0）'
   },
   zh: {
     wait: '候补', reserved: '预留', confirmed: '确定', pending: '待确认', placeholder: '管理员预留', me: '我',
-    join: '参加', cancel: '取消', title: '参加者一览（3）',
+    join: '参加', cancel: '取消', live: '进行中', title: '参加者一览（3）',
     seatedTitle: '参加者一览（2）', emptyTitle: '参加者一览（0）'
   },
   en: {
     wait: 'WL', reserved: 'SLOT', confirmed: 'IN', pending: 'TBC', placeholder: 'ADMIN', me: 'YOU',
-    join: 'JOIN', cancel: 'CANCEL', title: 'PARTICIPANTS (3)',
+    join: 'JOIN', cancel: 'CANCEL', live: 'LIVE', title: 'PARTICIPANTS (3)',
     seatedTitle: 'PARTICIPANTS (2)', emptyTitle: 'PARTICIPANTS (0)'
   }
 };
@@ -532,11 +554,14 @@ test('only the user detail participant grid has a five-row scrolling limit', () 
 for (const [lang, labels] of Object.entries(translations)) {
   test(`full and waitlisted detail actions retain the short labels (${lang})`, () => {
     localStorage.setItem(LANG_KEY, lang);
+    assert.equal(t('phase.LIVE'), labels.live);
     const rows = fixture().filter(row => ['U14', 'U15', 'W1', 'C'].includes(row.userId));
     state.db.regs = rows;
     const detailContext = {
       ...context, occupied, statusBadge, getCapacityBand,
       isEmergencyAct: () => false,
+      hasActivityStarted: () => false,
+      isActivityInProgress: () => false,
       getActivityMinCapacity: () => 2,
       isPastCutoff: () => false,
       localizePresetNote: value => value,
@@ -603,6 +628,21 @@ for (const [lang, labels] of Object.entries(translations)) {
     assert.ok(!emergencyHtml.includes(`<span class="pill pill-warn">${t('user.waitCountPill', { count: 1 })}</span>`));
     assert.doesNotMatch(emergencyHtml, /detail-roster-summary/);
     detailContext.isEmergencyAct = () => false;
+    detailContext.hasActivityStarted = () => true;
+    detailContext.isActivityInProgress = () => true;
+    summaryContext.isActivityInProgress = () => true;
+    const previousState = detailContext.getActivityState;
+    detailContext.getActivityState = (act, options) => ({ ...previousState(act, options), phase: 'EMERGENCY' });
+    const startedHtml = renderDetail(act, 'new', {}, 'OPEN', false);
+    assert.doesNotMatch(startedHtml, /is-emergency|is-past|emergency-label|formation-status-panel/);
+    assert.match(startedHtml, /class="pill pill-deadline"/);
+    assert.ok(startedHtml.includes(`class="summary-status is-in-progress">${labels.live}</span>`));
+    assert.ok(renderSummary(act, 'DEADLINE').includes(`class="summary-status is-in-progress">${labels.live}</span>`));
+    assert.match(startedHtml, /class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true"/);
+    assert.match(startedHtml, /class="unreachable-toggle btn-unreach"/);
+    detailContext.getActivityState = previousState;
+    detailContext.hasActivityStarted = () => false;
+    detailContext.isActivityInProgress = () => false;
     const abortedHtml = renderDetail(act, 'new', {}, 'ABORTED', false);
     const endedHtml = renderDetail(act, 'new', {}, 'ENDED', false);
     assertNoHeaderStatus(abortedHtml);
@@ -611,12 +651,14 @@ for (const [lang, labels] of Object.entries(translations)) {
     assert.match(endedHtml, /class="phase-code">CLOSED<\/span>/);
     assert.ok(abortedHtml.includes(`class="summary-status is-aborted">${t('phase.ABORTED')}</span>`));
     assert.ok(endedHtml.includes(`class="summary-status is-ended">${t('phase.ENDED')}</span>`));
-    assert.match(abortedHtml, /class="btn danger" type="button" disabled/);
-    assert.match(endedHtml, /class="btn btn-status-locked" type="button" disabled/);
+    assert.match(abortedHtml, /class="pill pill-deadline"/);
+    assert.match(endedHtml, /class="pill pill-deadline"/);
+    assert.match(abortedHtml, /class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true"/);
+    assert.match(endedHtml, /class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true"/);
     detailContext.isPastCutoff = () => true;
     const deadlineHtml = renderDetail(act, 'new', {}, 'OPEN', false);
     assertNoHeaderStatus(deadlineHtml);
-    assert.match(deadlineHtml, /class="btn btn-status-locked" type="button" disabled/);
+    assert.match(deadlineHtml, /class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true"/);
     state.db.regs = rows.filter(row => row.status !== 'WAITLIST');
     const seatedHtml = renderDetail(act, 'new', {}, 'OPEN', false);
     assert.ok(seatedHtml.includes(`<div class="roster-section-title">${labels.seatedTitle}</div>`));
@@ -628,3 +670,74 @@ for (const [lang, labels] of Object.entries(translations)) {
     assert.ok(emptyHtml.includes(`<div class="sub">${t('roster.detailEmpty')}</div>`));
   });
 }
+
+test('full pre-start signup stays enabled, but starting disables it without changing the adjacent control', () => {
+  const previous = state.db;
+  const act = {
+    id: 1, startTime: '2027-01-15 17:00:00', endTime: '2027-01-15 19:00:00',
+    capacity: 2, minCapacity: 2, cutoffResult: 'FORMED'
+  };
+  state.db = {
+    now: '2027-01-15 16:59:59', acts: [act], classes: [],
+    regs: [
+      { activityId: 1, userId: 'A', status: 'CONFIRMED' },
+      { activityId: 1, userId: 'B', status: 'CONFIRMED' }
+    ]
+  };
+  const detailContext = {
+    ...context, occupied, statusBadge, getCapacityBand, getActivityState, getActivityCutoffDate,
+    getActivityMinCapacity, getActivityDatePart, hasActivityStarted, isActivityInProgress,
+    isEmergencyAct: () => false, localizePresetNote: value => value, getActivityNote: () => '',
+    formatCardTitleWithoutMinCap: () => '', quotaHtml: () => ''
+  };
+  const renderDetail = vm.runInNewContext(
+    `${extract('function renderActivityDetails(', '\nfunction openCancelSheet(')}\nrenderActivityDetails`,
+    detailContext
+  );
+  try {
+    const before = renderDetail(act, 'new', {}, getActivityPhase(act), false);
+    assert.equal(getActivityState(act, { userId: 'new' }).joinsWaitlist, true);
+    assert.match(before, /class="btn primary btn-join" data-join="1" type="button">/);
+    state.db.now = '2027-01-15 17:00:00';
+    const during = renderDetail(act, 'new', {}, getActivityPhase(act), false);
+    assert.equal(getActivityState(act, { userId: 'new' }).canJoin, true);
+    assert.match(during, /class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true"/);
+    const toggle = html => html.match(/<label class="unreachable-toggle btn-unreach">[\s\S]*?<\/label>/)?.[0];
+    assert.ok(toggle(before));
+    assert.equal(toggle(during), toggle(before));
+    const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+    const lockedStyle = css.match(/\.btn\.primary\.btn-join\.is-unavailable:disabled\s*\{([^}]*)\}/)?.[1] || '';
+    assert.match(lockedStyle, /background:\s*#E5E7EB/);
+    assert.match(lockedStyle, /color:\s*#4B5563\s*!important/);
+    assert.match(lockedStyle, /cursor:\s*not-allowed/);
+    assert.doesNotMatch(lockedStyle, /padding:|width:|height:|border-radius:/);
+    assert.match(css, /\.summary-status\.is-in-progress\s*\{[^}]*border-color:\s*#4338CA;[^}]*background:\s*#E0E7FF/);
+  } finally {
+    state.db = previous;
+  }
+});
+
+test('a stale join button cannot submit once the activity starts', async () => {
+  const act = { id: 1 };
+  let submitted = false;
+  let message = '';
+  const button = {
+    disabled: false, dataset: { join: '1' },
+    setAttribute: (name, value) => { button[name] = value; },
+    classList: { add: value => { button.styleClass = value; } }
+  };
+  const handle = vm.runInNewContext(
+    `${extract('async function handleJoinButton(', '\nasync function handleConfirmButton(')}\nhandleJoinButton`,
+    {
+      state: { db: { acts: [act] } }, getActivityPhase: () => 'OPEN',
+      hasActivityStarted: () => true, getActivityState: () => ({ deadlinePassed: false }),
+      toast: text => { message = text; }, t, api: () => { submitted = true; }
+    }
+  );
+  await handle(button);
+  assert.equal(submitted, false);
+  assert.equal(button.disabled, true);
+  assert.equal(button['aria-disabled'], 'true');
+  assert.equal(button.styleClass, 'is-unavailable');
+  assert.equal(message, t('user.signupClosedToast'));
+});

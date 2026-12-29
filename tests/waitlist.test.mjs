@@ -11,7 +11,7 @@ globalThis.localStorage = {
 };
 
 const { DEMO_DB_KEY, demoApi } = await import('../assets/demo.js?v=20261229a');
-const { getActivityState, getActivityPhase } = await import('../assets/activity.js?v=20261228n');
+const { getActivityState, getActivityPhase, hasActivityStarted, isActivityInProgress, isFormedUnderMin } = await import('../assets/activity.js?v=20261230m');
 const { state } = await import('../assets/config.js?v=20261227p');
 
 function fixture(now = '2027-01-15 17:00:00') {
@@ -141,6 +141,54 @@ test('browser and GAS agree on state boundaries, reserved seats, and eligibility
   const gas = gasContext(db);
   assert.equal(gas.calcDeadline('2027-01-15 19:00:00'), '2027-01-15 18:30');
   assert.equal(gas.calcDeadline('2027-01-15 17:00:00'), '2027-01-15 18:30');
+});
+
+test('emergency decoration ends at start without changing the business phase or archiving early', () => {
+  const previous = state.db;
+  const db = fixture();
+  db.acts[0].cutoffTime = '15:30';
+  db.regs = db.regs.slice(0, 1);
+  state.db = db;
+  const act = db.acts[0];
+  try {
+    for (const [time, started, highlighted, phase] of [
+      ['2027-01-15 18:59:59', false, true, 'EMERGENCY'],
+      ['2027-01-15 19:00:00', true, false, 'EMERGENCY'],
+      ['2027-01-15 20:59:59', true, false, 'EMERGENCY'],
+      ['2027-01-15 21:00:00', true, false, 'ENDED']
+    ]) {
+      db.now = time;
+      assert.equal(hasActivityStarted(act), started, time);
+      assert.equal(isActivityInProgress(act), started && phase !== 'ENDED', time);
+      assert.equal(isFormedUnderMin(act), highlighted, time);
+      assert.equal(getActivityState(act).phase, phase, time);
+      assert.equal(getActivityState(act).phase, gasContext(db).getActivityStateServer(db, act).phase, time);
+      assert.equal(['ENDED', 'ABORTED'].includes(getActivityPhase(act)), phase === 'ENDED', time);
+    }
+    db.now = '2027-01-15 18:59:59';
+    act.cutoffResult = 'ABORTED';
+    assert.equal(isFormedUnderMin(act), false);
+    assert.equal(getActivityPhase(act), 'ABORTED');
+    db.now = '2027-01-15 19:00:00';
+    assert.equal(isActivityInProgress(act), false);
+  } finally {
+    state.db = previous;
+  }
+});
+
+test('in-progress boundaries handle overnight, cancelled and invalid activities', () => {
+  const act = { startTime: '2027-01-15 23:00:00', endTime: '2027-01-16 01:00:00' };
+  for (const [time, expected] of [
+    ['2027-01-15T22:59:59', false],
+    ['2027-01-15T23:00:00', true],
+    ['2027-01-16T00:59:59', true],
+    ['2027-01-16T01:00:00', false]
+  ]) {
+    assert.equal(isActivityInProgress(act, new Date(time)), expected, time);
+  }
+  act.cutoffResult = 'ABORTED';
+  assert.equal(isActivityInProgress(act, new Date('2027-01-15T23:30:00')), false);
+  assert.equal(isActivityInProgress({ startTime: 'invalid' }, new Date('2027-01-15T23:30:00')), false);
 });
 
 test('Demo and GAS only confirm pending registrations before the deadline', async () => {

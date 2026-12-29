@@ -63,6 +63,7 @@ const zh = {
   'status.short.WAITLIST_POS': '候补 #{pos}',
 
   'phase.OPEN': '报名中',
+  'phase.LIVE': '进行中',
   'phase.DEADLINE': '已截止',
   'phase.ENDED': '已结束',
   'phase.ABORTED': '已中止',
@@ -147,6 +148,7 @@ const zh = {
   'user.btnCancel': '取消',
   'user.btnAborted': '活动已中止',
   'user.abortedToast': '活动已中止，无法报名',
+  'user.signupClosedToast': '报名已关闭',
   'user.loadingSignup': '正在提交报名…',
   'user.loadingConfirm': '正在确认参加…',
   'user.loadingCancel': '正在取消报名…',
@@ -361,6 +363,7 @@ const ja = {
   'status.short.WAITLIST_POS': '候補 #{pos}',
 
   'phase.OPEN': '受付中',
+  'phase.LIVE': '開催中',
   'phase.DEADLINE': '締切',
   'phase.ENDED': '終了',
   'phase.ABORTED': '中止',
@@ -445,6 +448,7 @@ const ja = {
   'user.btnCancel': 'キャンセル',
   'user.btnAborted': '中止済',
   'user.abortedToast': '中止のため申込不可',
+  'user.signupClosedToast': '申込は締め切られました',
   'user.loadingSignup': '申込送信中…',
   'user.loadingConfirm': '参加確定中…',
   'user.loadingCancel': 'キャンセル処理中…',
@@ -659,6 +663,7 @@ const en = {
   'status.short.WAITLIST_POS': 'WL #{pos}',
 
   'phase.OPEN': 'OPEN',
+  'phase.LIVE': 'LIVE',
   'phase.DEADLINE': 'CLOSED',
   'phase.ENDED': 'ENDED',
   'phase.ABORTED': 'ABORTED',
@@ -743,6 +748,7 @@ const en = {
   'user.btnCancel': 'CANCEL',
   'user.btnAborted': 'ABORTED',
   'user.abortedToast': 'ABORTED; SIGNUP CLOSED',
+  'user.signupClosedToast': 'SIGNUP CLOSED',
   'user.loadingSignup': 'Submitting signup...',
   'user.loadingConfirm': 'Confirming...',
   'user.loadingCancel': 'Cancelling...',

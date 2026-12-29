@@ -10,10 +10,10 @@ globalThis.localStorage = {
   removeItem: key => storage.delete(key)
 };
 
-const { DEMO_DB_KEY, demoApi, runDemoTick } = await import('../assets/demo.js?v=20261230h');
-const { getActivityState } = await import('../assets/activity.js?v=20261230h');
+const { DEMO_DB_KEY, demoApi, runDemoTick } = await import('../assets/demo.js?v=20261230m');
+const { getActivityState } = await import('../assets/activity.js?v=20261230m');
 const { state } = await import('../assets/config.js?v=20261227p');
-const { saveStateCache, loadStateCache } = await import('../assets/sync.js?v=20261230h');
+const { saveStateCache, loadStateCache } = await import('../assets/sync.js?v=20261230m');
 const code = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 
 function fixture() {
@@ -160,10 +160,13 @@ test('class tabs retain scroll on redraw and admin add stays outside the tab lis
   assert.equal(tabList, null);
   assert.match(addHost.innerHTML, /class="class-add"/);
 
-  assert.match(html, /class="admin-header-wrap"[\s\S]*?id="siteHeader"[\s\S]*?id="classAddHost"[\s\S]*?id="classNav"/);
-  assert.match(css, /\.admin-header-wrap\s*\{[^}]*position:\s*relative;[^}]*z-index:/);
-  assert.match(css, /\.class-add\s*\{[^}]*position:\s*absolute;[^}]*z-index:/);
-  assert.match(css, /\.admin-page #classNav\s*\{[^}]*padding-right:/);
+  assert.match(html, /class="admin-class-nav">\s*<div id="classNav"><\/div>\s*<div id="classAddHost"><\/div>/);
+  assert.match(css, /\.admin-class-nav\s*\{[^}]*display:\s*flex;/);
+  assert.match(css, /\.admin-class-nav\s*\{[^}]*margin:\s*4px auto 0;/);
+  assert.match(css, /\.admin-class-nav #classNav\s*\{[^}]*min-width:\s*0;/);
+  assert.match(css, /#classAddHost\s*\{\s*flex:\s*none;/);
+  assert.match(css, /#classAddHost\s*\{[^}]*margin-right:\s*calc\(16px \+ var\(--border-w\)\);/);
+  assert.match(css, /\.class-add\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*2;/);
 });
 
 test('Demo class names are trimmed, case-sensitive, unique, and activity class is required', async () => {
