@@ -11,7 +11,7 @@ globalThis.localStorage = {
 };
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
-const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230g');
+const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230h');
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');

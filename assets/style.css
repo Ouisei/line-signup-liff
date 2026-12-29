@@ -87,6 +87,13 @@ html[lang="ja"] body{ font-feature-settings:"palt" 1; }
   margin:max(20px, env(safe-area-inset-top, 0px)) auto 0;
   padding:0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
 }
+.admin-header-wrap{
+  position:relative;
+  z-index:2;
+  width:100%;
+  max-width:440px;
+  margin:0 auto;
+}
 main.wrap{
   width:100%;
   max-width:440px;
@@ -99,6 +106,9 @@ main.wrap{
   max-width:440px;
   margin:14px auto 0;
   padding:0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+}
+.admin-page #classNav{
+  padding-right:calc(max(12px, env(safe-area-inset-right, 0px)) + 52px);
 }
 .class-tabs{
   display:flex;
@@ -132,9 +142,12 @@ main.wrap{
 }
 .class-tab[aria-selected="true"]{ background:var(--lime); }
 .class-add{
+  position:absolute;
+  z-index:2;
+  right:max(12px, env(safe-area-inset-right, 0px));
+  bottom:-28px;
   min-width:44px;
   min-height:44px;
-  margin-top:4px;
   border:var(--b);
   border-radius:12px;
   background:var(--cream);

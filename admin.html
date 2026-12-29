@@ -9,10 +9,13 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 管理员后台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261230g">
+<link rel="stylesheet" href="assets/style.css?v=20261230h">
 </head>
 <body class="admin-page">
-<header id="siteHeader"></header>
+<div class="admin-header-wrap">
+  <header id="siteHeader"></header>
+  <div id="classAddHost"></div>
+</div>
 <div id="classNav"></div>
 <main id="app" class="wrap">
   <div class="card" style="opacity:0.65;">
@@ -32,23 +35,23 @@ import {
   CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
   occupied, blacklistActive, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
-} from './assets/app.js?v=20261230g';
-import { withLoading, renderHeader, getCapacityBand } from './assets/ui.js?v=20261230g';
-import { normalizeLocationNumbering } from './assets/format.js?v=20261230g';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230g';
+} from './assets/app.js?v=20261230h';
+import { withLoading, renderHeader, getCapacityBand } from './assets/ui.js?v=20261230h';
+import { normalizeLocationNumbering } from './assets/format.js?v=20261230h';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230h';
 import {
   DEFAULT_MIN_CAPACITY, DEFAULT_CUTOFF_TIME, normalizeTimeStr,
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase,
   getCutoffResult, isFormedUnderMin, isMinimumEnabled
-} from './assets/activity.js?v=20261230g';
+} from './assets/activity.js?v=20261230h';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230g';
-import { sortParticipants, renderRosterCell } from './assets/roster.js?v=20261230g';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230h';
+import { sortParticipants, renderRosterCell } from './assets/roster.js?v=20261230h';
 import {
   isDemoEnabled, setDemoEnabled, resetDemoDb,
   getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime, formatDateTime
-} from './assets/demo.js?v=20261230g';
-import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId, closeClassDialog } from './assets/classes-ui.js?v=20261230g';
+} from './assets/demo.js?v=20261230h';
+import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId, closeClassDialog } from './assets/classes-ui.js?v=20261230h';
 
 const EXPANDED = new Set();
 const EDITING = new Set();

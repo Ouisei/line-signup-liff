@@ -1,11 +1,11 @@
 import { state } from './config.js?v=20261227p';
-import { escapeHtml } from './format.js?v=20261230g';
-import { api } from './api.js?v=20261230g';
-import { getActivityPhase } from './activity.js?v=20261230g';
-import { isDemoEnabled } from './demo.js?v=20261230g';
-import { applyServerState } from './sync.js?v=20261230g';
-import { t } from './i18n.js?v=20261230g';
-import { toast, updateHeaderCountdown } from './ui.js?v=20261230g';
+import { escapeHtml } from './format.js?v=20261230h';
+import { api } from './api.js?v=20261230h';
+import { getActivityPhase } from './activity.js?v=20261230h';
+import { isDemoEnabled } from './demo.js?v=20261230h';
+import { applyServerState } from './sync.js?v=20261230h';
+import { t } from './i18n.js?v=20261230h';
+import { toast, updateHeaderCountdown } from './ui.js?v=20261230h';
 
 let selectedClassId = '';
 let admin = false;
@@ -79,6 +79,7 @@ export function getSelectedClassId() {
 export function renderClassTabs() {
   const host = document.getElementById('classNav');
   if (!host) return;
+  const scrollLeft = host.querySelector('.class-tabs')?.scrollLeft || 0;
   const classes = sortedClasses();
   const previous = selectedClassId;
   if (!classes.some(item => item.classId === selectedClassId)) {
@@ -87,12 +88,19 @@ export function renderClassTabs() {
   state.currentClassId = selectedClassId;
   host.innerHTML = `${classes.length ? `<div class="class-tabs" role="tablist" aria-label="${escapeHtml(t('class.tabs'))}">
     ${classes.map(item => `<button type="button" class="class-tab" role="tab" data-class-id="${escapeHtml(item.classId)}" aria-selected="${item.classId === selectedClassId}" aria-controls="app" tabindex="${item.classId === selectedClassId ? '0' : '-1'}">${escapeHtml(item.name)}</button>`).join('')}
-  </div>` : ''}
-  ${admin ? `<button type="button" class="class-add" aria-label="${escapeHtml(t('class.add'))}">+</button>` : ''}`;
+  </div>` : ''}`;
+
+  if (admin) {
+    const addHost = document.getElementById('classAddHost');
+    addHost.innerHTML = `<button type="button" class="class-add" aria-label="${escapeHtml(t('class.add'))}">+</button>`;
+    addHost.querySelector('.class-add').addEventListener('click', () => openClassDialog(null));
+  }
 
   const tabList = host.querySelector('.class-tabs');
-  if (tabList) enableClassTabDrag(tabList);
-  host.querySelector('.class-add')?.addEventListener('click', () => openClassDialog(null));
+  if (tabList) {
+    tabList.scrollLeft = scrollLeft;
+    enableClassTabDrag(tabList);
+  }
   const tabs = [...host.querySelectorAll('[data-class-id]')];
   const select = async tab => {
     if (pending || tab.dataset.classId === selectedClassId) return;
@@ -210,6 +218,7 @@ function openClassDialog(item) {
     }
     pending = true;
     document.getElementById('classNav').inert = true;
+    document.getElementById('classAddHost').inert = true;
     form.querySelectorAll('button, input').forEach(element => { element.disabled = true; });
     setError('');
     try {
@@ -231,6 +240,7 @@ function openClassDialog(item) {
     } finally {
       pending = false;
       document.getElementById('classNav').inert = false;
+      document.getElementById('classAddHost').inert = false;
       if (dialog.isConnected) form.querySelectorAll('button, input').forEach(element => { element.disabled = false; });
     }
   };

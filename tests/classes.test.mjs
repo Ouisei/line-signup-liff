@@ -10,10 +10,10 @@ globalThis.localStorage = {
   removeItem: key => storage.delete(key)
 };
 
-const { DEMO_DB_KEY, demoApi, runDemoTick } = await import('../assets/demo.js?v=20261230g');
-const { getActivityState } = await import('../assets/activity.js?v=20261230g');
+const { DEMO_DB_KEY, demoApi, runDemoTick } = await import('../assets/demo.js?v=20261230h');
+const { getActivityState } = await import('../assets/activity.js?v=20261230h');
 const { state } = await import('../assets/config.js?v=20261227p');
-const { saveStateCache, loadStateCache } = await import('../assets/sync.js?v=20261230g');
+const { saveStateCache, loadStateCache } = await import('../assets/sync.js?v=20261230h');
 const code = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 
 function fixture() {
@@ -119,6 +119,51 @@ test('class tabs drag with a mouse without turning a drag into a click', async (
   assert.match(tabsStyle, /scrollbar-width:\s*none/);
   assert.match(css, /\.class-tabs::-webkit-scrollbar\s*\{\s*display:\s*none/);
   assert.match(css, /\.class-tab\s*\{[^}]*flex:\s*0 0 /);
+});
+
+test('class tabs retain scroll on redraw and admin add stays outside the tab list', () => {
+  const source = readFileSync(new URL('../assets/classes-ui.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  let tabList = null;
+  let addClick;
+  let dialogOpened = false;
+  const host = {
+    set innerHTML(value) { tabList = value.includes('class="class-tabs"') ? { scrollLeft: 0 } : null; },
+    querySelector(selector) { return selector === '.class-tabs' ? tabList : null; },
+    querySelectorAll() { return []; }
+  };
+  const addHost = {
+    innerHTML: '',
+    querySelector() { return { addEventListener(type, fn) { if (type === 'click') addClick = fn; } }; }
+  };
+  let classes = [{ classId: 'c1', name: 'Team' }];
+  const context = {
+    document: { getElementById: id => id === 'classNav' ? host : id === 'classAddHost' ? addHost : null },
+    state: { db: { classes } }, selectedClassId: '', admin: true, pending: false,
+    sortedClasses: () => classes, t: key => key, escapeHtml: value => value,
+    enableClassTabDrag() {}, updateHeaderCountdown() {}, openClassDialog() { dialogOpened = true; }
+  };
+  const render = vm.runInNewContext(
+    `${source.slice(source.indexOf('export function renderClassTabs()'), source.indexOf('export function closeClassDialog()')).replace('export function', 'function')}\nrenderClassTabs`,
+    context
+  );
+  render();
+  assert.match(addHost.innerHTML, /class="class-add"/);
+  addClick();
+  assert.equal(dialogOpened, true);
+  tabList.scrollLeft = 83;
+  render();
+  assert.equal(tabList.scrollLeft, 83);
+  classes = [];
+  render();
+  assert.equal(tabList, null);
+  assert.match(addHost.innerHTML, /class="class-add"/);
+
+  assert.match(html, /class="admin-header-wrap"[\s\S]*?id="siteHeader"[\s\S]*?id="classAddHost"[\s\S]*?id="classNav"/);
+  assert.match(css, /\.admin-header-wrap\s*\{[^}]*position:\s*relative;[^}]*z-index:/);
+  assert.match(css, /\.class-add\s*\{[^}]*position:\s*absolute;[^}]*z-index:/);
+  assert.match(css, /\.admin-page #classNav\s*\{[^}]*padding-right:/);
 });
 
 test('Demo class names are trimmed, case-sensitive, unique, and activity class is required', async () => {
