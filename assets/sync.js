@@ -1,13 +1,17 @@
 import { state } from './config.js?v=20261227p';
-import { loadState } from './api.js?v=20261229a';
+import { loadState } from './api.js?v=20261230a';
+import { isDemoEnabled } from './demo.js?v=20261230a';
 
-const STATE_CACHE_KEY = 'bot_state_cache_v1';
+function stateCacheKey() {
+  return `bot_state_cache_v2_${isDemoEnabled() ? 'demo' : encodeURIComponent(state.apiUrl || 'none')}`;
+}
 
 export function saveStateCache(snap) {
   if (!snap || !Array.isArray(snap.acts)) return;
   try {
-    localStorage.setItem(STATE_CACHE_KEY, JSON.stringify({
+    localStorage.setItem(stateCacheKey(), JSON.stringify({
       acts: snap.acts,
+      classes: Array.isArray(snap.classes) ? snap.classes : [],
       regs: Array.isArray(snap.regs) ? snap.regs : [],
       bl: Array.isArray(snap.bl) ? snap.bl : [],
       now: snap.now || ''
@@ -17,11 +21,12 @@ export function saveStateCache(snap) {
 
 export function loadStateCache() {
   try {
-    const raw = localStorage.getItem(STATE_CACHE_KEY);
+    const raw = localStorage.getItem(stateCacheKey());
     if (!raw) return null;
     const snap = JSON.parse(raw);
     if (!snap || !Array.isArray(snap.acts)) return null;
     state.db.acts = snap.acts;
+    state.db.classes = Array.isArray(snap.classes) ? snap.classes : [];
     state.db.regs = Array.isArray(snap.regs) ? snap.regs : [];
     state.db.bl = Array.isArray(snap.bl) ? snap.bl : [];
     if (snap.now) {
@@ -44,8 +49,10 @@ export function applyServerState(res) {
   if (!snap || !Array.isArray(snap.acts)) return false;
 
   state.db.acts = snap.acts;
+  state.db.classes = Array.isArray(snap.classes) ? snap.classes : [];
   state.db.regs = Array.isArray(snap.regs) ? snap.regs : [];
   state.db.bl = Array.isArray(snap.bl) ? snap.bl : [];
+  state.loadFailed = false;
 
   if (snap.now) {
     state.db.now = snap.now;

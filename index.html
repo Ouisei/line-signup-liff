@@ -9,10 +9,11 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261229l">
+<link rel="stylesheet" href="assets/style.css?v=20261230a">
 </head>
 <body>
 <header id="siteHeader"></header>
+<div id="classNav"></div>
 <main id="app" class="wrap">
   <div class="card" style="opacity:0.65;">
     <div class="sk" style="width:65%"></div>
@@ -64,20 +65,21 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, api, toast, initPage
-} from './assets/app.js?v=20261229a';
-import { withLoading, getCapacityBand } from './assets/ui.js?v=20261229a';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261229l';
+} from './assets/app.js?v=20261230a';
+import { withLoading, getCapacityBand } from './assets/ui.js?v=20261230a';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230a';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, getActivityState, isFormedUnderMin
-} from './assets/activity.js?v=20261228n';
+} from './assets/activity.js?v=20261230a';
 import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261229a';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230a';
 import { createEmergencyTransitions } from './assets/transitions.js?v=20261228n';
-import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261229a';
+import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261230a';
+import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId } from './assets/classes-ui.js?v=20261230a';
 
 let PAST_EXPANDED = false;
 let MY_STATUS_EXPANDED = false;
-const emergencyTransitions = createEmergencyTransitions();
+let emergencyTransitions = createEmergencyTransitions();
 let syncPendingToastShown = false;
 let pendingCancelActId = null;
 let lastCancelTrigger = null;
@@ -140,7 +142,7 @@ function updateCancelSheetText() {
   if (pendingCancelActId == null) return;
   const act = state.db.acts.find(a => a.id === pendingCancelActId);
   if (!act) return;
-  const late = isPastCutoff(act);
+  const late = isPastCutoff(act) && (!act.classId || getSelectedClass()?.blacklistEnabled);
   const title = formatCardTitleWithoutMinCap(act);
   document.getElementById('cancelSheetDesc').textContent = late
     ? t('user.cancelSheet.descLate', { title })
@@ -590,6 +592,12 @@ async function renderUser({ refresh = false } = {}) {
   const uid = state.currentUser;
   const app = document.getElementById('app');
   if (!app) return;
+  if (renderClassTabs()) resetUserClassUi();
+  const classId = getSelectedClassId();
+  if (!classId) {
+    app.innerHTML = `<p class="empty">${escapeHtml(t(state.loadFailed ? 'user.syncPending' : 'class.emptyUser'))}</p>`;
+    return;
+  }
 
   if (state.loadFailed) {
     if (!syncPendingToastShown) {
@@ -612,7 +620,7 @@ async function renderUser({ refresh = false } = {}) {
   const upcoming = [];
   const past = [];
 
-  state.db.acts.forEach(act => {
+  state.db.acts.filter(act => act.classId === classId).forEach(act => {
     const phase = getActivityPhase(act);
     if (phase === 'ENDED' || phase === 'ABORTED') past.push({ act, phase });
     else upcoming.push({ act, phase });
@@ -676,6 +684,23 @@ async function renderUser({ refresh = false } = {}) {
 
   if (activeRosterActId != null) openRosterSheet(activeRosterActId);
 }
+
+function resetUserClassUi() {
+  PAST_EXPANDED = false;
+  MY_STATUS_EXPANDED = false;
+  emergencyTransitions = createEmergencyTransitions();
+  closeCancelSheet();
+  closeRosterSheet();
+  closeDetailSheet();
+}
+
+initClassTabs({
+  admin: false,
+  onChange: async () => {
+    resetUserClassUi();
+    await renderUser();
+  }
+});
 
 document.getElementById('cancelSheetDismiss').addEventListener('click', closeCancelSheet);
 document.getElementById('cancelSheet').addEventListener('click', e => {

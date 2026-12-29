@@ -11,6 +11,7 @@
 - 只有管理员手动中止才进入 `ABORTED`
 - 18:30 取消/变更截止与人数判定时间相互独立
 - 中文、日文、英文三语界面与文案
+- 类别标签隔离活动与个人状态；类的最小人数和黑名单开关由 GAS 共享
 - 用户页状态汇总仅统计未结束、未中止活动中的已确认和候补报名；预留与待确认不计入
 - 用户页状态汇总可展开查看各场次报名状态；活动卡片以印章区分本人报名状态
 - 顶部篮球按钮在用户页和管理员页之间切换；管理员验证规则不变
@@ -74,12 +75,15 @@ Demo 开启后，前端会使用 `assets/demo.js` 的本地模拟 API。
 | `SHEET_ID` | 是 | Google Sheets 的 Spreadsheet ID |
 | `LINE_TOKEN` | 否 | LINE Messaging API Channel Access Token |
 | `ADMIN_IDS` | 否 | 可使用 LINE 管理功能的用户 ID，逗号分隔 |
+| `CLASS_ADMIN_PASSWORD` | 类别管理必填 | 服务端验证类别写入的独立强密码 |
 
-4. 在 Apps Script 中执行一次 `initSheets('RESET_ALL_SHEETS')` 初始化工作表。
+4. 在 Apps Script 项目中启用高级 Google Sheets 服务，并在关联的 Google Cloud 项目中启用 Google Sheets API。类别变更及其黑名单重排使用 Sheets API 单次批量写入和脚本锁。
 
-> `initSheets` 仅在目标工作表没有现有数据时执行。它会创建 `Activities`、`Registrations`、`Blacklist` 和 `Seq` 四张表。
+5. 在 Apps Script 中执行一次 `initSheets('RESET_ALL_SHEETS')` 初始化工作表。
 
-5. 部署为“网页应用”：
+> `initSheets` 仅在目标工作表没有现有数据时执行。它会创建 `Activities`、`Registrations`、`Blacklist`、`Seq`、`Classes` 和 `ClassAudit` 表。已有部署不要重新初始化；首次使用时会添加活动的 `classId` 列，并在首次写入类别时创建类别和审计表。
+
+6. 部署为“网页应用”：
    - 执行身份：本人
    - 访问权限：任何人
    - 复制执行地址，格式类似 `https://script.google.com/macros/s/XXXX/exec`
@@ -111,6 +115,18 @@ LIFF_ID: '2013327202-nWirKp67'
 管理员后台的前端密码由 `assets/config.js` 的 `ADMIN_PASSWORD` 控制，默认是 `admin`。
 
 > 生产环境必须修改该值，并将管理员权限设计为服务端校验。当前前端密码仅用于页面交互保护，不是安全认证。
+
+类别的创建、修改和删除另由 GAS 服务端校验脚本属性 `CLASS_ADMIN_PASSWORD`。请在 Apps Script 的“项目设置 → 脚本属性”中设置独立的强密码；管理弹窗每次写入时输入该密码，不保存在前端代码或浏览器存储中。真实模式要求 HTTPS。现有其他管理接口的鉴权方式不因这一功能而改变。
+
+## 类别与旧活动
+
+- 初始没有类别，管理员可在顶部的 `+` 按钮创建；管理设置入口仍可用于配置 API 和 Demo。
+- 类别名最多 30 字，去除首尾空白后严格区分大小写和全半角；活动创建后不能更换所属类别。
+- LINE 聊天命令及参数仅支持日语；未识别的命令会返回日语帮助。聊天不再支持创建活动，请使用管理页面或报名 Bot 创建。
+- 存量活动不会自动分配类别，也不会出现在新标签下。请在部署新版前使用旧版管理页手动删除不需要的旧活动。
+- 类别存在未结束活动时不能删除；历史活动不会因删除类别而删除。
+- 最小人数关闭时不进行成团判定。黑名单关闭时不因该类的晚取消新增黑名单，也不执行黑名单重排；开启后仅在有非黑名单候补时替换黑名单正选，并记录审计，不发送 LINE 通知。
+- Demo 数据和状态缓存与真实 GAS 模式隔离。
 
 ## 人数判定状态机
 

@@ -1,7 +1,7 @@
 import { CONFIG, state } from './config.js?v=20261227p';
 import { getActivityDatePart, parse } from './format.js?v=20261227p';
-import { getActivityState } from './activity.js?v=20261228n';
-import { t, localizePresetNote } from './i18n.js?v=20261229a';
+import { getActivityState, isMinimumEnabled } from './activity.js?v=20261230a';
+import { t, localizePresetNote } from './i18n.js?v=20261230a';
 
 export const DEMO_ENABLED_KEY = 'signup_bot_demo_enabled_v1';
 export const DEMO_DB_KEY = 'signup_bot_demo_db_v2';
@@ -16,9 +16,20 @@ export function formatDateTime(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+function normalizeDemoEnd(startRaw, endRaw) {
+  if (!endRaw) return '';
+  const start = parse(startRaw);
+  const end = parse(endRaw);
+  if (!isNaN(start) && !isNaN(end) && end <= start && String(startRaw).slice(0, 10) === String(endRaw).slice(0, 10)) {
+    return formatDateTime(new Date(end.getTime() + 86400000));
+  }
+  return endRaw;
+}
+
 export function createEmptyDb() {
   return {
     now: formatDateTime(),
+    classes: [],
     acts: [],
     regs: [],
     bl: []
@@ -61,6 +72,7 @@ function getDemoCutoffDate(act) {
 
 function judgeDemoActivityCutoff(db, act, now, nowStr) {
   if (!act) return false;
+  if (!isMinimumEnabled(act, db.classes || [])) return false;
   const cur = String(act.cutoffResult || '').trim().toUpperCase();
   if (cur === 'FORMED' || cur === 'ABORTED') return false;
   const cutoffDate = getDemoCutoffDate(act);
@@ -119,6 +131,40 @@ function promoteWaitlist(db, act, nowStr) {
   reindexWaitlist(db, act.id);
 }
 
+function demoBlacklistEnabled(db, act) {
+  if (!act.classId) return true;
+  return Boolean(db.classes.find(cls => cls.classId === act.classId)?.blacklistEnabled);
+}
+
+function demoBlacklisted(db, uid) {
+  return db.bl.some(entry => entry.userId === uid && parse(db.now) < parse(entry.until));
+}
+
+function reorderDemoBlacklist(db, classId = '') {
+  let changed = false;
+  for (const act of db.acts) {
+    if (!act.classId || (classId && act.classId !== classId) || !demoBlacklistEnabled(db, act)) continue;
+    const phase = getActivityState(act, { now: parse(db.now), registrations: db.regs, classes: db.classes }).phase;
+    if (phase === 'ENDED' || phase === 'ABORTED') continue;
+    const blocked = db.regs.filter(r => r.activityId === act.id && r.status === 'CONFIRMED' && demoBlacklisted(db, r.userId));
+    for (const reg of blocked) {
+      const replacement = db.regs.filter(r => r.activityId === act.id && r.status === 'WAITLIST' && !demoBlacklisted(db, r.userId))
+        .sort((a, b) => (Number(a.queueSeq) || 0) - (Number(b.queueSeq) || 0))[0];
+      if (!replacement) break;
+      reg.status = 'WAITLIST';
+      reg.queueSeq = nextWaitlistSeq(db, act.id);
+      replacement.status = 'CONFIRMED';
+      replacement.queueSeq = null;
+      replacement.createdAt = db.now;
+      if (!Array.isArray(db.classAudit)) db.classAudit = [];
+      db.classAudit.push({ time: db.now, classId: act.classId, action: 'blacklist_reorder', activityId: act.id, userId: reg.userId, replacementId: replacement.userId });
+      reindexWaitlist(db, act.id);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 /**
  * 1. 对尚未判定的活动在过 cutoffTime 后执行一次性判定并落库；未达最低人数仍进入补位；
  * 2. 过 18:30 截止时间后，将 PENDING_CONTACT 降级到候补队尾；
@@ -169,10 +215,11 @@ export function runDemoTick(db) {
       if (beforeSeated !== afterSeated) changed = true;
     }
   }
+  if (reorderDemoBlacklist(db)) changed = true;
   return changed;
 }
 
-export function loadDemoDb() {
+export function loadDemoDb({ tick = true } = {}) {
   let db = null;
   try {
     const raw = localStorage.getItem(DEMO_DB_KEY);
@@ -187,9 +234,10 @@ export function loadDemoDb() {
 
   if (!Array.isArray(db.regs)) db.regs = [];
   if (!Array.isArray(db.bl)) db.bl = [];
+  if (!Array.isArray(db.classes)) db.classes = [];
   if (!db.now) db.now = formatDateTime();
 
-  if (runDemoTick(db)) {
+  if (tick && runDemoTick(db)) {
     saveDemoDb(db);
   }
   return db;
@@ -296,12 +344,48 @@ export function advanceDemoTime({ addMinutes = 0, addHours = 0, addDays = 0, exa
 }
 
 export async function demoApi(action, payload = {}) {
-  const db = loadDemoDb();
+  const isClassWrite = ['createClass', 'updateClass', 'deleteClass'].includes(action);
+  const db = loadDemoDb({ tick: !isClassWrite });
   if (!db.now) db.now = formatDateTime();
 
   if (action === 'state') {
     state.db = clone(db);
     return { ok: true, data: clone(db) };
+  }
+
+  if (isClassWrite) {
+    const fail = code => ({ ok: false, code, msg: t(`class.error.${code}`) });
+    const current = action === 'createClass' ? null : db.classes.find(cls => cls.classId === payload.classId);
+    if (action !== 'createClass' && (!current || current.updatedAt !== payload.expectedUpdatedAt)) return fail('CLASS_CONFLICT');
+    if (action === 'deleteClass') {
+      const active = db.acts.some(act => {
+        if (act.classId !== current.classId) return false;
+        const phase = getActivityState(act, { now: parse(db.now), registrations: db.regs, classes: db.classes }).phase;
+        return phase !== 'ENDED' && phase !== 'ABORTED';
+      });
+      if (active) return fail('CLASS_ACTIVE');
+      db.classes = db.classes.filter(cls => cls.classId !== current.classId);
+      if (!Array.isArray(db.classAudit)) db.classAudit = [];
+      db.classAudit.push({ time: db.now, classId: current.classId, action: 'delete' });
+      saveDemoDb(db);
+      return { ok: true, data: { state: clone(db) } };
+    }
+    const name = typeof payload.name === 'string' ? payload.name.trim() : '';
+    if (!name || Array.from(name).length > 30) return fail('CLASS_NAME_INVALID');
+    if (typeof payload.minHeadcountEnabled !== 'boolean' || typeof payload.blacklistEnabled !== 'boolean') return fail('CLASS_INVALID');
+    if (db.classes.some(cls => cls.name === name && (!current || cls.classId !== current.classId))) return fail('CLASS_DUPLICATE');
+    const previousTime = Date.parse(current?.updatedAt || '');
+    const cls = current || { classId: crypto.randomUUID(), sortOrder: db.classes.reduce((max, item) => Math.max(max, item.sortOrder), 0) + 1 };
+    cls.name = name;
+    cls.minHeadcountEnabled = payload.minHeadcountEnabled;
+    cls.blacklistEnabled = payload.blacklistEnabled;
+    cls.updatedAt = new Date(Math.max(Date.now(), Number.isNaN(previousTime) ? 0 : previousTime + 1)).toISOString();
+    if (!current) db.classes.push(cls);
+    if (!Array.isArray(db.classAudit)) db.classAudit = [];
+    db.classAudit.push({ time: db.now, classId: cls.classId, action: current ? 'update' : 'create' });
+    if (cls.blacklistEnabled) reorderDemoBlacklist(db, cls.classId);
+    saveDemoDb(db);
+    return { ok: true, data: { classId: cls.classId, state: clone(db) } };
   }
 
   if (action === 'signup') {
@@ -310,14 +394,14 @@ export async function demoApi(action, payload = {}) {
     if (!act) return { ok: false, msg: t('demo.notFound') };
     const now = parse(db.now);
     if (isNaN(now)) return { ok: false, msg: t('demo.nowInvalid') };
-    const status = getActivityState(act, { now, registrations: db.regs, userId: uid });
+    const status = getActivityState(act, { now, registrations: db.regs, classes: db.classes, userId: uid });
     if (status.phase === 'ABORTED') return { ok: false, msg: t('demo.aborted') };
     if (status.phase === 'ENDED') return { ok: false, msg: t('demo.ended') };
     if (status.deadlinePassed) {
       return { ok: false, msg: t('demo.closed') };
     }
     if (status.registered) return { ok: false, msg: t('demo.duplicate') };
-    const registrationStatus = status.joinsWaitlist
+    let registrationStatus = status.joinsWaitlist
       ? 'WAITLIST' : (kind === 'UNREACHABLE' ? 'PENDING_CONTACT' : 'CONFIRMED');
 
     db.regs = db.regs.filter(r => !(r.activityId === actId && r.userId === uid));
@@ -330,6 +414,8 @@ export async function demoApi(action, payload = {}) {
       createdAt: db.now
     });
     reindexWaitlist(db, actId);
+    reorderDemoBlacklist(db);
+    registrationStatus = db.regs.find(r => r.activityId === actId && r.userId === uid).status;
     saveDemoDb(db);
     return { ok: true, msg: t('demo.joined', { status: t(`status.short.${registrationStatus}`) }), data: { status: registrationStatus, state: clone(db) } };
   }
@@ -339,13 +425,14 @@ export async function demoApi(action, payload = {}) {
     if (!act) return { ok: false, msg: t('demo.notFound') };
     const now = parse(db.now);
     if (isNaN(now)) return { ok: false, msg: t('demo.nowInvalid') };
-    const activityState = getActivityState(act, { now, registrations: db.regs });
+    const activityState = getActivityState(act, { now, registrations: db.regs, classes: db.classes });
     if (activityState.phase === 'ABORTED') return { ok: false, msg: t('demo.aborted') };
     if (activityState.phase === 'ENDED') return { ok: false, msg: t('demo.ended') };
     if (activityState.deadlinePassed) return { ok: false, msg: t('demo.closed') };
     const reg = db.regs.find(r => r.activityId === payload.actId && r.userId === payload.uid);
     if (!reg || reg.status !== 'PENDING_CONTACT') return { ok: false, msg: t('demo.noPending') };
     reg.status = 'CONFIRMED';
+    reorderDemoBlacklist(db);
     saveDemoDb(db);
     return { ok: true, msg: t('demo.confirmed'), data: { state: clone(db) } };
   }
@@ -353,28 +440,43 @@ export async function demoApi(action, payload = {}) {
   if (action === 'cancel') {
     const act = db.acts.find(a => a.id === payload.actId);
     const reg = db.regs.find(r => r.activityId === payload.actId && r.userId === payload.uid);
+    const deadline = act ? getDeadlineDate(act) : null;
+    const late = act && reg && CONFIG.SEATED.includes(reg.status) && demoBlacklistEnabled(db, act)
+      && deadline && parse(db.now) > deadline;
     if (reg) {
       reg.status = 'CANCELLED';
       reg.queueSeq = null;
     }
+    if (late) {
+      const until = formatDateTime(new Date(parse(db.now).getTime() + 7 * 24 * 3600000));
+      const entry = db.bl.find(item => item.userId === payload.uid);
+      if (entry) entry.until = until;
+      else db.bl.push({ userId: payload.uid, until });
+    }
     if (act && act.cutoffResult !== 'ABORTED') promoteWaitlist(db, act, db.now);
+    reorderDemoBlacklist(db);
     saveDemoDb(db);
     return { ok: true, msg: t('demo.cancelled'), data: { state: clone(db) } };
   }
 
   if (action === 'createActivity') {
+    const cls = db.classes.find(item => item.classId === payload.classId);
+    if (!cls) return { ok: false, code: 'CLASS_CONFLICT', msg: t('class.error.CLASS_CONFLICT') };
     const nextId = db.acts.reduce((m, a) => Math.max(m, a.id), 0) + 1;
     const datePart = String(payload.start || '').slice(0, 10);
     db.acts.unshift({
       id: nextId,
+      classId: cls.classId,
       title: payload.title,
       location: payload.location,
       start: payload.start,
       startTime: payload.start,
-      endTime: payload.end || '',
+      endTime: normalizeDemoEnd(payload.start, payload.end),
       deadline: /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? `${datePart} 18:30:00` : '',
       cutoffTime: payload.cutoffTime || '15:30',
-      minCapacity: payload.minCapacity !== undefined && payload.minCapacity !== '' ? Number(payload.minCapacity) : 10,
+      minCapacity: cls.minHeadcountEnabled
+        ? (payload.minCapacity !== undefined && payload.minCapacity !== '' ? Number(payload.minCapacity) : 10)
+        : Math.min(payload.minCapacity !== undefined && payload.minCapacity !== '' ? Number(payload.minCapacity) : 10, Number(payload.capacity) || 10),
       capacity: Number(payload.capacity) || 10,
       note: payload.note || '',
       cutoffResult: '',
@@ -392,7 +494,7 @@ export async function demoApi(action, payload = {}) {
     act.location = payload.location ?? act.location;
     act.start = payload.start ?? act.start;
     act.startTime = payload.start ?? act.startTime;
-    if (payload.end !== undefined) act.endTime = payload.end;
+    if (payload.end !== undefined) act.endTime = normalizeDemoEnd(act.startTime, payload.end);
     if (payload.minCapacity !== undefined && payload.minCapacity !== '') {
       act.minCapacity = Number(payload.minCapacity);
     }

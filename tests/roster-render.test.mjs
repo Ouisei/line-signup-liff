@@ -15,6 +15,7 @@ const { escapeHtml, getActivityDatePart } = await import('../assets/format.js?v=
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
+const { isMinimumEnabled } = await import('../assets/activity.js?v=20261228n');
 
 test('live summary indicators have an ink outline and respect reduced motion', () => {
   const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
@@ -137,7 +138,7 @@ test('admin capacity bands use the user-view thresholds', () => {
   let count = 0;
   let title = 'Test';
   const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
-    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand,
+    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand, isMinimumEnabled,
     getActivityNote: () => '', localizePresetNote,
     getActivityDatePart: () => '2027-01-15', getActivityCutoffDate: () => ({}),
     isFormedUnderMin: () => false, occupied: () => count,
@@ -160,7 +161,7 @@ test('admin actions keep their order and danger states across activity phases', 
   const first = admin.indexOf('function renderAdminActivityCard(');
   const last = admin.indexOf('\nasync function renderAdmin()', first);
   const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
-    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand,
+    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand, isMinimumEnabled,
     getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
     getActivityCutoffDate: () => ({}), isFormedUnderMin: () => false, occupied: () => 0,
     getActivityMinCapacity: () => 0, getCutoffResult: () => '', formatDisplayTitle: () => 'Test',
@@ -202,7 +203,8 @@ test('admin view/manage starts closed and shows the roster directly when opened'
   localStorage.setItem(LANG_KEY, 'ja');
   const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
     EXPANDED: expanded, EDITING: new Set(),
-    t, escapeHtml, state, CONFIG, getCapacityBand, sortParticipants, renderRosterCell,
+    t, escapeHtml, state, CONFIG, getCapacityBand, sortParticipants, renderRosterCell, isMinimumEnabled,
+    getSelectedClass: () => ({ blacklistEnabled: true }),
     getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
     getActivityCutoffDate: () => ({}), isFormedUnderMin: () => false, occupied: () => 1,
     getActivityMinCapacity: () => 0, getCutoffResult: () => '', formatDisplayTitle: () => 'Test',
@@ -254,7 +256,7 @@ test('admin live status badges reuse the user summary styles without changing ot
   let emergency = false;
   localStorage.setItem(LANG_KEY, 'ja');
   const render = vm.runInNewContext(`${admin.slice(first, last)}\nrenderAdminActivityCard`, {
-    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand,
+    EXPANDED: new Set(), EDITING: new Set(), t, escapeHtml, state, CONFIG, getCapacityBand, isMinimumEnabled,
     getActivityNote: () => '', localizePresetNote, getActivityDatePart: () => '2027-01-15',
     getActivityCutoffDate: () => ({}), isFormedUnderMin: () => emergency, occupied: () => 2,
     getActivityMinCapacity: () => 10, getCutoffResult: () => '', formatDisplayTitle: () => 'Test',

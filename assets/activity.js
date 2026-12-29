@@ -55,7 +55,12 @@ export function getCutoffResult(act) {
   return '';
 }
 
-export function getActivityState(act, { now = nowDate(), registrations = state.db?.regs || [], userId = null } = {}) {
+export function isMinimumEnabled(act, classes = state.db?.classes || []) {
+  if (!act?.classId) return true;
+  return Boolean(classes.find(item => item.classId === act.classId)?.minHeadcountEnabled);
+}
+
+export function getActivityState(act, { now = nowDate(), registrations = state.db?.regs || [], classes = state.db?.classes || [], userId = null } = {}) {
   const rows = registrations.filter(r => r.activityId === act.id);
   const current = rows.filter(r => CONFIG.SEATED.includes(r.status)).length;
   const waiting = rows.filter(r => r.status === 'WAITLIST').length;
@@ -65,7 +70,7 @@ export function getActivityState(act, { now = nowDate(), registrations = state.d
   const datePart = getActivityDatePart(act);
   const deadline = /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? parse(`${datePart} 18:30:00`) : new Date(NaN);
   const deadlinePassed = !isNaN(deadline) && now >= deadline;
-  const emergency = !isNaN(checkDate) && now >= checkDate && current < getActivityMinCapacity(act);
+  const emergency = isMinimumEnabled(act, classes) && !isNaN(checkDate) && now >= checkDate && current < getActivityMinCapacity(act);
   const phase = getCutoffResult(act) === 'ABORTED' ? 'ABORTED'
     : !isNaN(end) && now >= end ? 'ENDED'
       : emergency ? 'EMERGENCY' : 'OPEN';

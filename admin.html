@@ -9,10 +9,11 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 管理员后台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261229l">
+<link rel="stylesheet" href="assets/style.css?v=20261230a">
 </head>
 <body class="admin-page">
 <header id="siteHeader"></header>
+<div id="classNav"></div>
 <main id="app" class="wrap">
   <div class="card" style="opacity:0.65;">
     <div class="sk" style="width:45%"></div>
@@ -31,21 +32,22 @@ import {
   CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
   occupied, blacklistActive, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
-} from './assets/app.js?v=20261229a';
-import { withLoading, renderHeader, getCapacityBand } from './assets/ui.js?v=20261229a';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261229a';
+} from './assets/app.js?v=20261230a';
+import { withLoading, renderHeader, getCapacityBand } from './assets/ui.js?v=20261230a';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230a';
 import {
   DEFAULT_MIN_CAPACITY, DEFAULT_CUTOFF_TIME, normalizeTimeStr,
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase,
-  getCutoffResult, isFormedUnderMin
-} from './assets/activity.js?v=20261228n';
+  getCutoffResult, isFormedUnderMin, isMinimumEnabled
+} from './assets/activity.js?v=20261230a';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261229a';
-import { sortParticipants, renderRosterCell } from './assets/roster.js?v=20261229a';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230a';
+import { sortParticipants, renderRosterCell } from './assets/roster.js?v=20261230a';
 import {
   isDemoEnabled, setDemoEnabled, resetDemoDb,
   getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime, formatDateTime
-} from './assets/demo.js?v=20261229a';
+} from './assets/demo.js?v=20261230a';
+import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId, closeClassDialog } from './assets/classes-ui.js?v=20261230a';
 
 const EXPANDED = new Set();
 const EDITING = new Set();
@@ -70,6 +72,14 @@ function todayLocalStr() {
   return `${y}-${m}-${day}`;
 }
 
+function endDateForRange(date, startTime, endTime) {
+  if (endTime > startTime) return date;
+  const start = parse(`${date} 00:00:00`);
+  if (isNaN(start)) return date;
+  const next = new Date(start.getTime() + 86400000);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+}
+
 function startServerClock(demoOn) {
   if (serverClockTimer) clearInterval(serverClockTimer);
   serverClockTimer = null;
@@ -82,7 +92,8 @@ function startServerClock(demoOn) {
   serverClockTimer = setInterval(tick, 1000);
 }
 
-let FORM_DRAFT = {
+function newFormDraft() {
+  return {
   location: '',
   capMin: String(DEFAULT_MIN_CAPACITY),
   capMax: '',
@@ -92,7 +103,9 @@ let FORM_DRAFT = {
   cutoffTime: DEFAULT_CUTOFF_TIME,
   specialDay: '',
   note: presetNote('')
-};
+  };
+}
+let FORM_DRAFT = newFormDraft();
 let noteIsPreset = true;
 
 async function runLocked(btn, fn, loadingText = null) {
@@ -172,7 +185,7 @@ function openCreatePreviewSheet(draft) {
       <div><b>${escapeHtml(t('admin.preview.location'))}</b>${escapeHtml(draft.location)}</div>
       <div><b>${escapeHtml(t('admin.preview.time'))}</b>${escapeHtml(draft.start)} 〜 ${escapeHtml(draft.end)}${isCrossDay ? ` <span class="pill pill-warn" style="margin-left:4px;">${escapeHtml(t('admin.preview.crossDay'))}</span>` : ''}</div>
       <div><b>${escapeHtml(t('admin.preview.capacity'))}</b>${escapeHtml(t('admin.preview.capacityVal', { count: draft.capacity }))}</div>
-      <div><b>${escapeHtml(t('admin.preview.cutoff'))}</b>${escapeHtml(t('admin.preview.cutoffVal', { date: draft.date, time: draft.cutoffTime, min: draft.minCapacity }))}</div>
+      ${draft.minimumEnabled ? `<div><b>${escapeHtml(t('admin.preview.cutoff'))}</b>${escapeHtml(t('admin.preview.cutoffVal', { date: draft.date, time: draft.cutoffTime, min: draft.minCapacity }))}</div>` : ''}
       <div><b>${escapeHtml(t('admin.preview.cancelDeadline'))}</b>${escapeHtml(draft.date)} 18:30</div>
       ${draft.note ? `<div style="margin-top:6px;"><b>${escapeHtml(t('admin.preview.note'))}</b>${escapeHtml(draft.note)}</div>` : ''}
     </div>
@@ -193,6 +206,7 @@ function openCreatePreviewSheet(draft) {
     const current = PENDING_CREATE_DRAFT;
     await runLocked(e.currentTarget, async () => {
       const r = await api('createActivity', {
+        classId: current.classId,
         title: current.title,
         location: current.location,
         start: current.start,
@@ -293,6 +307,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
   const isAborted = phase === 'ABORTED';
   const isLocked = isEnded || isAborted;
   const formedUnderMin = isFormedUnderMin(act);
+  const minimumOn = isMinimumEnabled(act);
   const occNow = occupied(act.id);
   const capacity = Number(act.capacity || 0);
   const capacityBand = getCapacityBand(occNow, capacity);
@@ -309,7 +324,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
       : phase === 'DEADLINE'
         ? `<span class="pill pill-deadline">${escapeHtml(t('phase.DEADLINE'))}</span>`
         : `<span class="summary-status${formedUnderMin ? ' is-emergency' : ''} is-live">${escapeHtml(t(formedUnderMin ? 'user.recruitingStatus' : 'phase.OPEN'))}</span>`;
-  const formedBadge = (!isEnded && !isAborted && !formedUnderMin && cutoffResult === 'FORMED')
+  const formedBadge = (minimumOn && !isEnded && !isAborted && !formedUnderMin && cutoffResult === 'FORMED')
     ? `<span class="pill pill-warn">${escapeHtml(t('phase.FORMED'))}</span>`
     : '';
   const underMinHint = formedUnderMin
@@ -387,7 +402,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         <div class="edit-pair-row">
           <div class="edit-field">
             <label for="edit_min_cap_${act.id}">${escapeHtml(t('admin.editMinCapLabel'))}</label>
-            <input id="edit_min_cap_${act.id}" type="number" min="0" value="${escapeHtml(String(minCap))}">
+            <input id="edit_min_cap_${act.id}" type="number" min="0" value="${escapeHtml(String(minCap))}" ${minimumOn ? '' : 'disabled'}>
           </div>
           <div class="edit-field">
             <label for="edit_cap_${act.id}">${escapeHtml(t('admin.editMaxCapLabel'))}</label>
@@ -396,7 +411,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         </div>
         <div class="edit-field">
           <label for="edit_cutoff_${act.id}">${escapeHtml(t('admin.field.cutoffEdit', { time: DEFAULT_CUTOFF_TIME }))}</label>
-          <input id="edit_cutoff_${act.id}" type="time" value="${escapeHtml(cutoffTime)}">
+          <input id="edit_cutoff_${act.id}" type="time" value="${escapeHtml(cutoffTime)}" ${minimumOn ? '' : 'disabled'}>
         </div>
         <div class="edit-field">
           <label for="edit_note_${act.id}">${escapeHtml(t('admin.field.note'))}</label>
@@ -418,7 +433,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
     } else {
       html += `<div class="roster-grid admin-participant-grid" role="region" tabindex="0" aria-label="${escapeHtml(t('roster.toggle', { count: regs.length }))}">`;
       regs.forEach(r => {
-        const inBL = blacklistActive(r.userId);
+        const inBL = getSelectedClass()?.blacklistEnabled && blacklistActive(r.userId);
         html += `<div class="admin-participant">
           ${renderRosterCell(act, r)}
           ${inBL ? `<span class="pill pill-danger" title="${escapeHtml(t('admin.blacklistBadge'))}">${escapeHtml(t('admin.blacklistBadge'))}</span>` : ''}
@@ -439,6 +454,9 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
 async function renderAdmin() {
   const app = document.getElementById('app');
   if (!app) return;
+  if (renderClassTabs()) resetAdminClassUi();
+  const selectedClass = getSelectedClass();
+  const classActs = state.db.acts.filter(act => act.classId === getSelectedClassId());
   const cache = readNotesCache();
   const demoOn = isDemoEnabled();
   const demoUsers = getGeneratedDemoUsers();
@@ -492,6 +510,7 @@ async function renderAdmin() {
     </div>
   </details>`;
 
+  if (selectedClass) {
   html += `<details id="createDetails" class="card create-box"${createFormOpen ? ' open' : ''}>
     <summary class="create-box-summary" aria-expanded="${createFormOpen}">
       <span class="create-box-title">${escapeHtml(t('admin.createHeading'))}</span>
@@ -505,7 +524,7 @@ async function renderAdmin() {
       <div class="edit-field">
         <label for="newCapMin">${escapeHtml(t('admin.field.capRange', { min: DEFAULT_MIN_CAPACITY }))}</label>
         <div class="range-pair-row">
-          <input id="newCapMin" type="number" min="0" placeholder="${escapeHtml(t('admin.field.capMinPlaceholder', { min: DEFAULT_MIN_CAPACITY }))}" value="${escapeHtml(FORM_DRAFT.capMin)}">
+          <input id="newCapMin" type="number" min="0" placeholder="${escapeHtml(t('admin.field.capMinPlaceholder', { min: DEFAULT_MIN_CAPACITY }))}" value="${escapeHtml(FORM_DRAFT.capMin)}" ${selectedClass.minHeadcountEnabled ? '' : 'disabled'}>
           <span class="range-sep">~</span>
           <input id="newCapMax" type="number" min="1" placeholder="${escapeHtml(t('admin.field.capMaxPlaceholder'))}" value="${escapeHtml(FORM_DRAFT.capMax)}">
           <span class="range-unit">${escapeHtml(t('admin.field.capUnit'))}</span>
@@ -525,7 +544,7 @@ async function renderAdmin() {
       </div>
       <div class="edit-field">
         <label for="newCutoff">${escapeHtml(t('admin.field.cutoff', { time: DEFAULT_CUTOFF_TIME }))}</label>
-        <input id="newCutoff" type="time" value="${escapeHtml(FORM_DRAFT.cutoffTime)}">
+        <input id="newCutoff" type="time" value="${escapeHtml(FORM_DRAFT.cutoffTime)}" ${selectedClass.minHeadcountEnabled ? '' : 'disabled'}>
       </div>
       <div class="edit-field">
         <label>${escapeHtml(t('admin.field.specialDay'))}</label>
@@ -552,12 +571,12 @@ async function renderAdmin() {
     </div>
   </details>`;
 
-  if (!state.db.acts.length) {
+  if (!classActs.length) {
     html += `<p class="empty">${escapeHtml(t('admin.emptyAll'))}</p>`;
   } else {
     const upcoming = [];
     const past = [];
-    state.db.acts.forEach(act => {
+    classActs.forEach(act => {
       const phase = getActivityPhase(act);
       if (phase === 'ENDED' || phase === 'ABORTED') past.push({ act, phase });
       else upcoming.push({ act, phase });
@@ -586,6 +605,7 @@ async function renderAdmin() {
     }
   }
 
+  if (selectedClass.blacklistEnabled) {
   html += `<h2>${escapeHtml(t('admin.blHeading'))}</h2>`;
   if (!state.db.bl.length) {
     html += `<p class="empty">${escapeHtml(t('admin.blEmpty'))}</p>`;
@@ -603,6 +623,10 @@ async function renderAdmin() {
       </div>`;
     });
     html += '</div></div>';
+  }
+  }
+  } else {
+    html += `<p class="empty">${escapeHtml(t('class.emptyAdmin'))}</p>`;
   }
 
   app.innerHTML = html;
@@ -626,6 +650,9 @@ async function renderAdmin() {
     await runLocked(e.currentTarget, async () => {
       const v = (document.getElementById('adminApiUrlInput')?.value || '').trim();
       if (!v) { toast(t('admin.apiUrlEmpty'), true); return; }
+      if (state.apiUrl !== v && !isDemoEnabled()) {
+        state.db = { classes: [], acts: [], regs: [], bl: [], now: '' };
+      }
       localStorage.setItem(CONFIG.API_KEY, v);
       state.apiUrl = v;
       toast(t('admin.apiSaved'));
@@ -639,6 +666,7 @@ async function renderAdmin() {
     await runLocked(e.currentTarget, async () => {
       setDemoEnabled(!isDemoEnabled());
       syncDemoTransport();
+      state.db = { classes: [], acts: [], regs: [], bl: [], now: '' };
       renderHeader('admin', { showUserBar: false });
       toast(isDemoEnabled() ? t('admin.demoEnabledToast') : t('admin.demoDisabledToast'));
       await loadState();
@@ -775,9 +803,9 @@ async function renderAdmin() {
     } else if (capacity <= 0) {
       errors.push([capMaxEl, t('admin.val.capMaxPositive')]);
     }
-    if (isNaN(minCapacity) || minCapacity < 0) {
+    if (selectedClass.minHeadcountEnabled && (isNaN(minCapacity) || minCapacity < 0)) {
       errors.push([capMinEl, t('admin.val.capMinNegative')]);
-    } else if (capacity > 0 && minCapacity > capacity) {
+    } else if (selectedClass.minHeadcountEnabled && capacity > 0 && minCapacity > capacity) {
       errors.push([capMinEl, t('admin.val.capMinGtMax')]);
       capMaxEl?.classList.add('is-invalid');
     }
@@ -796,11 +824,13 @@ async function renderAdmin() {
     }
 
     const start = `${dateStr} ${startTime}`;
-    const end = `${dateStr} ${endTime}`;
+    const end = `${endDateForRange(dateStr, startTime, endTime)} ${endTime}`;
     const title = formatOpenChatTitle(dateStr, startTime, endTime, loc, '', capMaxRaw);
     const displayTitle = formatCardTitleWithoutMinCap({ title });
 
     openCreatePreviewSheet({
+      classId: selectedClass.classId,
+      minimumEnabled: selectedClass.minHeadcountEnabled,
       title,
       displayTitle,
       location: loc,
@@ -809,7 +839,7 @@ async function renderAdmin() {
       endTime,
       start,
       end,
-      minCapacity,
+      minCapacity: selectedClass.minHeadcountEnabled ? minCapacity : Math.min(DEFAULT_MIN_CAPACITY, capacity),
       capacity,
       cutoffTime,
       note,
@@ -864,21 +894,16 @@ async function renderAdmin() {
       if (!loc || !startDate || !startTime) { toast(t('admin.val.editRequired'), true); return; }
       const capacity = Number(capRaw || 0);
       if (!capacity) { toast(t('admin.val.editCapInvalid'), true); return; }
-      const minCapacity = minCapRaw === '' ? DEFAULT_MIN_CAPACITY : Number(minCapRaw);
-      if (minCapacity > capacity) {
+      const minCapacity = isMinimumEnabled(originalAct)
+        ? (minCapRaw === '' ? DEFAULT_MIN_CAPACITY : Number(minCapRaw))
+        : Math.min(getActivityMinCapacity(originalAct), capacity);
+      if (isMinimumEnabled(originalAct) && minCapacity > capacity) {
         toast(t('admin.val.capMinGtMax'), true);
         return;
       }
 
       const start = `${startDate} ${startTime}`;
-      let endDate = startDate;
-      if (endTime <= startTime) {
-        const d = parse(`${startDate} 00:00:00`);
-        if (!isNaN(d)) {
-          const next = new Date(d.getTime() + 86400000);
-          endDate = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
-        }
-      }
+      const endDate = endDateForRange(startDate, startTime, endTime);
       const end = `${endDate} ${endTime}`;
 
       const rawTitle = formatOpenChatTitle(startDate, startTime, endTime, loc, '', String(capacity));
@@ -954,6 +979,26 @@ async function renderAdmin() {
     }, t('admin.loadingRemoveBl'));
   }));
 }
+
+function resetAdminClassUi() {
+  EXPANDED.clear();
+  EDITING.clear();
+  PAST_EXPANDED = false;
+  createFormOpen = false;
+  FORM_DRAFT = newFormDraft();
+  noteIsPreset = true;
+  closeCreatePreviewSheet();
+  closeDeleteConfirmSheet();
+  closeClassDialog();
+}
+
+initClassTabs({
+  admin: true,
+  onChange: async () => {
+    resetAdminClassUi();
+    await renderAdmin();
+  }
+});
 
 applyStaticTexts();
 document.addEventListener('bot:langchange', () => {
