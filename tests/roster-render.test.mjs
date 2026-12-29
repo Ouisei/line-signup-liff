@@ -11,7 +11,7 @@ globalThis.localStorage = {
 };
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
-const { escapeHtml } = await import('../assets/format.js?v=20261227p');
+const { escapeHtml, getActivityDatePart } = await import('../assets/format.js?v=20261227p');
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
@@ -27,6 +27,77 @@ test('live summary indicators have an ink outline and respect reduced motion', (
   assert.match(indicator, /border:\s*1\.5px\s+solid\s+var\(--ink\)\s*;/);
   assert.match(indicator, /animation:\s*status-pulse\b/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.summary-status\.is-live::before\s*\{\s*animation:\s*none\s*;/);
+});
+
+test('my status collapses by default and includes all active upcoming registration states', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const first = page.indexOf('function renderMyStatusBar(');
+  const last = page.indexOf('\nfunction openRosterSheet(', first);
+  assert.ok(first >= 0 && last > first);
+  const statusContext = { state, CONFIG, t, escapeHtml, getActivityDatePart, MY_STATUS_EXPANDED: false };
+  const { render, bind } = vm.runInNewContext(
+    `${page.slice(first, last)}\n({ render: renderMyStatusBar, bind: bindMyStatusToggle })`,
+    statusContext
+  );
+  const previous = state.db.regs;
+  state.db.regs = [
+    { activityId: 1, userId: 'me', status: 'CANCELLED' },
+    { activityId: 1, userId: 'me', status: 'CONFIRMED' },
+    { activityId: 2, userId: 'me', status: 'CONFIRMED' },
+    { activityId: 3, userId: 'me', status: 'WAITLIST' },
+    { activityId: 4, userId: 'me', status: 'RESERVED' },
+    { activityId: 5, userId: 'me', status: 'PENDING_CONTACT' },
+    { activityId: 6, userId: 'me', status: 'CANCELLED' },
+    { activityId: 7, userId: 'me', status: 'CONFIRMED' },
+    { activityId: 8, userId: 'me', status: 'WAITLIST' },
+    { activityId: 9, userId: 'other', status: 'CONFIRMED' }
+  ];
+  try {
+    const activities = Array.from({ length: 10 }, (_, i) => ({
+      act: { id: i + 1, startTime: `2027-01-${String(i + 1).padStart(2, '0')} 19:00` },
+      phase: i === 6 ? 'ENDED' : i === 7 ? 'ABORTED' : i === 1 ? 'DEADLINE' : 'OPEN'
+    }));
+    for (const [lang, text, empty, labels] of [
+      ['zh', '我的状态：已确认 2 · 候补 1', '我的状态：已确认 0 · 候补 0', ['已确认', '候补', '预留', '待确认']],
+      ['ja', '自分の状況：確定 2 · 候補 1', '自分の状況：確定 0 · 候補 0', ['確定', '候補', '予約枠', '確認待ち']],
+      ['en', 'My status: Confirmed 2 · Waitlist 1', 'My status: Confirmed 0 · Waitlist 0', ['Confirmed', 'WL', 'RESERVED', 'Pending']]
+    ]) {
+      localStorage.setItem(LANG_KEY, lang);
+      const html = render(activities, 'me');
+      assert.ok(html.includes(text));
+      assert.match(html, /<button id="myStatusToggle"[^>]*type="button" aria-expanded="false" aria-controls="myStatusDetails">/);
+      assert.match(html, /id="myStatusDetails"[^>]* hidden>/);
+      assert.equal((html.match(/class="my-status-entry-label"/g) || []).length, 5);
+      for (const label of labels) assert.ok(html.includes(`class="my-status-entry-label">${label}</span>`));
+      for (const day of ['01', '02', '03', '04', '05']) assert.ok(html.includes(`2027-01-${day}`));
+      for (const day of ['06', '07', '08', '09', '10']) assert.ok(!html.includes(`2027-01-${day}`));
+      const emptyHtml = render([], 'me');
+      assert.ok(emptyHtml.includes(empty));
+      assert.ok(emptyHtml.includes(t('user.myStatusEmpty')));
+    }
+    let click;
+    const button = {
+      addEventListener: (event, handler) => { if (event === 'click') click = handler; },
+      setAttribute: (name, value) => { button[name] = value; }
+    };
+    const details = { hidden: true };
+    bind({ querySelector: selector => selector === '#myStatusToggle' ? button : details });
+    click();
+    assert.equal(button['aria-expanded'], 'true');
+    assert.equal(details.hidden, false);
+    assert.match(render(activities, 'me'), /aria-expanded="true"/);
+    assert.doesNotMatch(render([], 'me'), /id="myStatusDetails"[^>]* hidden>/);
+    click();
+    assert.equal(button['aria-expanded'], 'false');
+    assert.equal(details.hidden, true);
+  } finally {
+    state.db.regs = previous;
+  }
+  assert.match(page, /renderMyStatusBar\(\[\], uid\)/);
+  assert.match(css, /\.my-status-toggle\s*\{[^}]*min-height:\s*44px;[^}]*flex-wrap:\s*nowrap;[^}]*white-space:\s*nowrap;/);
+  assert.match(css, /\.my-status-dot\s*\{[^}]*border:\s*1\.5px solid var\(--ink\);[^}]*animation:\s*status-pulse/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\*\s*\{[^}]*animation:\s*none\s*!important;/);
 });
 
 test('all supported languages share translation keys and interpolation parameters', () => {
@@ -240,6 +311,70 @@ function extract(start, end) {
 }
 
 const context = { CONFIG, state, t, escapeHtml, waitlistPosition, sortParticipants, renderRosterPanel };
+
+test('summary cards show localized stamps only for the current user’s active registration', () => {
+  const render = vm.runInNewContext(
+    `${extract('function renderActivitySummary(', '\nfunction renderActivityDetails(')}\nrenderActivitySummary`,
+    {
+      ...context, isEmergencyAct: () => true, isPastCutoff: () => false,
+      getActivityMinCapacity: () => 10, occupied: () => 2, formatCardTitleHtml: () => 'Long title'
+    }
+  );
+  const previousRegs = state.db.regs;
+  const previousUser = state.currentUser;
+  state.currentUser = 'me';
+  try {
+    for (const [lang, labels] of Object.entries({
+      ja: ['参加確定', '候補中', '確認待ち', '予約枠'],
+      zh: ['确定参加', '候补中', '待确认', '已预留'],
+      en: ['CONFIRMED', 'WAITLIST', 'PENDING', 'RESERVED']
+    })) {
+      localStorage.setItem(LANG_KEY, lang);
+      for (const [index, status] of ['CONFIRMED', 'WAITLIST', 'PENDING_CONTACT', 'RESERVED'].entries()) {
+        state.db.regs = [
+          { activityId: 1, userId: 'me', status: 'CANCELLED' },
+          { activityId: 1, userId: 'me', status }
+        ];
+        const html = render({ id: 1 }, 'OPEN');
+        assert.ok(html.includes(`data-stamp-status="${status}" aria-hidden="true">${labels[index]}</span>`));
+        assert.ok(html.includes(`aria-label="${escapeHtml(t('detail.open'))} · ${labels[index]}"`));
+        assert.ok(html.indexOf('summary-title') < html.indexOf('summary-stamp-area'));
+        assert.ok(html.indexOf('summary-stamp-area') < html.indexOf('summary-footer'));
+        assert.match(html, /emergency-sticker/);
+      }
+      state.db.regs = [
+        { activityId: 1, userId: 'me', status: 'CANCELLED' },
+        { activityId: 1, userId: 'other', status: 'CONFIRMED' }
+      ];
+      assert.doesNotMatch(render({ id: 1 }, 'OPEN'), /summary-stamp/);
+    }
+  } finally {
+    state.db.regs = previousRegs;
+    state.currentUser = previousUser;
+  }
+});
+
+test('stamp layout and colors distinguish the four registration states', () => {
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.summary-stamp-area\s*\{[^}]*position:\s*relative;[^}]*height:\s*50px;/);
+  assert.match(css, /\.summary-card \.summary-stamp\s*\{[^}]*position:\s*absolute;[^}]*rotate\([^)]*\)[^}]*border:\s*4px double currentColor;/);
+  assert.match(css, /\.summary-stamp\[data-stamp-status="PENDING_CONTACT"\]\s*\{[^}]*border-style:\s*dashed;/);
+  const colors = ['CONFIRMED', 'WAITLIST', 'PENDING_CONTACT', 'RESERVED'].map(status => {
+    const rule = css.match(new RegExp(`\\.summary-stamp\\[data-stamp-status="${status}"\\]\\s*\\{([^}]*)\\}`));
+    assert.ok(rule, `${status} stamp style must exist`);
+    return rule[1].match(/color:\s*([^;]+);/)?.[1];
+  });
+  assert.ok(colors.every(Boolean));
+  assert.equal(new Set(colors).size, 4);
+});
+
+test('entry points share the stylesheet cache version and user translations match it', () => {
+  const entries = ['index.html', 'admin.html', 'settings.html'].map(file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
+  const versions = entries.map(html => html.match(/assets\/style\.css\?v=([^"]+)/)?.[1]);
+  assert.ok(versions.every(Boolean));
+  assert.equal(new Set(versions).size, 1);
+  assert.equal(entries[0].match(/assets\/i18n\.js\?v=([^']+)/)?.[1], versions[0]);
+});
 
 const translations = {
   ja: {

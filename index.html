@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261229j">
+<link rel="stylesheet" href="assets/style.css?v=20261229l">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -66,7 +66,7 @@ import {
   statusBadge, quotaHtml, api, toast, initPage
 } from './assets/app.js?v=20261229a';
 import { withLoading, getCapacityBand } from './assets/ui.js?v=20261229a';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261229a';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261229l';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, getActivityState, isFormedUnderMin
 } from './assets/activity.js?v=20261228n';
@@ -76,6 +76,7 @@ import { createEmergencyTransitions } from './assets/transitions.js?v=20261228n'
 import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261229a';
 
 let PAST_EXPANDED = false;
+let MY_STATUS_EXPANDED = false;
 const emergencyTransitions = createEmergencyTransitions();
 let syncPendingToastShown = false;
 let pendingCancelActId = null;
@@ -168,38 +169,39 @@ function applyStaticTexts() {
 }
 
 function renderMyStatusBar(upcoming, uid) {
-  const mine = [];
+  let confirmed = 0;
+  let waitlist = 0;
+  const entries = [];
   upcoming.forEach(({ act, phase }) => {
-    if (phase === 'ENDED') return;
-    const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid);
-    if (!reg || !CONFIG.ACTIVE.includes(reg.status)) return;
-    const pos = reg.status === 'WAITLIST' ? waitlistPosition(act.id, reg.queueSeq, reg) : 0;
-    const labelMap = {
-      RESERVED: t('status.short.RESERVED'),
-      CONFIRMED: t('status.short.CONFIRMED'),
-      PENDING_CONTACT: t('status.short.PENDING_CONTACT'),
-      WAITLIST: pos ? t('status.short.WAITLIST_POS', { pos }) : t('status.short.WAITLIST')
-    };
-    const suffix = phase === 'ABORTED' ? t('user.abortedSuffix') : '';
-    mine.push({
-      actId: act.id,
-      status: reg.status,
-      text: `${getActivityDatePart(act)} ${labelMap[reg.status] || reg.status}${suffix}`
-    });
+    if (phase === 'ENDED' || phase === 'ABORTED') return;
+    const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === uid && CONFIG.ACTIVE.includes(r.status));
+    if (!reg) return;
+    if (reg.status === 'CONFIRMED') confirmed++;
+    else if (reg.status === 'WAITLIST') waitlist++;
+    entries.push(`<li><span>${escapeHtml(getActivityDatePart(act))}</span><span class="my-status-entry-label">${escapeHtml(t(`status.short.${reg.status}`))}</span></li>`);
   });
 
-  if (!mine.length) {
-    return `<div class="my-status-sticky my-status">
-      <span class="my-status-dot"></span>
-      <span>${escapeHtml(t('user.myStatusEmpty'))}</span>
-    </div>`;
-  }
-
-  return `<div class="my-status-sticky my-status">
-    <span class="my-status-dot"></span>
-    <span>${escapeHtml(t('user.myStatusLabel'))}</span>
-    ${mine.map(m => `<button type="button" class="chip is-me badge" data-status="${m.status}" data-jump-act="${m.actId}">${escapeHtml(m.text)}</button>`).join('')}
+  return `<div class="my-status-sticky">
+    <button id="myStatusToggle" class="my-status-toggle" type="button" aria-expanded="${MY_STATUS_EXPANDED}" aria-controls="myStatusDetails">
+      <span class="my-status-dot" aria-hidden="true"></span>
+      <span class="my-status-summary">${escapeHtml(t('user.myStatusSummary', { confirmed, waitlist }))}</span>
+      <span class="my-status-arrow" aria-hidden="true">▼</span>
+    </button>
+    <div id="myStatusDetails" class="my-status-details" role="region" aria-label="${escapeHtml(t('user.myStatusLabel'))}" tabindex="0"${MY_STATUS_EXPANDED ? '' : ' hidden'}>
+      ${entries.length ? `<ul>${entries.join('')}</ul>` : `<p>${escapeHtml(t('user.myStatusEmpty'))}</p>`}
+    </div>
   </div>`;
+}
+
+function bindMyStatusToggle(app) {
+  const button = app.querySelector('#myStatusToggle');
+  const details = app.querySelector('#myStatusDetails');
+  if (!button || !details) return;
+  button.addEventListener('click', () => {
+    MY_STATUS_EXPANDED = !MY_STATUS_EXPANDED;
+    button.setAttribute('aria-expanded', String(MY_STATUS_EXPANDED));
+    details.hidden = !MY_STATUS_EXPANDED;
+  });
 }
 
 function openRosterSheet(actId, triggerEl = null) {
@@ -395,7 +397,11 @@ function renderActivitySummary(act, phase, cardIdx = 1) {
   const emergencySticker = formedUnderMin
     ? `<span class="emergency-sticker">${escapeHtml(t('user.recoverySticker', { gap: Math.max(0, getActivityMinCapacity(act) - occupied(act.id)) }))}</span>`
     : '';
-  return `<button type="button" class="summary-card ${formedUnderMin ? 'is-emergency' : ''}" data-open-detail="${act.id}" data-act-id="${act.id}" aria-expanded="false" aria-label="${escapeHtml(t('detail.open'))}">
+  const reg = state.db.regs.find(r => r.activityId === act.id && r.userId === state.currentUser && CONFIG.ACTIVE.includes(r.status));
+  const stampText = reg ? t(`user.stamp.${reg.status}`) : '';
+  const stamp = reg ? `<span class="summary-stamp-area"><span class="summary-stamp" data-stamp-status="${escapeHtml(reg.status)}" aria-hidden="true">${escapeHtml(stampText)}</span></span>` : '';
+  const cardLabel = stampText ? `${t('detail.open')} · ${stampText}` : t('detail.open');
+  return `<button type="button" class="summary-card ${formedUnderMin ? 'is-emergency' : ''}" data-open-detail="${act.id}" data-act-id="${act.id}" aria-expanded="false" aria-label="${escapeHtml(cardLabel)}">
     ${formedUnderMin ? '<span class="summary-pin" aria-hidden="true"></span>' : ''}
     <span class="summary-top">
       <span class="summary-id-row">
@@ -405,6 +411,7 @@ function renderActivitySummary(act, phase, cardIdx = 1) {
       <span class="summary-status${formedUnderMin ? ' is-emergency' : ''}${!deadlinePassed && (phase === 'OPEN' || phase === 'EMERGENCY') ? ' is-live' : ''}">${escapeHtml(statusLabel)}</span>
     </span>
     <span class="summary-title">${formatCardTitleHtml(act)}</span>
+    ${stamp}
     <span class="summary-footer">
       ${emergencySticker}
       <span class="summary-detail">${escapeHtml(t('detail.open'))}</span>
@@ -596,7 +603,8 @@ async function renderUser({ refresh = false } = {}) {
   if (!state.db.acts.length) {
     const cached = loadStateCache();
     if (!cached || !Array.isArray(cached.acts) || !cached.acts.length) {
-      app.innerHTML = `<p class="empty">${escapeHtml(t('user.emptyAll'))}</p>`;
+      app.innerHTML = `${state.loadFailed ? '' : renderMyStatusBar([], uid)}<p class="empty">${escapeHtml(t('user.emptyAll'))}</p>`;
+      bindMyStatusToggle(app);
       return;
     }
   }
@@ -650,17 +658,12 @@ async function renderUser({ refresh = false } = {}) {
   }
 
   app.innerHTML = html;
+  bindMyStatusToggle(app);
 
   if (previousRects) animateCardReorder(app, previousRects);
   if (transition.resolved.length) {
     toast(t('user.emergencyResolved'));
   }
-
-  app.querySelectorAll('[data-jump-act]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.getElementById(`act_${btn.dataset.jumpAct}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
-  });
 
   app.querySelectorAll('[data-open-detail]').forEach(btn => {
     btn.addEventListener('click', () => openDetailSheet(Number(btn.dataset.openDetail), btn));
