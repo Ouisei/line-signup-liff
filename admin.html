@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 管理员后台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261230q">
+<link rel="stylesheet" href="assets/style.css?v=20261230r">
 </head>
 <body class="admin-page">
 <header id="siteHeader"></header>
@@ -35,23 +35,23 @@ import {
   CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
   occupied, blacklistActive, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
-} from './assets/app.js?v=20261230q';
-import { withLoading, renderHeader, getCapacityBand } from './assets/ui.js?v=20261230q';
-import { normalizeLocationNumbering } from './assets/format.js?v=20261230q';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230q';
+} from './assets/app.js?v=20261230r';
+import { withLoading, renderHeader, getCapacityBand } from './assets/ui.js?v=20261230r';
+import { normalizeLocationNumbering } from './assets/format.js?v=20261230r';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230r';
 import {
   DEFAULT_MIN_CAPACITY, DEFAULT_CUTOFF_TIME, normalizeTimeStr,
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase,
   isActivityInProgress, isFormedUnderMin, isMinimumEnabled
-} from './assets/activity.js?v=20261230q';
+} from './assets/activity.js?v=20261230r';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230q';
-import { sortParticipants, renderRosterCell } from './assets/roster.js?v=20261230q';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230r';
+import { sortParticipants, renderRosterCell } from './assets/roster.js?v=20261230r';
 import {
   isDemoEnabled, setDemoEnabled, resetDemoDb,
   getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime, formatDateTime
-} from './assets/demo.js?v=20261230q';
-import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId, closeClassDialog } from './assets/classes-ui.js?v=20261230q';
+} from './assets/demo.js?v=20261230r';
+import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId, closeClassDialog } from './assets/classes-ui.js?v=20261230r';
 
 const EXPANDED = new Set();
 const EDITING = new Set();
@@ -473,7 +473,7 @@ async function renderAdmin() {
   }
 
   html += `<details id="adminSettingsDetails" class="card admin-collapse"${settingsOpen ? ' open' : ''}>
-    <summary>${escapeHtml(t('admin.settingsSummary', { mode: demoOn ? t('admin.modeDemo') : t('admin.modeReal') }))} <span>▼</span></summary>
+    <summary>${escapeHtml(t('admin.settingsSummary', { mode: demoOn ? t('admin.modeDemo') : t('admin.modeReal') }))} <span class="admin-settings-chevron" aria-hidden="true"></span></summary>
     <div style="margin-top:12px;">
       ${demoOn ? `<div class="admin-server-time"><span>${escapeHtml(t('admin.serverTime'))}</span><b id="adminServerNow">${escapeHtml(serverNow)}</b></div>` : ''}
       <p class="hint">${escapeHtml(t('admin.apiHint'))}</p>
@@ -511,7 +511,7 @@ async function renderAdmin() {
   html += `<details id="createDetails" class="card create-box"${createFormOpen ? ' open' : ''}>
     <summary class="create-box-summary" aria-expanded="${createFormOpen}">
       <span class="create-box-title">${escapeHtml(t('admin.createHeading'))}</span>
-      <span class="create-box-chevron" aria-hidden="true">▼</span>
+      <span class="create-box-chevron" aria-hidden="true"></span>
     </summary>
     <div class="create-form-grid">
       <div class="edit-field">
@@ -593,7 +593,7 @@ async function renderAdmin() {
       html += `<div style="margin-top:20px;">
         <button type="button" class="roster-toggle past-toggle" data-past-toggle="true" data-past-expanded="${PAST_EXPANDED}" aria-expanded="${PAST_EXPANDED}" id="btnTogglePast">
           <span>${escapeHtml(t('admin.pastToggle', { count: past.length }))}</span>
-          <span class="arrow">▼</span>
+          <span class="arrow" aria-hidden="true"></span>
         </button>
         <div id="pastActivitiesWrap" style="display:${PAST_EXPANDED ? 'block' : 'none'};margin-top:10px;">
           ${past.map(({ act, phase }) => renderAdminActivityCard(act, cache, phase, true)).join('')}

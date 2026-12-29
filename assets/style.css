@@ -1196,7 +1196,6 @@ h2::before{
 }
 .my-status-summary{ flex:1 1 auto; min-width:0; }
 .my-status-arrow{ flex:none; transition:none; animation:none; }
-.my-status-toggle[aria-expanded="true"] .my-status-arrow{ transform:rotate(180deg); }
 .my-status-dot{
   width:9px;
   height:9px;
@@ -1392,11 +1391,6 @@ textarea{
   display:inline-block;
   transition:none;
   animation:none;
-}
-[data-past-toggle][data-past-expanded="true"] .arrow,
-.past-toggle[data-past-expanded="true"] .arrow,
-.past-events-toggle[data-past-expanded="true"] .arrow{
-  transform:rotate(180deg);
 }
 .past-toggle{
   background:var(--cream) !important;
@@ -2298,7 +2292,25 @@ textarea{
   transition:none;
   animation:none;
 }
-.create-box[open] .create-box-chevron{ transform:rotate(180deg); }
+.admin-settings-chevron{
+  display:inline-block;
+  transition:none;
+  animation:none;
+}
+.my-status-arrow::before,
+[data-past-toggle] .arrow::before,
+.create-box-chevron::before,
+.admin-settings-chevron::before{
+  content:"▼";
+  transition:none;
+  animation:none;
+}
+.my-status-toggle[aria-expanded="true"] .my-status-arrow::before,
+[data-past-toggle][aria-expanded="true"] .arrow::before,
+.create-box[open] .create-box-chevron::before,
+.admin-collapse[open] .admin-settings-chevron::before{
+  content:"▲";
+}
 .admin-page .sheet-panel{
   background:var(--cream);
   border-radius:20px;
