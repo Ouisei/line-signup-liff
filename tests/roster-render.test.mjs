@@ -16,13 +16,15 @@ const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
 
-test('live summary indicators pulse and remain visible with reduced motion', () => {
+test('live summary indicators have an ink outline and respect reduced motion', () => {
   const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
   const indicator = css.match(/\.summary-status\.is-live::before\s*\{([^}]*)\}/)?.[1] || '';
   assert.match(indicator, /content:\s*""\s*;/);
+  assert.match(indicator, /box-sizing:\s*border-box\s*;/);
   assert.match(indicator, /width:\s*8px\s*;/);
   assert.match(indicator, /height:\s*8px\s*;/);
   assert.match(indicator, /flex:\s*none\s*;/);
+  assert.match(indicator, /border:\s*1\.5px\s+solid\s+var\(--ink\)\s*;/);
   assert.match(indicator, /animation:\s*status-pulse\b/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.summary-status\.is-live::before\s*\{\s*animation:\s*none\s*;/);
 });
