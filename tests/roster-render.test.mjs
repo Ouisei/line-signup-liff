@@ -16,6 +16,17 @@ const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
 
+test('live summary indicators pulse and remain visible with reduced motion', () => {
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const indicator = css.match(/\.summary-status\.is-live::before\s*\{([^}]*)\}/)?.[1] || '';
+  assert.match(indicator, /content:\s*""\s*;/);
+  assert.match(indicator, /width:\s*8px\s*;/);
+  assert.match(indicator, /height:\s*8px\s*;/);
+  assert.match(indicator, /flex:\s*none\s*;/);
+  assert.match(indicator, /animation:\s*status-pulse\b/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.summary-status\.is-live::before\s*\{\s*animation:\s*none\s*;/);
+});
+
 test('all supported languages share translation keys and interpolation parameters', () => {
   const source = readFileSync(new URL('../assets/i18n.js', import.meta.url), 'utf8').replace(/\bexport /g, '');
   const dictionaries = vm.runInNewContext(`${source}\n({ zh, ja, en })`);
@@ -205,7 +216,7 @@ for (const [lang, labels] of Object.entries(translations)) {
     assert.match(fullHtml, /class="phase-code">OPEN<\/span>/);
     assert.match(fullHtml, /class="pill pill-danger"/);
     assert.match(fullHtml, /class="card-footer-actions actions"/);
-    assert.ok(renderSummary(act, 'OPEN').includes(`class="summary-status ">${t('phase.OPEN')}</span>`));
+    assert.ok(renderSummary(act, 'OPEN').includes(`class="summary-status is-live">${t('phase.OPEN')}</span>`));
     assert.ok(fullHtml.includes(`data-join="1" type="button">${labels.join}</button>`));
     assert.ok(waitingHtml.includes(`data-open-cancel="1" type="button">${labels.cancel}</button>`));
     assert.ok(waitingHtml.includes(`>${labels.wait} #1</span>`));
@@ -219,7 +230,13 @@ for (const [lang, labels] of Object.entries(translations)) {
     assert.match(emergencyHtml, /class="pill pill-danger"/);
     assert.match(emergencyHtml, /class="card-footer-actions actions"/);
     summaryContext.isEmergencyAct = () => true;
-    assert.ok(renderSummary(act, 'OPEN').includes(`class="summary-status is-emergency">${t('user.recruitingStatus')}</span>`));
+    assert.ok(renderSummary(act, 'EMERGENCY').includes(`class="summary-status is-emergency is-live">${t('user.recruitingStatus')}</span>`));
+    summaryContext.isEmergencyAct = () => false;
+    for (const phase of ['ENDED', 'ABORTED', 'DEADLINE']) {
+      assert.match(renderSummary(act, phase), /class="summary-status"/);
+    }
+    summaryContext.isPastCutoff = () => true;
+    assert.match(renderSummary(act, 'OPEN'), /class="summary-status"/);
     assert.ok(!emergencyHtml.includes(`<span class="pill pill-warn">${t('user.waitCountPill', { count: 1 })}</span>`));
     assert.ok(emergencyHtml.includes(`<div class="detail-roster-summary">${labels.summary}</div>`));
     detailContext.isEmergencyAct = () => false;

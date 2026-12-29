@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261229c">
+<link rel="stylesheet" href="assets/style.css?v=20261229d">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -402,7 +402,7 @@ function renderActivitySummary(act, phase, cardIdx = 1) {
         <span class="index-sticker">${indexSticker}</span>
         <span class="${formedUnderMin ? 'emergency-label' : 'phase-code'}">${phaseCode}</span>
       </span>
-      <span class="summary-status ${formedUnderMin ? 'is-emergency' : ''}">${escapeHtml(statusLabel)}</span>
+      <span class="summary-status${formedUnderMin ? ' is-emergency' : ''}${!deadlinePassed && (phase === 'OPEN' || phase === 'EMERGENCY') ? ' is-live' : ''}">${escapeHtml(statusLabel)}</span>
     </span>
     <span class="summary-title">${formatCardTitleHtml(act)}</span>
     <span class="summary-footer">

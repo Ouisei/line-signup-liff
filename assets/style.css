@@ -584,6 +584,9 @@ main.wrap{
   overflow-wrap:anywhere;
 }
 .summary-status{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
   padding:5px 9px;
   border:2px solid var(--green);
   border-radius:999px;
@@ -597,6 +600,17 @@ main.wrap{
   border-color:var(--yellow);
   background:var(--yellow);
   color:var(--ink);
+}
+.summary-status.is-live::before{
+  content:"";
+  width:8px;
+  height:8px;
+  flex:none;
+  background:var(--green);
+  animation:status-pulse 1.3s ease-in-out infinite;
+}
+.summary-status.is-emergency.is-live::before{
+  background:var(--red);
 }
 .summary-pin{
   position:absolute;
@@ -1993,6 +2007,7 @@ h2,
 }
 @media (prefers-reduced-motion:reduce){
   *{ transition:none !important; animation:none !important; }
+  .summary-status.is-live::before{ animation:none; }
 }
 input,
 select,
