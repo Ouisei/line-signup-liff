@@ -744,7 +744,8 @@ main.wrap{
   background:#F1F2F4;
   color:#4B5563;
 }
-.summary-status.is-live::before{
+.summary-status.is-live::before,
+.summary-status.is-in-progress::before{
   content:"";
   box-sizing:border-box;
   width:8px;
@@ -756,6 +757,9 @@ main.wrap{
 }
 .summary-status.is-emergency.is-live::before{
   background:var(--red);
+}
+.summary-status.is-in-progress::before{
+  background:#4338CA;
 }
 .summary-stamp-area{
   position:relative;
@@ -1574,11 +1578,12 @@ textarea{
   justify-content:center;
   gap:6px;
   min-height:32px;
-  padding:0 8px;
+  padding:0 19px;
   font-size:11px;
   font-weight:800;
   background:var(--white);
-  color:var(--muted);
+  color:var(--muted) !important;
+  -webkit-text-fill-color:currentColor;
   border:2.5px solid var(--ink);
   border-radius:var(--radius-pill);
   box-shadow:3px 3px 0 var(--ink);
@@ -1591,24 +1596,24 @@ textarea{
 .unreachable-toggle.btn-unreach{
   min-height:48px;
 }
-.unreachable-toggle:active{
+.unreachable-toggle:not(:disabled):active{
   background:var(--gray);
   transform:translate(2px,2px);
   box-shadow:1px 1px 0 var(--ink);
 }
-.unreachable-toggle input{
-  width:16px;
-  height:16px;
-  min-height:0;
-  margin:0;
-  flex:none;
-  box-shadow:none;
-  padding:0;
-  accent-color:var(--ink);
+.unreachable-toggle[aria-pressed="true"]:not(:disabled){
+  background:#E0E7FF;
+  color:#312E81 !important;
+  border-color:#4338CA;
+  box-shadow:3px 3px 0 #4338CA;
 }
-.unreachable-toggle:has(input:checked){
-  background:var(--panel);
-  color:var(--ink);
+.unreachable-toggle:disabled{
+  background:#F3F4F6;
+  color:#6B7280 !important;
+  border-color:#9CA3AF;
+  box-shadow:3px 3px 0 #9CA3AF;
+  cursor:not-allowed;
+  transform:none;
 }
 
 /* ---------- 表单 ---------- */
@@ -2204,14 +2209,18 @@ h2,
     transform:translate(-1px,-1px);
     box-shadow:0 5px 0 var(--ink);
   }
-  .unreachable-toggle:hover{
+  .unreachable-toggle:not(:disabled):hover{
     transform:translate(-1px,-1px);
     box-shadow:0 4px 0 var(--ink);
+  }
+  .unreachable-toggle[aria-pressed="true"]:not(:disabled):hover{
+    box-shadow:0 4px 0 #4338CA;
   }
 }
 @media (prefers-reduced-motion:reduce){
   *{ transition:none !important; animation:none !important; }
-  .summary-status.is-live::before{ animation:none; }
+  .summary-status.is-live::before,
+  .summary-status.is-in-progress::before{ animation:none; }
 }
 input,
 select,

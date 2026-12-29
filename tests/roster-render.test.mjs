@@ -11,11 +11,11 @@ globalThis.localStorage = {
 };
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
-const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230m');
+const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230o');
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
-const { isMinimumEnabled, getActivityState, getActivityPhase, getActivityCutoffDate, getActivityMinCapacity, hasActivityStarted, isActivityInProgress } = await import('../assets/activity.js?v=20261230m');
+const { isMinimumEnabled, getActivityState, getActivityPhase, getActivityCutoffDate, getActivityMinCapacity, hasActivityStarted, isActivityInProgress } = await import('../assets/activity.js?v=20261230o');
 
 test('activity titles render one location number marker on user and admin screens', () => {
   localStorage.setItem(LANG_KEY, 'ja');
@@ -48,9 +48,9 @@ test('activity titles render one location number marker on user and admin screen
   }
 });
 
-test('live summary indicators have an ink outline and respect reduced motion', () => {
+test('open, recruiting and in-progress indicators share an outlined square and respect reduced motion', () => {
   const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
-  const indicator = css.match(/\.summary-status\.is-live::before\s*\{([^}]*)\}/)?.[1] || '';
+  const indicator = css.match(/\.summary-status\.is-live::before,\s*\.summary-status\.is-in-progress::before\s*\{([^}]*)\}/)?.[1] || '';
   assert.match(indicator, /content:\s*""\s*;/);
   assert.match(indicator, /box-sizing:\s*border-box\s*;/);
   assert.match(indicator, /width:\s*8px\s*;/);
@@ -58,7 +58,9 @@ test('live summary indicators have an ink outline and respect reduced motion', (
   assert.match(indicator, /flex:\s*none\s*;/);
   assert.match(indicator, /border:\s*1\.5px\s+solid\s+var\(--ink\)\s*;/);
   assert.match(indicator, /animation:\s*status-pulse\b/);
-  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.summary-status\.is-live::before\s*\{\s*animation:\s*none\s*;/);
+  assert.match(css, /\.summary-status\.is-emergency\.is-live::before\s*\{\s*background:\s*var\(--red\)/);
+  assert.match(css, /\.summary-status\.is-in-progress::before\s*\{\s*background:\s*#4338CA/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.summary-status\.is-live::before,\s*\.summary-status\.is-in-progress::before\s*\{\s*animation:\s*none\s*;/);
 });
 
 test('user ended and cancelled styles distinguish badges without fading cards', () => {
@@ -334,7 +336,7 @@ test('admin live status badges reuse the user summary styles without changing ot
   started = true;
   const liveCard = render(act, {}, 'EMERGENCY', false);
   assert.match(liveCard, /data-alert="false"/);
-  assert.match(liveCard, /class="pill pill-deadline"/);
+  assert.match(liveCard, /class="pill pill-danger">キャンセル・変更締切/);
   assert.match(liveCard, /class="summary-status is-in-progress">開催中/);
   assert.doesNotMatch(liveCard, /is-emergency|is-past/);
   for (const [lang, label] of [['ja', '開催中'], ['zh', '进行中'], ['en', 'LIVE']]) {
@@ -346,7 +348,7 @@ test('admin live status badges reuse the user summary styles without changing ot
   for (const phase of ['ENDED', 'ABORTED']) {
     const pastCard = render(act, {}, phase, true);
     assert.match(pastCard, /is-past[^"]*" data-alert="false"/);
-    assert.match(pastCard, /class="pill pill-deadline"/);
+    assert.ok(pastCard.includes(`<span class="pill pill-danger">${t('user.formationCancelDeadline', { date: '2027-01-15' })}</span>`));
     assert.doesNotMatch(pastCard, /is-emergency/);
   }
   for (const phase of ['DEADLINE', 'ENDED', 'ABORTED']) {
@@ -464,17 +466,17 @@ test('entry points share the stylesheet cache version and user translations matc
 const translations = {
   ja: {
     wait: '候補', reserved: '予約枠', confirmed: '確定', pending: '確認待ち', placeholder: '管理者枠', me: '自分',
-    join: '参加', cancel: 'キャンセル', live: '開催中', title: '参加者一覧（3）',
+    join: '参加', cancel: 'キャンセル', closed: '締切', live: '開催中', title: '参加者一覧（3）',
     seatedTitle: '参加者一覧（2）', emptyTitle: '参加者一覧（0）'
   },
   zh: {
     wait: '候补', reserved: '预留', confirmed: '确定', pending: '待确认', placeholder: '管理员预留', me: '我',
-    join: '参加', cancel: '取消', live: '进行中', title: '参加者一览（3）',
+    join: '参加', cancel: '取消', closed: '已截止', live: '进行中', title: '参加者一览（3）',
     seatedTitle: '参加者一览（2）', emptyTitle: '参加者一览（0）'
   },
   en: {
     wait: 'WL', reserved: 'SLOT', confirmed: 'IN', pending: 'TBC', placeholder: 'ADMIN', me: 'YOU',
-    join: 'JOIN', cancel: 'CANCEL', live: 'LIVE', title: 'PARTICIPANTS (3)',
+    join: 'JOIN', cancel: 'CANCEL', closed: 'CLOSED', live: 'LIVE', title: 'PARTICIPANTS (3)',
     seatedTitle: 'PARTICIPANTS (2)', emptyTitle: 'PARTICIPANTS (0)'
   }
 };
@@ -589,7 +591,7 @@ for (const [lang, labels] of Object.entries(translations)) {
     const assertNoHeaderStatus = html => {
       const header = html.match(/<div class="card-title-row">([\s\S]*?)\n      <\/div>/);
       assert.ok(header);
-      assert.doesNotMatch(header[1], /class="pill(?:\s|")/);
+      assert.doesNotMatch(header[1], /class="(?:pill|summary-status)(?:\s|")/);
     };
     const act = { id: 1, capacity: 2 };
     const fullHtml = renderDetail(act, 'new', {}, 'OPEN', false);
@@ -634,12 +636,12 @@ for (const [lang, labels] of Object.entries(translations)) {
     const previousState = detailContext.getActivityState;
     detailContext.getActivityState = (act, options) => ({ ...previousState(act, options), phase: 'EMERGENCY' });
     const startedHtml = renderDetail(act, 'new', {}, 'OPEN', false);
+    assertNoHeaderStatus(startedHtml);
     assert.doesNotMatch(startedHtml, /is-emergency|is-past|emergency-label|formation-status-panel/);
-    assert.match(startedHtml, /class="pill pill-deadline"/);
-    assert.ok(startedHtml.includes(`class="summary-status is-in-progress">${labels.live}</span>`));
+    assert.match(startedHtml, /class="pill pill-danger"/);
     assert.ok(renderSummary(act, 'DEADLINE').includes(`class="summary-status is-in-progress">${labels.live}</span>`));
-    assert.match(startedHtml, /class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true"/);
-    assert.match(startedHtml, /class="unreachable-toggle btn-unreach"/);
+    assert.ok(startedHtml.includes(`class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true">${labels.closed}</button>`));
+    assert.match(startedHtml, /class="unreachable-toggle btn-unreach" type="button" aria-pressed="false" disabled aria-disabled="true"/);
     detailContext.getActivityState = previousState;
     detailContext.hasActivityStarted = () => false;
     detailContext.isActivityInProgress = () => false;
@@ -649,16 +651,16 @@ for (const [lang, labels] of Object.entries(translations)) {
     assertNoHeaderStatus(endedHtml);
     assert.match(abortedHtml, /class="phase-code">CANCEL<\/span>/);
     assert.match(endedHtml, /class="phase-code">CLOSED<\/span>/);
-    assert.ok(abortedHtml.includes(`class="summary-status is-aborted">${t('phase.ABORTED')}</span>`));
-    assert.ok(endedHtml.includes(`class="summary-status is-ended">${t('phase.ENDED')}</span>`));
-    assert.match(abortedHtml, /class="pill pill-deadline"/);
-    assert.match(endedHtml, /class="pill pill-deadline"/);
-    assert.match(abortedHtml, /class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true"/);
-    assert.match(endedHtml, /class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true"/);
+    for (const html of [abortedHtml, endedHtml]) {
+      assert.match(html, /class="pill pill-danger"/);
+      assert.ok(html.includes(`class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true">${labels.closed}</button>`));
+      assert.match(html, /class="unreachable-toggle btn-unreach" type="button" aria-pressed="false" disabled aria-disabled="true"/);
+    }
     detailContext.isPastCutoff = () => true;
     const deadlineHtml = renderDetail(act, 'new', {}, 'OPEN', false);
     assertNoHeaderStatus(deadlineHtml);
-    assert.match(deadlineHtml, /class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true"/);
+    assert.ok(deadlineHtml.includes(`class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true">${labels.closed}</button>`));
+    assert.match(deadlineHtml, /class="unreachable-toggle btn-unreach" type="button" aria-pressed="false" disabled aria-disabled="true"/);
     state.db.regs = rows.filter(row => row.status !== 'WAITLIST');
     const seatedHtml = renderDetail(act, 'new', {}, 'OPEN', false);
     assert.ok(seatedHtml.includes(`<div class="roster-section-title">${labels.seatedTitle}</div>`));
@@ -702,9 +704,9 @@ test('full pre-start signup stays enabled, but starting disables it without chan
     const during = renderDetail(act, 'new', {}, getActivityPhase(act), false);
     assert.equal(getActivityState(act, { userId: 'new' }).canJoin, true);
     assert.match(during, /class="btn primary btn-join is-unavailable" data-join="1" type="button" disabled aria-disabled="true"/);
-    const toggle = html => html.match(/<label class="unreachable-toggle btn-unreach">[\s\S]*?<\/label>/)?.[0];
-    assert.ok(toggle(before));
-    assert.equal(toggle(during), toggle(before));
+    assert.match(before, /<button class="unreachable-toggle btn-unreach" type="button" aria-pressed="false">/);
+    assert.match(during, /<button class="unreachable-toggle btn-unreach" type="button" aria-pressed="false" disabled aria-disabled="true">/);
+    assert.doesNotMatch(before, /<input[^>]*type="checkbox"/);
     const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
     const lockedStyle = css.match(/\.btn\.primary\.btn-join\.is-unavailable:disabled\s*\{([^}]*)\}/)?.[1] || '';
     assert.match(lockedStyle, /background:\s*#E5E7EB/);
@@ -712,6 +714,8 @@ test('full pre-start signup stays enabled, but starting disables it without chan
     assert.match(lockedStyle, /cursor:\s*not-allowed/);
     assert.doesNotMatch(lockedStyle, /padding:|width:|height:|border-radius:/);
     assert.match(css, /\.summary-status\.is-in-progress\s*\{[^}]*border-color:\s*#4338CA;[^}]*background:\s*#E0E7FF/);
+    assert.match(css, /\.unreachable-toggle\[aria-pressed="true"\]:not\(:disabled\)\s*\{[^}]*background:\s*#E0E7FF;[^}]*border-color:\s*#4338CA;[^}]*box-shadow:/);
+    assert.match(css, /\.unreachable-toggle:disabled\s*\{[^}]*background:\s*#F3F4F6;[^}]*cursor:\s*not-allowed/);
   } finally {
     state.db = previous;
   }
@@ -724,8 +728,10 @@ test('a stale join button cannot submit once the activity starts', async () => {
   const button = {
     disabled: false, dataset: { join: '1' },
     setAttribute: (name, value) => { button[name] = value; },
-    classList: { add: value => { button.styleClass = value; } }
+    classList: { add: value => { button.styleClass = value; } },
+    closest: () => ({ querySelector: () => toggle })
   };
+  const toggle = { disabled: false, setAttribute: (name, value) => { toggle[name] = value; } };
   const handle = vm.runInNewContext(
     `${extract('async function handleJoinButton(', '\nasync function handleConfirmButton(')}\nhandleJoinButton`,
     {
@@ -739,5 +745,51 @@ test('a stale join button cannot submit once the activity starts', async () => {
   assert.equal(button.disabled, true);
   assert.equal(button['aria-disabled'], 'true');
   assert.equal(button.styleClass, 'is-unavailable');
+  assert.equal(button.textContent, t('phase.DEADLINE'));
+  assert.equal(toggle.disabled, true);
+  assert.equal(toggle['aria-disabled'], 'true');
+  assert.equal(toggle['aria-pressed'], 'false');
   assert.equal(message, t('user.signupClosedToast'));
+});
+
+test('unreachable button toggles its pressed state and submits the corresponding signup kind', async () => {
+  let pressed = 'false';
+  let click;
+  const toggle = {
+    disabled: false,
+    addEventListener: (event, handler) => { if (event === 'click') click = handler; },
+    getAttribute: name => name === 'aria-pressed' ? pressed : null,
+    setAttribute: (name, value) => { if (name === 'aria-pressed') pressed = value; }
+  };
+  const root = { querySelectorAll: selector => selector === '.unreachable-toggle' ? [toggle] : [] };
+  const bind = vm.runInNewContext(
+    `${extract('function bindActivityActionEvents(', '\nfunction renderActivitySummary(')}\nbindActivityActionEvents`,
+    {}
+  );
+  bind(root);
+  const kinds = [];
+  const button = {
+    disabled: false, dataset: { join: '1' },
+    closest: () => ({ querySelector: () => toggle })
+  };
+  const handle = vm.runInNewContext(
+    `${extract('async function handleJoinButton(', '\nasync function handleConfirmButton(')}\nhandleJoinButton`,
+    {
+      state: { db: { acts: [{ id: 1 }] }, currentUser: 'U1' },
+      getActivityPhase: () => 'OPEN', hasActivityStarted: () => false,
+      getActivityState: () => ({ deadlinePassed: false }), t,
+      toast: () => {}, withLoading: fn => fn(),
+      api: async (action, data) => { kinds.push(data.kind); return { ok: false, msg: '' }; }
+    }
+  );
+  await handle(button);
+  click();
+  assert.equal(pressed, 'true');
+  await handle(button);
+  click();
+  assert.equal(pressed, 'false');
+  toggle.disabled = true;
+  click();
+  assert.equal(pressed, 'false');
+  assert.deepEqual(kinds, ['NORMAL', 'UNREACHABLE']);
 });

@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261230m">
+<link rel="stylesheet" href="assets/style.css?v=20261230o">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -65,18 +65,18 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, api, toast, initPage
-} from './assets/app.js?v=20261230m';
-import { withLoading, getCapacityBand } from './assets/ui.js?v=20261230m';
-import { normalizeLocationNumbering } from './assets/format.js?v=20261230m';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230m';
+} from './assets/app.js?v=20261230o';
+import { withLoading, getCapacityBand } from './assets/ui.js?v=20261230o';
+import { normalizeLocationNumbering } from './assets/format.js?v=20261230o';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230o';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, getActivityState, hasActivityStarted, isActivityInProgress, isFormedUnderMin
-} from './assets/activity.js?v=20261230m';
+} from './assets/activity.js?v=20261230o';
 import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230m';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230o';
 import { createEmergencyTransitions } from './assets/transitions.js?v=20261228n';
-import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261230m';
-import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId } from './assets/classes-ui.js?v=20261230m';
+import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261230o';
+import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId } from './assets/classes-ui.js?v=20261230o';
 
 let PAST_EXPANDED = false;
 let MY_STATUS_EXPANDED = false;
@@ -317,14 +317,21 @@ async function handleJoinButton(btn) {
     btn.disabled = true;
     btn.setAttribute('aria-disabled', 'true');
     btn.classList.add('is-unavailable');
+    btn.textContent = t('phase.DEADLINE');
+    const toggle = btn.closest('.event-card')?.querySelector('.unreachable-toggle');
+    if (toggle) {
+      toggle.disabled = true;
+      toggle.setAttribute('aria-disabled', 'true');
+      toggle.setAttribute('aria-pressed', 'false');
+    }
     toast(t(phase === 'ABORTED' ? 'user.abortedToast' : 'user.signupClosedToast'), true);
     return;
   }
   btn.disabled = true;
   try {
     await withLoading(async () => {
-      const checkbox = btn.closest('.event-card')?.querySelector('.unreachable-toggle input');
-      const kind = checkbox?.checked ? 'UNREACHABLE' : 'NORMAL';
+      const toggle = btn.closest('.event-card')?.querySelector('.unreachable-toggle');
+      const kind = toggle?.getAttribute('aria-pressed') === 'true' ? 'UNREACHABLE' : 'NORMAL';
       const r = await api('signup', {
         actId,
         uid: state.currentUser,
@@ -375,6 +382,11 @@ function bindActivityActionEvents(root) {
   });
   root.querySelectorAll('[data-join]').forEach(btn => {
     btn.addEventListener('click', () => handleJoinButton(btn));
+  });
+  root.querySelectorAll('.unreachable-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!btn.disabled) btn.setAttribute('aria-pressed', String(btn.getAttribute('aria-pressed') !== 'true'));
+    });
   });
   root.querySelectorAll('[data-open-cancel]').forEach(btn => {
     btn.addEventListener('click', () => openCancelSheet(Number(btn.dataset.openCancel), btn));
@@ -448,25 +460,15 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
   const deadlinePassed = activityState.deadlinePassed;
   const phaseClass = phase === 'ABORTED' ? ' is-aborted' : phase === 'ENDED' ? ' is-ended' : '';
   const started = hasActivityStarted(act);
-  const inProgress = !isPast && !phaseClass && isActivityInProgress(act);
-  const deadlineClass = isPast || phaseClass || deadlinePassed || started ? 'pill-deadline' : 'pill-danger';
   const displayPhase = phase === 'ABORTED' ? 'CANCEL'
     : phase === 'ENDED' ? 'CLOSED' : deadlinePassed ? 'DEADLINE' : 'OPEN';
-  const phaseBadge = inProgress
-    ? `<span class="summary-status is-in-progress">${escapeHtml(t('phase.LIVE'))}</span>`
-    : phaseClass
-      ? `<span class="summary-status${phaseClass}">${escapeHtml(t(`phase.${phase}`))}</span>`
-      : '';
 
   let actionHtml = '';
   const joinUnavailable = isPast || Boolean(phaseClass) || deadlinePassed || started;
   if (!active && (activityState.canJoin || joinUnavailable)) {
     actionHtml = `
-      <button class="btn primary btn-join${joinUnavailable ? ' is-unavailable' : ''}" data-join="${act.id}" type="button"${joinUnavailable ? ' disabled aria-disabled="true"' : ''}>${escapeHtml(t('user.btnJoin'))}</button>
-      <label class="unreachable-toggle btn-unreach">
-        <input type="checkbox" id="${idPrefix}_unreachable_${act.id}">
-        <span>${escapeHtml(t('user.unreachable'))}</span>
-      </label>
+      <button class="btn primary btn-join${joinUnavailable ? ' is-unavailable' : ''}" data-join="${act.id}" type="button"${joinUnavailable ? ' disabled aria-disabled="true"' : ''}>${escapeHtml(t(joinUnavailable ? 'phase.DEADLINE' : 'user.btnJoin'))}</button>
+      <button class="unreachable-toggle btn-unreach" type="button" aria-pressed="false"${joinUnavailable ? ' disabled aria-disabled="true"' : ''}>${escapeHtml(t('user.unreachable'))}</button>
     `;
   } else if (phase === 'ENDED') {
     actionHtml = `<button class="btn btn-status-locked" type="button" disabled>${escapeHtml(t('phase.ENDED'))}</button>`;
@@ -536,7 +538,7 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
 
   const cancelDeadlineHtml = formedUnderMin
     ? `<div class="pill-row formation-deadline">
-         <span class="pill ${deadlineClass}">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
+         <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
        </div>`
     : '';
 
@@ -554,7 +556,6 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
           </div>
           <h3 class="card-title">${escapeHtml(formatCardTitleWithoutMinCap(act))}</h3>
         </div>
-        ${phaseBadge}
       </div>
       ${cancelDeadlineHtml}
       ${formedUnderMin
@@ -562,7 +563,7 @@ function renderActivityDetails(act, uid, cache, phase, isPast, cardIdx = 1, idPr
              ${formationStatusHtml}
            </div>`
         : `<div class="pill-row">
-             <span class="pill ${deadlineClass}">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
+             <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
            </div>
            <div class="meta" data-capacity-band="${capacityBand}" style="--capacity-width:${Math.min(100, capacityRatio * 100)}%">${quotaHtml(act)}</div>`}
       ${myBadge}

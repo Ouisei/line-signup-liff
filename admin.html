@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 管理员后台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261230m">
+<link rel="stylesheet" href="assets/style.css?v=20261230o">
 </head>
 <body class="admin-page">
 <header id="siteHeader"></header>
@@ -35,23 +35,23 @@ import {
   CONFIG, state, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart,
   occupied, blacklistActive, quotaHtml, nowDate, parse,
   api, toast, loadState, copyOpenChatSummary, ensureAdminAuth, initPage, syncDemoTransport
-} from './assets/app.js?v=20261230m';
-import { withLoading, renderHeader, getCapacityBand } from './assets/ui.js?v=20261230m';
-import { normalizeLocationNumbering } from './assets/format.js?v=20261230m';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230m';
+} from './assets/app.js?v=20261230o';
+import { withLoading, renderHeader, getCapacityBand } from './assets/ui.js?v=20261230o';
+import { normalizeLocationNumbering } from './assets/format.js?v=20261230o';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230o';
 import {
   DEFAULT_MIN_CAPACITY, DEFAULT_CUTOFF_TIME, normalizeTimeStr,
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase,
-  getCutoffResult, hasActivityStarted, isActivityInProgress, isFormedUnderMin, isMinimumEnabled
-} from './assets/activity.js?v=20261230m';
+  getCutoffResult, isActivityInProgress, isFormedUnderMin, isMinimumEnabled
+} from './assets/activity.js?v=20261230o';
 import { readNotesCache, writeNoteCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230m';
-import { sortParticipants, renderRosterCell } from './assets/roster.js?v=20261230m';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230o';
+import { sortParticipants, renderRosterCell } from './assets/roster.js?v=20261230o';
 import {
   isDemoEnabled, setDemoEnabled, resetDemoDb,
   getGeneratedDemoUsers, deleteDemoUser, advanceDemoTime, formatDateTime
-} from './assets/demo.js?v=20261230m';
-import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId, closeClassDialog } from './assets/classes-ui.js?v=20261230m';
+} from './assets/demo.js?v=20261230o';
+import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId, closeClassDialog } from './assets/classes-ui.js?v=20261230o';
 
 const EXPANDED = new Set();
 const EDITING = new Set();
@@ -308,7 +308,6 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
   const isLocked = isEnded || isAborted;
   const formedUnderMin = !isPast && !isLocked && isFormedUnderMin(act);
   const inProgress = !isPast && !isLocked && isActivityInProgress(act);
-  const neutralDeadline = isPast || isLocked || phase === 'DEADLINE' || hasActivityStarted(act);
   const minimumOn = isMinimumEnabled(act);
   const occNow = occupied(act.id);
   const capacity = Number(act.capacity || 0);
@@ -342,7 +341,7 @@ function renderAdminActivityCard(act, cache, phase, isPast) {
         <div class="pill-row">${phaseBadge}${formedBadge}</div>
       </div>
       <div class="pill-row">
-        <span class="pill ${neutralDeadline ? 'pill-deadline' : 'pill-danger'}">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
+        <span class="pill pill-danger">${escapeHtml(t('user.formationCancelDeadline', { date: datePart }))}</span>
       </div>
       <div class="meta" data-capacity-band="${capacityBand}">${quotaHtml(act)}</div>
       ${underMinHint}
