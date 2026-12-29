@@ -11,11 +11,11 @@ globalThis.localStorage = {
 };
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
-const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230p');
+const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230q');
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
-const { isMinimumEnabled, getActivityState, getActivityPhase, getActivityCutoffDate, getActivityMinCapacity, hasActivityStarted, isActivityInProgress } = await import('../assets/activity.js?v=20261230p');
+const { isMinimumEnabled, getActivityState, getActivityPhase, getActivityCutoffDate, getActivityMinCapacity, hasActivityStarted, isActivityInProgress } = await import('../assets/activity.js?v=20261230q');
 
 test('activity titles render one location number marker on user and admin screens', () => {
   localStorage.setItem(LANG_KEY, 'ja');
@@ -61,6 +61,23 @@ test('open, recruiting and in-progress indicators share an outlined square and r
   assert.match(css, /\.summary-status\.is-emergency\.is-live::before\s*\{\s*background:\s*var\(--red\)/);
   assert.match(css, /\.summary-status\.is-in-progress::before\s*\{\s*background:\s*#4338CA/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.summary-status\.is-live::before,\s*\.summary-status\.is-in-progress::before\s*\{\s*animation:\s*none\s*;/);
+});
+
+test('collapsible list arrows change direction without transitions or animations', () => {
+  const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const blocks = [
+    css.match(/\.my-status-arrow\s*\{([^}]*)\}/)?.[1],
+    css.match(/\.roster-box \.arrow,\s*\[data-past-toggle\] \.arrow,\s*\.past-toggle \.arrow,\s*\.past-events-toggle \.arrow\s*\{([^}]*)\}/)?.[1],
+    css.match(/\.create-box-chevron\s*\{([^}]*)\}/)?.[1]
+  ];
+  for (const block of blocks) {
+    assert.ok(block);
+    assert.match(block, /transition:\s*none\s*;/);
+    assert.match(block, /animation:\s*none\s*;/);
+  }
+  assert.match(css, /\.my-status-toggle\[aria-expanded="true"\] \.my-status-arrow\s*\{\s*transform:\s*rotate\(180deg\)/);
+  assert.match(css, /\[data-past-toggle\]\[data-past-expanded="true"\] \.arrow[\s\S]*?transform:\s*rotate\(180deg\)/);
+  assert.match(css, /\.create-box\[open\] \.create-box-chevron\s*\{\s*transform:\s*rotate\(180deg\)/);
 });
 
 test('user ended and cancelled styles distinguish badges without fading cards', () => {

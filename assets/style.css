@@ -1195,7 +1195,7 @@ h2::before{
   touch-action:manipulation;
 }
 .my-status-summary{ flex:1 1 auto; min-width:0; }
-.my-status-arrow{ flex:none; transition:transform 140ms ease-out; }
+.my-status-arrow{ flex:none; transition:none; animation:none; }
 .my-status-toggle[aria-expanded="true"] .my-status-arrow{ transform:rotate(180deg); }
 .my-status-dot{
   width:9px;
@@ -1385,11 +1385,13 @@ textarea{
 .past-events-toggle svg{
   fill:currentColor;
 }
+.roster-box .arrow,
 [data-past-toggle] .arrow,
 .past-toggle .arrow,
 .past-events-toggle .arrow{
   display:inline-block;
-  transition:transform .12s ease-out;
+  transition:none;
+  animation:none;
 }
 [data-past-toggle][data-past-expanded="true"] .arrow,
 .past-toggle[data-past-expanded="true"] .arrow,
@@ -2293,7 +2295,8 @@ textarea{
 }
 .create-box-chevron{
   flex:none;
-  transition:transform 180ms ease-out;
+  transition:none;
+  animation:none;
 }
 .create-box[open] .create-box-chevron{ transform:rotate(180deg); }
 .admin-page .sheet-panel{
