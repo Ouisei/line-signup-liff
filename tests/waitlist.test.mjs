@@ -10,7 +10,7 @@ globalThis.localStorage = {
   removeItem: key => storage.delete(key)
 };
 
-const { DEMO_DB_KEY, demoApi } = await import('../assets/demo.js?v=20261228n');
+const { DEMO_DB_KEY, demoApi } = await import('../assets/demo.js?v=20261229a');
 const { getActivityState, getActivityPhase } = await import('../assets/activity.js?v=20261228n');
 const { state } = await import('../assets/config.js?v=20261227p');
 

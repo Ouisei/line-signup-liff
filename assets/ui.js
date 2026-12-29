@@ -1,10 +1,10 @@
 import { CONFIG, state } from './config.js?v=20261227p';
 import { parse, nowDate, escapeHtml } from './format.js?v=20261227p';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261228n';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261228n';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261229a';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261229a';
 
 const ICON = {
-  ball: `<svg class="icon" viewBox="0 0 24 24"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
+  ball: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
   refresh: `<svg class="icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>`
 };
 
@@ -202,9 +202,8 @@ export function renderHeader(pageName, headerOptions = {}){
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
   const nextLang = SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(lang) + 1) % SUPPORTED_LANGS.length];
 
-  const modeSwitch = pageName === 'admin'
-    ? `<a class="mode-switch is-active" href="index.html">Usr</a>`
-    : `<a class="mode-switch" href="admin.html">Adm</a>`;
+  const isAdmin = pageName === 'admin';
+  const modeTitle = t(isAdmin ? 'header.switchToUser' : 'header.switchToAdmin');
 
   const demoOn = isDemoEnabled();
   const modeBar = opts.showDemoSwitcher
@@ -244,7 +243,9 @@ export function renderHeader(pageName, headerOptions = {}){
     <div class="top-row">
       <div>
         <div class="brand">
-          <span class="ball" aria-hidden="true">${ICON.ball}</span>
+          <button class="ball${isAdmin ? ' is-active' : ''}" id="btnModeSwitch" type="button"
+                  aria-pressed="${isAdmin}" aria-label="${escapeHtml(t('header.adminMode'))}"
+                  title="${escapeHtml(modeTitle)}">${ICON.ball}</button>
           <span>${escapeHtml(t('nav.brandPlain'))}</span>
         </div>
       </div>
@@ -254,7 +255,6 @@ export function renderHeader(pageName, headerOptions = {}){
                 title="${escapeHtml(t('lang.label'))}">
           ${escapeHtml(lang.toUpperCase())}
         </button>
-        ${modeSwitch}
       </div>
     </div>
 
@@ -269,8 +269,9 @@ export function renderHeader(pageName, headerOptions = {}){
     renderHeader(pageName, headerOptions);
   });
 
-  host.querySelector('a.mode-switch')?.addEventListener('click', (event) => {
+  host.querySelector('#btnModeSwitch')?.addEventListener('click', (event) => {
     event.stopPropagation();
+    window.location.assign(isAdmin ? 'index.html' : 'admin.html');
   });
 
   host.querySelector('#btnDemoSwitch')?.addEventListener('click', () => {

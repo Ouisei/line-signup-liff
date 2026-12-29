@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261228n">
+<link rel="stylesheet" href="assets/style.css?v=20261229a">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -64,16 +64,16 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, api, toast, initPage
-} from './assets/app.js?v=20261228n';
-import { withLoading, getCapacityBand } from './assets/ui.js?v=20261228n';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261228n';
+} from './assets/app.js?v=20261229a';
+import { withLoading, getCapacityBand } from './assets/ui.js?v=20261229a';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261229a';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, getActivityState, isFormedUnderMin
 } from './assets/activity.js?v=20261228n';
 import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261228n';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261229a';
 import { createEmergencyTransitions } from './assets/transitions.js?v=20261228n';
-import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261228n';
+import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261229a';
 
 let PAST_EXPANDED = false;
 const emergencyTransitions = createEmergencyTransitions();

@@ -11,6 +11,7 @@
 - 只有管理员手动中止才进入 `ABORTED`
 - 18:30 取消/变更截止与人数判定时间相互独立
 - 中文、日文、英文三语界面与文案
+- 顶部篮球按钮在用户页和管理员页之间切换；管理员验证规则不变
 - 浏览器本地 Demo，可跳转时间、切换用户并重置数据
 - Functional Neo-Brutalism 视觉：粗黑描边、硬投影、等宽数字、有限红/橙/绿/琥珀色板
 
@@ -219,7 +220,7 @@ Google Sheets 工作表：
 node --check assets/activity.js
 node --check assets/i18n.js
 node --check assets/demo.js
-node --test tests\roster-render.test.mjs tests\waitlist.test.mjs tests\transitions.test.mjs
+node --test tests\header.test.mjs tests\roster-render.test.mjs tests\waitlist.test.mjs tests\transitions.test.mjs
 ```
 
 页面内的 module script 可先提取为 `.mjs` 再检查。提交前建议执行：
