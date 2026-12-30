@@ -126,10 +126,11 @@ test('class tabs retain scroll on redraw and admin add stays outside the tab lis
   const html = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../assets/style.css', import.meta.url), 'utf8');
   let tabList = null;
+  let tabMarkup = '';
   let addClick;
   let dialogOpened = false;
   const host = {
-    set innerHTML(value) { tabList = value.includes('class="class-tabs"') ? { scrollLeft: 0 } : null; },
+    set innerHTML(value) { tabMarkup = value; tabList = value.includes('class="class-tabs') ? { scrollLeft: 0 } : null; },
     querySelector(selector) { return selector === '.class-tabs' ? tabList : null; },
     querySelectorAll() { return []; }
   };
@@ -159,6 +160,11 @@ test('class tabs retain scroll on redraw and admin add stays outside the tab lis
   render();
   assert.equal(tabList, null);
   assert.match(addHost.innerHTML, /class="class-add"/);
+  context.admin = false;
+  classes = [{ classId: 'c1', name: 'Team' }];
+  render();
+  assert.match(tabMarkup, /class="class-tabs stub-tabs" role="tablist"/);
+  assert.match(tabMarkup, /class="class-tab stub-tab" role="tab"[^>]*aria-selected="true"/);
 
   assert.match(html, /class="admin-class-nav">\s*<div id="classNav"><\/div>\s*<div id="classAddHost"><\/div>/);
   assert.match(css, /\.admin-class-nav\s*\{[^}]*display:\s*flex;/);

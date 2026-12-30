@@ -1,10 +1,10 @@
 import { CONFIG, state } from './config.js?v=20261227p';
-import { parse, nowDate, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart } from './format.js?v=20261230z';
-import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml, renderHeader } from './ui.js?v=20261230z';
-import { liffAutoLogin, ensureAdminAuth } from './auth.js?v=20261230z';
-import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js?v=20261230z';
-import { isDemoEnabled, demoApi } from './demo.js?v=20261230z';
-import { t } from './i18n.js?v=20261230z';
+import { parse, nowDate, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart } from './format.js?v=20261230aa';
+import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml, renderHeader } from './ui.js?v=20261230aa';
+import { liffAutoLogin, ensureAdminAuth } from './auth.js?v=20261230aa';
+import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js?v=20261230aa';
+import { isDemoEnabled, demoApi } from './demo.js?v=20261230aa';
+import { t } from './i18n.js?v=20261230aa';
 
 export const ACTIVE = CONFIG.ACTIVE;
 
@@ -43,14 +43,6 @@ export async function initPage(pageName, onReady, headerOptions = {}) {
   }
 
   if (demoOn || state.apiUrl) await loadState();
-
-  const headerHost = document.getElementById('siteHeader') || document.getElementById('header');
-  headerHost?.addEventListener('click', async (e) => {
-    if (e.target.closest('#btnRefresh')) {
-      await loadState();
-      await onReady('refresh');
-    }
-  });
 
   await onReady();
 }
