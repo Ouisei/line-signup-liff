@@ -1,10 +1,19 @@
 import { CONFIG, state } from './config.js?v=20261227p';
-import { parse, nowDate, escapeHtml, normalizeVenueNumbering } from './format.js?v=20261230y';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261230y';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261230y';
+import { parse, nowDate, escapeHtml, normalizeVenueNumbering } from './format.js?v=20261230clock2';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261230clock2';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261230clock2';
 
 const ICON = {
-  ball: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`
+  ball: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 2v20M2 12h20M5 5c4 3 4 11 0 14M19 5c-4 3-4 11 0 14"/></svg>`,
+  userBall: `<svg class="icon" viewBox="0 0 44 44" aria-hidden="true" focusable="false">
+    <defs><clipPath id="ballClip"><circle cx="22" cy="22" r="19"/></clipPath></defs>
+    <g clip-path="url(#ballClip)">
+      <rect width="44" height="44" fill="#d7ff2e" stroke="none"/>
+      <path d="M22 0V44M0 22H44" stroke="#0a0a0a" stroke-width="2.6"/>
+      <path d="M7.5 6C15 13.5 15 30.5 7.5 38M36.5 6C29 13.5 29 30.5 36.5 38" stroke="#0a0a0a" stroke-width="2.6" fill="none"/>
+    </g>
+    <circle cx="22" cy="22" r="19" fill="none" stroke="#0a0a0a" stroke-width="2.8"/>
+  </svg>`
 };
 
 let toastTimer = null;
@@ -20,9 +29,28 @@ function formatCountdown(ms) {
   return `${h}:${m}:${s}`;
 }
 
+function countdownMarkup(text) {
+  return text.split(':').map(part => `<span aria-hidden="true">${escapeHtml(part)}</span>`)
+    .join('<span class="countdown-colon" aria-hidden="true"><i></i><i></i></span>');
+}
+
 function setCountdownText(element, text) {
-  element.textContent = text;
+  const isClock = /^(?:\d+|--):(?:\d{2}|--):(?:\d{2}|--)$/.test(text);
+  if (isClock) {
+    element.innerHTML = countdownMarkup(text);
+    element.setAttribute('aria-label', text);
+  } else {
+    element.textContent = text;
+    element.removeAttribute('aria-label');
+  }
+  element.classList.toggle('is-empty', text === '--:--:--');
   element.classList.toggle('is-long', text.length > 8);
+  element.classList.toggle('is-live-text', !isClock);
+  element.style.fontSize = '';
+  if (element.clientWidth && element.scrollWidth > element.clientWidth) {
+    const fontSize = parseFloat(getComputedStyle(element).fontSize);
+    element.style.fontSize = `${fontSize * (element.clientWidth - 1) / element.scrollWidth}px`;
+  }
 }
 
 function formatCountdownTarget(act) {
@@ -239,7 +267,7 @@ export function renderHeader(pageName, headerOptions = {}){
     ? `<div class="countdown-row">
         <span class="countdown-live" id="countdownLive"></span>
         <span class="countdown-label">${escapeHtml(t('header.nextTipOff'))}</span>
-        <strong class="countdown-value" id="countdownValue">--:--:--</strong>
+        <strong class="countdown-value is-empty" id="countdownValue" role="timer" aria-label="--:--:--">${countdownMarkup('--:--:--')}</strong>
         <span class="countdown-target" id="countdownTarget">${escapeHtml(t('header.noUpcoming'))}</span>
       </div>`
     : '';
@@ -250,7 +278,7 @@ export function renderHeader(pageName, headerOptions = {}){
         <div class="brand">
           <button class="ball${isAdmin ? ' is-active' : ''}" id="btnModeSwitch" type="button"
                   aria-pressed="${isAdmin}" aria-label="${escapeHtml(t('header.adminMode'))}"
-                  title="${escapeHtml(modeTitle)}">${ICON.ball}</button>
+                  title="${escapeHtml(modeTitle)}">${isAdmin ? ICON.ball : ICON.userBall}</button>
           <span>${escapeHtml(t('nav.brandPlain'))}</span>
         </div>
       </div>

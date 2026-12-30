@@ -35,7 +35,7 @@ const zh = {
   'header.switchToAdmin': '切换到管理员界面',
   'header.switchToUser': '切换到用户界面',
   'header.liveNow': 'LIVE NOW',
-  'header.noUpcoming': 'NO UPCOMING GAME',
+  'header.noUpcoming': '暂无比赛',
   'header.target': '{date} {time} · {venue}',
   'weekday.sun': '日',
   'weekday.mon': '一',
@@ -317,7 +317,7 @@ const ja = {
   'common.close': '閉じる',
 
   'nav.brand': '申込 Bot',
-  'nav.brandPlain': '申込 Bot',
+  'nav.brandPlain': '申込Bot',
   'nav.user': 'イベント申込',
   'nav.admin': '管理画面',
 
@@ -335,7 +335,7 @@ const ja = {
   'header.switchToAdmin': '管理画面に切り替え',
   'header.switchToUser': 'ユーザー画面に切り替え',
   'header.liveNow': 'LIVE NOW',
-  'header.noUpcoming': 'NO UPCOMING GAME',
+  'header.noUpcoming': '予定されている試合はありません',
   'header.target': '{date} {time} · {venue}',
   'weekday.sun': '日',
   'weekday.mon': '月',
