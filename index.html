@@ -9,7 +9,7 @@
 <meta http-equiv="Expires" content="0">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <title>报名 Bot · 活动报名</title>
-<link rel="stylesheet" href="assets/style.css?v=20261230v">
+<link rel="stylesheet" href="assets/style.css?v=20261230w">
 </head>
 <body class="user-page">
 <div class="user-ticket">
@@ -67,18 +67,18 @@
 import {
   CONFIG, state, escapeHtml, getActivityDatePart, occupied, waitlistPosition,
   statusBadge, quotaHtml, api, toast, initPage
-} from './assets/app.js?v=20261230v';
-import { withLoading, getCapacityBand } from './assets/ui.js?v=20261230v';
-import { normalizeLocationNumbering } from './assets/format.js?v=20261230v';
-import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230v';
+} from './assets/app.js?v=20261230w';
+import { withLoading, getCapacityBand } from './assets/ui.js?v=20261230w';
+import { normalizeLocationNumbering } from './assets/format.js?v=20261230w';
+import { t, getLang, localizePresetNote } from './assets/i18n.js?v=20261230w';
 import {
   getActivityMinCapacity, getActivityCutoffDate, getActivityPhase, getActivityState, hasActivityStarted, isActivityInProgress, isFormedUnderMin
-} from './assets/activity.js?v=20261230v';
+} from './assets/activity.js?v=20261230w';
 import { readNotesCache, getActivityNote } from './assets/notes.js?v=20261227p';
-import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230v';
+import { syncAfterWrite, loadStateCache, saveStateCache } from './assets/sync.js?v=20261230w';
 import { createEmergencyTransitions } from './assets/transitions.js?v=20261228n';
-import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261230v';
-import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId } from './assets/classes-ui.js?v=20261230v';
+import { sortParticipants, renderRosterPanel } from './assets/roster.js?v=20261230w';
+import { initClassTabs, renderClassTabs, getSelectedClass, getSelectedClassId } from './assets/classes-ui.js?v=20261230w';
 
 let PAST_EXPANDED = false;
 let MY_STATUS_EXPANDED = false;

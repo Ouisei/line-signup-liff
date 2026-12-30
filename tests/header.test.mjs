@@ -86,14 +86,24 @@ test('user ticket retains editable identity controls without rendering refresh',
 
   assert.match(html, /class="user-ticket">\s*<header id="siteHeader"><\/header>\s*<div id="classNav"><\/div>/);
   assert.match(css, /\.user-page \.top-card::before,\s*\.user-page \.top-card::after\s*\{[^}]*clip-path:polygon\([^}]*55% 100%[^}]*mask-image:[^}]*radial-gradient\([^}]*radial-gradient\([^}]*mask-composite:intersect;/);
-  assert.match(css, /\.user-page \.top-card::before\s*\{[^}]*--notch-radius:10px;[^}]*inset:0 0 -3\.5px;[^}]*background:#000;/);
-  assert.match(css, /\.user-page \.top-card::after\s*\{[^}]*--notch-radius:12\.5px;[^}]*inset:2\.5px;[^}]*background-color:#FAF8F3;/);
+  assert.match(css, /\.user-page \.top-card::before\s*\{[^}]*--notch-radius:10px;[^}]*inset:0 0 -6px;[^}]*background:#0a0d12;/);
+  assert.match(css, /\.user-page \.top-card::after\s*\{[^}]*--notch-radius:12\.5px;[^}]*inset:2\.5px;[^}]*background-color:#f6f1e4;/);
   assert.match(css, /\.user-page #classNav\s*\{[^}]*margin:-8px 12px 0;/);
   assert.doesNotMatch(css, /\.user-page #classNav::before/);
   assert.match(css, /\.user-page \.class-tab\s*\{[^}]*flex-basis:calc\(\(100% - 18px\) \/ 4\);/);
-  assert.match(css, /\.user-page \.class-tab\[aria-selected="true"\]\s*\{\s*background:#D4FF00;/);
-  assert.match(css, /\.user-page \.mode-strip \.btn\s*\{[^}]*border:2px solid #000;[^}]*background:#FAF8F3;[^}]*box-shadow:0 3px 0 #000;[^}]*color:#000 !important;/);
+  assert.match(css, /\.user-page \.class-tab\[aria-selected="true"\]\s*\{\s*background:#d8ff3e;/);
+  assert.match(css, /\.user-page \.mode-strip \.btn\s*\{[^}]*border:2px solid #0a0d12;[^}]*background:#f6f1e4;[^}]*box-shadow:0 3px 0 #080b10;[^}]*color:#0a0d12 !important;/);
   assert.match(css, /\.user-page \.countdown-target\s*\{[^}]*white-space:nowrap;[^}]*text-overflow:ellipsis;/);
+});
+
+test('street ticket uses mesh, paper and a circular countdown indicator', async () => {
+  const css = await readFile(new URL('../assets/style.css', import.meta.url), 'utf8');
+  assert.match(css, /body\s*\{[^}]*background-color:#141a1e;[^}]*repeating-linear-gradient\(45deg[^}]*repeating-linear-gradient\(-45deg/);
+  assert.doesNotMatch(css, /background-image:radial-gradient\((?:var\(--dot\)|#332454)/);
+  assert.match(css, /\.brand \.ball\s*\{[^}]*border-radius:50%;[^}]*background:#d8ff3e;[^}]*border:2\.5px solid #0a0d12;/);
+  assert.match(css, /\.lang-badge\s*\{[^}]*background:#f6f1e4;[^}]*border:2\.5px solid #0a0d12;/);
+  assert.match(css, /\.user-page \.countdown-live\s*\{[^}]*border-radius:50%;[^}]*background:#d8ff3e;/);
+  assert.match(css, /\.user-page \.countdown-target\s*\{[^}]*color:#0a0d12;[^}]*font-weight:900;/);
 });
 
 test('ticket countdown renders both a numeric countdown and LIVE NOW', async () => {
