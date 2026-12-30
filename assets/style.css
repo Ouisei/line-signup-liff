@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@800&family=JetBrains+Mono:wght@600;700&family=Noto+Sans+JP:wght@600;700;900&family=Outfit:wght@600;700;800;900&family=Rubik:wght@700;800;900&family=Space+Grotesk:wght@600;700;800;900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Noto+Sans+JP:wght@500;700&family=Noto+Sans+SC:wght@500;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@700&display=swap");
 
 :root{
   --ink:#14151A;
@@ -40,9 +40,10 @@
   --slot-pattern-alt:#F1ECFF;
   --focus:#00C2FF;
 
-  --font-display:"Outfit","Space Grotesk","Noto Sans JP","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --font-display:"Space Grotesk","Noto Sans JP","Noto Sans SC","Hiragino Sans",sans-serif;
   --font-title:var(--font-display);
-  --font-mono:"JetBrains Mono","SFMono-Regular","Roboto Mono",ui-monospace,monospace;
+  --font-clock:"Chakra Petch","JetBrains Mono","IBM Plex Mono",monospace;
+  --font-mono:"Space Mono","Courier Prime","Noto Sans JP",monospace;
 
   --border-w:2.5px;
   --radius-card:28px;
@@ -69,6 +70,8 @@ body{
   min-height:100dvh;
   color:var(--ink);
   font-family:var(--font-display);
+  font-weight:700;
+  letter-spacing:-.02em;
   font-variant-numeric:tabular-nums;
   background-color:#121212;
   background-image:
@@ -146,8 +149,10 @@ main.wrap{
   border-radius:12px 12px 6px 6px;
   background:var(--cream);
   box-shadow:0 4px 0 var(--ink);
-  font-size:12px;
-  font-weight:900;
+  font-family:var(--font-display);
+  font-size:15px;
+  font-weight:700;
+  letter-spacing:-.02em;
 }
 .class-tab[aria-selected="true"]{ background:var(--lime); }
 .class-add{
@@ -665,11 +670,11 @@ main.wrap{
   min-width:0;
   gap:10px;
   color:#0a0a0a;
-  font-family:"Noto Sans SC","Noto Sans JP",sans-serif;
-  font-size:31px;
+  font-family:var(--font-display);
+  font-size:30px;
   font-style:normal;
-  font-weight:900;
-  letter-spacing:-.2px;
+  font-weight:700;
+  letter-spacing:-.03em;
   line-height:1;
   white-space:nowrap;
 }
@@ -700,10 +705,10 @@ main.wrap{
   border:3px solid #0a0a0a;
   box-shadow:inset 0 -2px 0 rgba(0,0,0,.08);
   color:#0a0a0a;
-  font-family:"Noto Sans SC","Noto Sans JP",sans-serif;
-  font-size:15px;
-  font-weight:800;
-  letter-spacing:normal;
+  font-family:var(--font-display);
+  font-size:14.5px;
+  font-weight:700;
+  letter-spacing:0;
   line-height:1;
 }
 .user-page .lang-badge::before{ content:""; display:block; position:absolute; inset:-1px; }
@@ -729,9 +734,9 @@ main.wrap{
   padding-left:0;
   padding-right:0;
   color:#0a0a0a;
-  font-family:"Inter","Noto Sans JP","Noto Sans SC",sans-serif;
+  font-family:var(--font-display);
   font-size:14px;
-  font-weight:800;
+  font-weight:700;
   letter-spacing:.06em;
   line-height:1;
 }
@@ -743,18 +748,18 @@ main.wrap{
   padding-left:0;
   padding-right:0;
   color:#0a0a0a;
-  font-family:"Rubik","Noto Sans JP","Noto Sans SC","Helvetica Neue",sans-serif;
+  font-family:var(--font-clock);
   font-size:clamp(64px, 17vw, 78px);
   font-style:normal;
-  font-weight:800;
+  font-weight:700;
   font-variant-numeric:tabular-nums;
-  line-height:1;
-  letter-spacing:-.5px;
+  line-height:.95;
+  letter-spacing:-.01em;
   transform:none;
   white-space:nowrap;
 }
 .user-page .countdown-value > span{ flex:none; }
-.user-page .countdown-value.is-empty{ font-size:clamp(58px, 16vw, 76px); }
+.user-page .countdown-value.is-empty{ font-size:clamp(56px, 15.5vw, 72px); }
 .user-page .countdown-value.is-live-text{ font-size:clamp(30px, 8vw, 42px); }
 .user-page .countdown-colon{
   display:inline-flex;
@@ -801,13 +806,14 @@ main.wrap{
   position:relative;
   isolation:isolate;
   display:flex;
-  flex:0 0 clamp(170px, calc(100vw - 175px), 200px);
+  flex:1 1 auto;
   align-items:center;
   gap:4px;
   min-width:0;
+  max-width:calc(100% - 104px);
   min-height:44px;
-  margin-left:-8px;
-  padding:0 9px 0 6px;
+  margin-left:-4px;
+  padding:0 14px 0 16px;
   transform:rotate(-2.5deg);
 }
 .user-page .mode-identity::before,
@@ -817,20 +823,38 @@ main.wrap{
   pointer-events:none;
   clip-path:polygon(0 0, 100% 0, 98% 8%, 100% 16%, 98% 24%, 100% 32%, 98% 40%, 100% 48%, 98% 56%, 100% 64%, 98% 72%, 100% 80%, 98% 88%, 100% 96%, 98% 100%, 2% 100%, 0 96%, 2% 88%, 0 80%, 2% 72%, 0 64%, 2% 56%, 0 48%, 2% 40%, 0 32%, 2% 24%, 0 16%, 2% 8%);
 }
-.user-page .mode-identity::before{ z-index:-2; inset:0 -4px -4px 0; background:#050505; }
+.user-page .mode-identity::before{ z-index:-1; inset:0 -4px -4px 0; background:#050505; }
 .user-page .mode-identity::after{
-  z-index:-1;
+  z-index:0;
   inset:3px;
   background:#f7f3e6;
 }
-.user-page .mode-label{ font-family:var(--font-mono); font-size:clamp(10px, 3.2vw, 13px); }
+.user-page .mode-label{
+  position:relative;
+  z-index:1;
+  flex:none;
+  font-family:var(--font-mono);
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.03em;
+  line-height:1;
+  white-space:nowrap;
+}
 .user-page .mode-input-wrap{
+  position:relative;
+  z-index:1;
   display:inline-flex;
   flex:0 1 auto;
   align-items:center;
   min-width:0;
   max-width:60%;
-  font:700 12px var(--font-mono);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-family:"Space Mono","Noto Sans JP","Noto Sans SC",sans-serif;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.03em;
+  line-height:1;
 }
 .user-page .mode-input-wrap::before{ content:"["; }
 .user-page .mode-input-wrap::after{ content:"]"; }
@@ -846,6 +870,9 @@ main.wrap{
   background:transparent;
   box-shadow:none;
   color:#000;
+  font-family:"Space Mono","Noto Sans JP","Noto Sans SC",sans-serif;
+  font-weight:700;
+  text-overflow:ellipsis;
 }
 @supports (field-sizing:content){
   .user-page .mode-strip input{ field-sizing:content; width:auto; min-width:2ch; }
@@ -864,8 +891,10 @@ main.wrap{
   box-shadow:0 5px 0 #050505;
   color:#0a0a0a !important;
   -webkit-text-fill-color:#0a0a0a;
-  font-size:16px;
-  font-weight:900;
+  font-family:var(--font-display);
+  font-size:15.5px;
+  font-weight:700;
+  letter-spacing:-.02em;
   white-space:nowrap;
 }
 .user-page #classNav{
@@ -888,16 +917,20 @@ main.wrap{
   background:#f6f1e4;
   box-shadow:0 5px 0 #050505;
   color:#0a0a0a;
-  font-size:clamp(15px, 3.5vw, 16px);
+  font-family:var(--font-display);
+  font-size:15px;
+  font-weight:700;
+  letter-spacing:-.02em;
 }
 .user-page .class-tab[aria-selected="true"]{ background:#ccff00; }
 @media (max-width:360px){
   .user-page .countdown-value{ font-size:clamp(44px, 15.5vw, 64px); }
+  .user-page .countdown-value.is-empty{ font-size:clamp(40px, 14vw, 56px); }
   .user-page .countdown-target{ font-size:14.5px; }
   .user-page .mode-strip{ gap:8px; padding:8px 10px 24px; }
-  .user-page .mode-identity{ gap:1px; padding:0 3px; }
-  .user-page .mode-label{ font-size:10px; letter-spacing:-.25px; }
-  .user-page .mode-strip .btn{ padding:6px; }
+  .user-page .mode-identity{ gap:2px; padding:0 14px 0 16px; }
+  .user-page .mode-label{ font-size:10.5px; letter-spacing:0; }
+  .user-page .mode-strip .btn{ padding:6px; font-size:15px; }
 }
 .user-page .countdown-value.is-long{ font-size:clamp(38px, 14.5vw, 70px); }
 
@@ -1123,10 +1156,11 @@ main.wrap{
 
 h2{
   display:inline-block;
-  font-size:15px;
+  font-family:var(--font-display);
+  font-size:15.5px;
   line-height:1.2;
-  font-weight:900;
-  letter-spacing:.02em;
+  font-weight:700;
+  letter-spacing:-.02em;
   background:var(--lime);
   border:var(--b);
   border-radius:var(--radius-pill);
@@ -1472,8 +1506,10 @@ h2::before{
   padding:8px 12px;
   flex-wrap:nowrap;
   white-space:nowrap;
-  font-size:clamp(10px, 3.2vw, 13px);
-  font-weight:800;
+  font-family:var(--font-display);
+  font-size:14px;
+  font-weight:700;
+  letter-spacing:-.01em;
   text-align:left;
   touch-action:manipulation;
 }
