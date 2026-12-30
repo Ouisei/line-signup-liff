@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=JetBrains+Mono:wght@600;700&family=Noto+Sans+JP:wght@600;700;900&family=Outfit:wght@600;700;800;900&family=Rubik:wght@700;800;900&family=Space+Grotesk:wght@600;700;800;900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@800&family=JetBrains+Mono:wght@600;700&family=Noto+Sans+JP:wght@600;700;900&family=Outfit:wght@600;700;800;900&family=Rubik:wght@700;800;900&family=Space+Grotesk:wght@600;700;800;900&display=swap");
 
 :root{
   --ink:#14151A;
@@ -660,7 +660,7 @@ main.wrap{
   background-color:#f7f3e6;
   background-image:var(--grain);
 }
-.user-page .top-row{ align-items:center; min-height:42px; margin:2px 4px 0; }
+.user-page .top-row{ align-items:center; min-height:42px; margin:2px 6px 0; }
 .user-page .brand{
   min-width:0;
   gap:10px;
@@ -710,34 +710,34 @@ main.wrap{
 .user-page .lang-badge:active,
 .user-page .lang-badge:hover{ background:#e2dfd3; box-shadow:inset 0 -2px 0 rgba(0,0,0,.08); }
 .user-page .countdown-row{
-  grid-template-columns:11px minmax(0, 1fr);
-  gap:0 8px;
-  margin-top:16px;
+  grid-template-columns:13px minmax(0, 1fr);
+  gap:0 9px;
+  margin:16px 6px 0;
   padding-top:14px;
   border-top:2px dashed #c5bfb0;
 }
 .user-page .countdown-live{
-  width:11px;
-  height:11px;
+  width:13px;
+  height:13px;
   border:2px solid #0a0a0a;
   border-radius:50%;
-  background:#7cf53a;
+  background:#57e66a;
 }
 .user-page .countdown-live.is-live{ background:var(--red); }
-.user-page .countdown-label{ color:#0a0a0a; font-family:var(--font-display); font-size:13px; font-weight:800; letter-spacing:1px; }
+.user-page .countdown-label{ color:#0a0a0a; font-family:"Inter","Noto Sans JP","Noto Sans SC",sans-serif; font-size:14px; font-weight:800; letter-spacing:.06em; line-height:1; }
 .user-page .countdown-value{
   display:flex;
   align-items:center;
   overflow:hidden;
   margin-top:10px;
   color:#0a0a0a;
-  font-family:"Barlow Condensed","Barlow","DIN Alternate","Roboto Condensed","Noto Sans JP",sans-serif;
-  font-size:clamp(68px, 18.5vw, 86px);
+  font-family:"Rubik","Noto Sans JP","Noto Sans SC","Helvetica Neue",sans-serif;
+  font-size:clamp(64px, 17vw, 78px);
   font-style:normal;
-  font-weight:700;
+  font-weight:800;
   font-variant-numeric:tabular-nums;
-  line-height:.86;
-  letter-spacing:-1px;
+  line-height:1;
+  letter-spacing:-.5px;
   transform:none;
   white-space:nowrap;
 }
@@ -750,25 +750,25 @@ main.wrap{
   justify-content:center;
   align-items:center;
   gap:.16em;
-  width:.24em;
-  height:.86em;
-  margin:0 .05em;
+  width:.26em;
+  height:.9em;
+  margin:0 .04em;
 }
 .user-page .countdown-colon i{
   display:block;
-  width:.115em;
-  height:.115em;
+  width:.14em;
+  height:.14em;
   border-radius:50%;
   background:#0a0a0a;
 }
 .user-page .countdown-target{
   overflow:hidden;
-  margin-top:8px;
+  margin-top:10px;
   color:#0a0a0a;
-  font-family:"Noto Sans SC","Noto Sans JP",sans-serif;
-  font-size:16.5px;
+  font-family:"Noto Sans JP","Noto Sans SC",sans-serif;
+  font-size:17px;
   font-weight:700;
-  letter-spacing:0;
+  letter-spacing:.01em;
   line-height:1.3;
   white-space:nowrap;
   text-overflow:ellipsis;

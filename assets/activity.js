@@ -1,4 +1,4 @@
-import { getActivityDatePart, nowDate, parse } from './format.js?v=20261230clock2';
+import { getActivityDatePart, nowDate, parse } from './format.js?v=20261230clock3';
 import { CONFIG, state } from './config.js?v=20261227p';
 
 export const DEFAULT_MIN_CAPACITY = 10;

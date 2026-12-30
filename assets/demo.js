@@ -1,7 +1,7 @@
 import { CONFIG, state } from './config.js?v=20261227p';
-import { getActivityDatePart, parse, normalizeLocationNumbering } from './format.js?v=20261230clock2';
-import { getActivityState, isMinimumEnabled } from './activity.js?v=20261230clock2';
-import { t, localizePresetNote } from './i18n.js?v=20261230clock2';
+import { getActivityDatePart, parse, normalizeLocationNumbering } from './format.js?v=20261230clock3';
+import { getActivityState, isMinimumEnabled } from './activity.js?v=20261230clock3';
+import { t, localizePresetNote } from './i18n.js?v=20261230clock3';
 
 export const DEMO_ENABLED_KEY = 'signup_bot_demo_enabled_v1';
 export const DEMO_DB_KEY = 'signup_bot_demo_db_v2';

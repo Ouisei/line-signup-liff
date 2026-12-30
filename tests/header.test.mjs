@@ -127,14 +127,15 @@ test('street ticket uses mesh, paper and a circular countdown indicator', async 
   const css = await readFile(new URL('../assets/style.css', import.meta.url), 'utf8');
   assert.match(css, /body\s*\{[^}]*background-color:#121212;[^}]*repeating-linear-gradient\(45deg[^}]*repeating-linear-gradient\(-45deg/);
   assert.doesNotMatch(css, /background-image:radial-gradient\((?:var\(--dot\)|#332454)/);
-  assert.match(css, /\.user-page \.top-row\s*\{[^}]*align-items:center;[^}]*min-height:42px;[^}]*margin:2px 4px 0;/);
+  assert.match(css, /\.user-page \.top-row\s*\{[^}]*align-items:center;[^}]*min-height:42px;[^}]*margin:2px 6px 0;/);
   assert.match(css, /\.user-page \.brand\s*\{[^}]*gap:10px;[^}]*font-size:31px;[^}]*font-weight:900;[^}]*white-space:nowrap;/);
   assert.match(css, /\.user-page \.brand \.ball\s*\{[^}]*width:42px;[^}]*height:42px;[^}]*background:transparent;[^}]*border:none;[^}]*box-shadow:none;/);
   assert.match(css, /\.user-page \.brand \.ball \.icon\s*\{[^}]*width:42px;[^}]*height:42px;/);
   assert.match(css, /\.user-page \.lang-badge\s*\{[^}]*width:42px;[^}]*height:42px;[^}]*background:#e2dfd3;[^}]*border:3px solid #0a0a0a;[^}]*font-size:15px;/);
-  assert.match(css, /\.user-page \.countdown-live\s*\{[^}]*width:11px;[^}]*height:11px;[^}]*border:2px solid #0a0a0a;[^}]*border-radius:50%;[^}]*background:#7cf53a;/);
-  assert.match(css, /\.user-page \.countdown-value\s*\{[^}]*font-family:"Barlow Condensed"[^}]*font-style:normal;[^}]*font-weight:700;[^}]*transform:none;/);
-  assert.match(css, /\.user-page \.countdown-target\s*\{[^}]*color:#0a0a0a;[^}]*font-family:"Noto Sans SC","Noto Sans JP",sans-serif;[^}]*font-size:16\.5px;[^}]*font-weight:700;/);
+  assert.match(css, /\.user-page \.countdown-row\s*\{[^}]*grid-template-columns:13px[^}]*gap:0 9px;[^}]*margin:16px 6px 0;/);
+  assert.match(css, /\.user-page \.countdown-live\s*\{[^}]*width:13px;[^}]*height:13px;[^}]*border:2px solid #0a0a0a;[^}]*border-radius:50%;[^}]*background:#57e66a;/);
+  assert.match(css, /\.user-page \.countdown-value\s*\{[^}]*font-family:"Rubik"[^}]*font-style:normal;[^}]*font-weight:800;[^}]*transform:none;/);
+  assert.match(css, /\.user-page \.countdown-target\s*\{[^}]*color:#0a0a0a;[^}]*font-family:"Noto Sans JP","Noto Sans SC",sans-serif;[^}]*font-size:17px;[^}]*font-weight:700;/);
 });
 
 test('ticket countdown renders both a numeric countdown and LIVE NOW', async () => {
