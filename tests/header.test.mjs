@@ -85,10 +85,11 @@ test('user ticket retains editable identity controls without rendering refresh',
   renderHeader('admin');
 
   assert.match(html, /class="user-ticket">\s*<header id="siteHeader"><\/header>\s*<div id="classNav"><\/div>/);
-  assert.match(css, /\.user-ticket::before,\s*\.user-ticket::after\s*\{[^}]*clip-path:polygon\(12px 0/);
-  assert.match(css, /\.user-ticket::before\s*\{[^}]*inset:0 0 -3\.5px;[^}]*background:#000;/);
-  assert.match(css, /\.user-ticket::after\s*\{[^}]*inset:2\.5px;[^}]*background-color:#FAF8F3;/);
-  assert.match(css, /\.user-page \.top-card::before,\s*\.user-page \.top-card::after\s*\{[^}]*border-radius:50%;/);
+  assert.match(css, /\.user-page \.top-card::before,\s*\.user-page \.top-card::after\s*\{[^}]*clip-path:polygon\([^}]*55% 100%[^}]*mask-image:[^}]*radial-gradient\([^}]*radial-gradient\([^}]*mask-composite:intersect;/);
+  assert.match(css, /\.user-page \.top-card::before\s*\{[^}]*--notch-radius:10px;[^}]*inset:0 0 -3\.5px;[^}]*background:#000;/);
+  assert.match(css, /\.user-page \.top-card::after\s*\{[^}]*--notch-radius:12\.5px;[^}]*inset:2\.5px;[^}]*background-color:#FAF8F3;/);
+  assert.match(css, /\.user-page #classNav\s*\{[^}]*margin:-8px 12px 0;/);
+  assert.doesNotMatch(css, /\.user-page #classNav::before/);
   assert.match(css, /\.user-page \.class-tab\s*\{[^}]*flex-basis:calc\(\(100% - 18px\) \/ 4\);/);
   assert.match(css, /\.user-page \.class-tab\[aria-selected="true"\]\s*\{\s*background:#D4FF00;/);
   assert.match(css, /\.user-page \.mode-strip \.btn\s*\{[^}]*border:2px solid #000;[^}]*background:#FAF8F3;[^}]*box-shadow:0 3px 0 #000;[^}]*color:#000 !important;/);

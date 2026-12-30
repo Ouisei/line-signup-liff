@@ -596,31 +596,16 @@ main.wrap{
   max-width:416px;
   margin:max(20px, env(safe-area-inset-top, 0px)) auto 0;
 }
-.user-ticket::before,
-.user-ticket::after{
-  content:"";
-  position:absolute;
-  pointer-events:none;
-  clip-path:polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
-}
-.user-ticket::before{
-  z-index:-2;
-  inset:0 0 -3.5px;
-  background:#000;
-}
-.user-ticket::after{
-  z-index:-1;
-  inset:2.5px;
-  background-color:#FAF8F3;
-  background-image:var(--grain);
-}
 .user-page #siteHeader{
+  position:relative;
+  z-index:2;
   width:auto;
   max-width:none;
-  margin:2.5px 2.5px 0;
+  margin:0;
   padding:0;
 }
 .user-page .top-card{
+  isolation:isolate;
   padding:16px 16px 0;
   border:0;
   border-radius:0;
@@ -628,24 +613,41 @@ main.wrap{
   box-shadow:none;
   overflow:visible;
 }
+/* Two masked layers form the notched outline and stepped shadow. */
 .user-page .top-card::before,
 .user-page .top-card::after{
   content:"";
   position:absolute;
-  top:65px;
-  z-index:2;
-  width:20px;
-  height:20px;
-  border:2.5px solid #000;
-  border-radius:50%;
-  background-color:var(--canvas);
-  background-image:radial-gradient(var(--dot) 1.2px, transparent 1.2px);
-  background-size:16px 16px;
-  background-attachment:fixed;
   pointer-events:none;
+  clip-path:polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 55% 100%, calc(55% - 10px) calc(100% - 10px), 12px calc(100% - 10px), 0 calc(100% - 22px), 0 12px);
+  -webkit-mask-image:
+    radial-gradient(circle var(--notch-radius) at var(--notch-left) var(--notch-y), transparent 99%, #000 100%),
+    radial-gradient(circle var(--notch-radius) at var(--notch-right) var(--notch-y), transparent 99%, #000 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:
+    radial-gradient(circle var(--notch-radius) at var(--notch-left) var(--notch-y), transparent 99%, #000 100%),
+    radial-gradient(circle var(--notch-radius) at var(--notch-right) var(--notch-y), transparent 99%, #000 100%);
+  mask-composite:intersect;
 }
-.user-page .top-card::before{ left:-12px; clip-path:inset(0 0 0 50%); }
-.user-page .top-card::after{ right:-12px; clip-path:inset(0 50% 0 0); }
+.user-page .top-card::before{
+  --notch-radius:10px;
+  --notch-left:0px;
+  --notch-right:100%;
+  --notch-y:75px;
+  z-index:-2;
+  inset:0 0 -3.5px;
+  background:#000;
+}
+.user-page .top-card::after{
+  --notch-radius:12.5px;
+  --notch-left:-2.5px;
+  --notch-right:calc(100% + 2.5px);
+  --notch-y:72.5px;
+  z-index:-1;
+  inset:2.5px;
+  background-color:#FAF8F3;
+  background-image:var(--grain);
+}
 .user-page .top-row{ align-items:center; }
 .user-page .brand .ball{ background:#D4FF00; }
 .user-page .countdown-row{
@@ -673,10 +675,10 @@ main.wrap{
   align-items:center;
   gap:10px;
   margin:20px -16px 0;
-  padding:8px 14px 7px;
+  padding:8px 14px 20px;
   border:0;
   border-radius:0;
-  background:#EEECE4;
+  background:transparent;
 }
 .user-page .mode-identity{
   position:relative;
@@ -688,7 +690,7 @@ main.wrap{
   min-width:0;
   min-height:44px;
   padding:0 9px;
-  transform:rotate(-3deg);
+  transform:translateY(8px) rotate(-3deg);
 }
 .user-page .mode-identity::before,
 .user-page .mode-identity::after{
@@ -746,25 +748,16 @@ main.wrap{
 }
 .user-page #classNav{
   position:relative;
+  z-index:1;
   width:auto;
   max-width:none;
-  margin:0 2.5px 2.5px;
-  padding:12px 8px 7px;
+  margin:-8px 12px 0;
+  padding:0;
 }
-.user-page #classNav::before{
-  content:"";
-  position:absolute;
-  inset:0 0 auto;
-  height:10px;
-  background:
-    linear-gradient(#000,#000) left top / 50% 2.5px no-repeat,
-    linear-gradient(45deg, transparent 40%, #000 40% 60%, transparent 60%) 50% top / 10px 10px no-repeat,
-    linear-gradient(#000,#000) right bottom / calc(50% - 5px) 2.5px no-repeat;
-  pointer-events:none;
-}
-.user-page .class-tabs{ gap:6px; padding:4px 3px 5px; }
+.user-page .class-tabs{ gap:6px; padding:0 3px 5px; }
 .user-page .class-tab{
   flex-basis:calc((100% - 18px) / 4);
+  min-height:52px;
   padding:6px 2px;
   border:2px solid #000;
   border-radius:6px;
@@ -774,7 +767,7 @@ main.wrap{
 }
 .user-page .class-tab[aria-selected="true"]{ background:#D4FF00; }
 @media (max-width:360px){
-  .user-page .mode-strip{ gap:8px; padding:0 10px; }
+  .user-page .mode-strip{ gap:8px; padding:8px 10px 20px; }
   .user-page .mode-label{ font-size:9px; }
   .user-page .mode-strip .btn{ padding:6px; font-size:11px; }
 }
