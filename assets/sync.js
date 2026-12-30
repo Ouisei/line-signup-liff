@@ -1,6 +1,6 @@
 import { state } from './config.js?v=20261227p';
-import { loadState } from './api.js?v=20261230r';
-import { isDemoEnabled } from './demo.js?v=20261230r';
+import { loadState } from './api.js?v=20261230s';
+import { isDemoEnabled } from './demo.js?v=20261230s';
 
 function stateCacheKey() {
   return `bot_state_cache_v2_${isDemoEnabled() ? 'demo' : encodeURIComponent(state.apiUrl || 'none')}`;

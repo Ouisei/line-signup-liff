@@ -60,3 +60,34 @@ for (const lang of ['zh', 'ja', 'en']) {
     assert.equal(destination, 'index.html');
   });
 }
+
+test('user ticket retains editable identity controls without rendering refresh', async () => {
+  const { state } = await import('../assets/config.js?v=20261227p');
+  const app = await readFile(new URL('../assets/app.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../assets/style.css', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+
+  localStorage.setItem('signup_bot_demo_enabled_v1', '1');
+  state.currentUser = 'U1';
+  renderHeader('user', { showDemoSwitcher: true });
+  assert.match(host.innerHTML, /<label class="mode-label" for="demoUserInput">DEMO ROSTER<\/label>/);
+  assert.match(host.innerHTML, /id="demoUserInput" value="U1"/);
+  assert.match(host.innerHTML, /id="btnDemoSwitch"/);
+  assert.doesNotMatch(host.innerHTML, /btnRefresh|refresh-btn/);
+  assert.match(app, /closest\('#btnRefresh'\)[\s\S]*?await loadState\(\);[\s\S]*?await onReady\('refresh'\)/);
+
+  localStorage.removeItem('signup_bot_demo_enabled_v1');
+  state.currentName = 'Player';
+  renderHeader('user', { showDemoSwitcher: true });
+  assert.match(host.innerHTML, /<label class="mode-label" for="playerInput">/);
+  assert.match(host.innerHTML, /id="playerInput" value="Player"/);
+  assert.match(host.innerHTML, /id="btnPlayerChange"/);
+  renderHeader('admin');
+
+  assert.match(html, /class="user-ticket">\s*<header id="siteHeader"><\/header>\s*<div id="classNav"><\/div>/);
+  assert.match(css, /\.user-ticket\s*\{[^}]*border:2\.5px solid #000;[^}]*background-color:#FAF8F3;[^}]*box-shadow:0 3\.5px 0 #000;/);
+  assert.match(css, /\.user-page \.top-card::before,\s*\.user-page \.top-card::after\s*\{[^}]*border-radius:50%;/);
+  assert.match(css, /\.user-page \.class-tab\[aria-selected="true"\]\s*\{\s*background:#D4FF00;/);
+  assert.match(css, /\.user-page \.mode-strip \.btn\s*\{[^}]*background:#000;[^}]*color:#D4FF00 !important;[^}]*-webkit-text-fill-color:#D4FF00;/);
+  assert.match(css, /\.user-page \.countdown-target\s*\{[^}]*white-space:nowrap;[^}]*text-overflow:ellipsis;/);
+});

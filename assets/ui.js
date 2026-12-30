@@ -1,11 +1,10 @@
 import { CONFIG, state } from './config.js?v=20261227p';
-import { parse, nowDate, escapeHtml, normalizeVenueNumbering } from './format.js?v=20261230r';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261230r';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261230r';
+import { parse, nowDate, escapeHtml, normalizeVenueNumbering } from './format.js?v=20261230s';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261230s';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261230s';
 
 const ICON = {
-  ball: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
-  refresh: `<svg class="icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>`
+  ball: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`
 };
 
 let toastTimer = null;
@@ -210,17 +209,21 @@ export function renderHeader(pageName, headerOptions = {}){
   const modeBar = opts.showDemoSwitcher
     ? demoOn
       ? `<div class="mode-strip">
-          <span class="mode-label">${escapeHtml(t('header.demoRoster'))}</span>
-          <input id="demoUserInput" value="${escapeHtml(state.currentUser || '')}"
-                 placeholder="${escapeHtml(t('header.demoUserPlaceholder'))}">
+          <div class="mode-identity">
+            <label class="mode-label" for="demoUserInput">${escapeHtml(t('header.demoRoster'))}</label>
+            <span class="mode-input-wrap"><input id="demoUserInput" value="${escapeHtml(state.currentUser || '')}"
+                   placeholder="${escapeHtml(t('header.demoUserPlaceholder'))}"></span>
+          </div>
           <button class="btn" id="btnDemoSwitch" type="button">
             ${escapeHtml(t('header.demoSwitchBtn'))}
           </button>
         </div>`
       : `<div class="mode-strip">
-          <span class="mode-label">${escapeHtml(t('header.player'))}</span>
-          <input id="playerInput" value="${escapeHtml(state.currentName || state.currentUser || '')}"
-                 placeholder="${escapeHtml(t('header.playerPlaceholder'))}">
+          <div class="mode-identity">
+            <label class="mode-label" for="playerInput">${escapeHtml(t('header.player'))}</label>
+            <span class="mode-input-wrap"><input id="playerInput" value="${escapeHtml(state.currentName || state.currentUser || '')}"
+                   placeholder="${escapeHtml(t('header.playerPlaceholder'))}"></span>
+          </div>
           <button class="btn" id="btnPlayerChange" type="button">
             ${escapeHtml(t('header.change'))}
           </button>
@@ -233,10 +236,6 @@ export function renderHeader(pageName, headerOptions = {}){
         <span class="countdown-label">${escapeHtml(t('header.nextTipOff'))}</span>
         <strong class="countdown-value" id="countdownValue">--:--:--</strong>
         <span class="countdown-target" id="countdownTarget">${escapeHtml(t('header.noUpcoming'))}</span>
-        <button class="refresh-btn" id="btnRefresh" type="button">
-          ${ICON.refresh}
-          <span>${escapeHtml(t('common.refresh'))}</span>
-        </button>
       </div>`
     : '';
 
