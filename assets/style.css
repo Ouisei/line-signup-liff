@@ -616,7 +616,7 @@ main.wrap{
 }
 .user-page .top-card{
   isolation:isolate;
-  padding:16px 16px 0;
+  padding:18px 22px 0;
   border:0;
   border-radius:0;
   background:transparent;
@@ -660,7 +660,7 @@ main.wrap{
   background-color:#f7f3e6;
   background-image:var(--grain);
 }
-.user-page .top-row{ align-items:center; min-height:42px; margin:2px 6px 0; }
+.user-page .top-row{ align-items:center; justify-content:space-between; min-height:42px; margin:0; }
 .user-page .brand{
   min-width:0;
   gap:10px;
@@ -712,24 +712,36 @@ main.wrap{
 .user-page .countdown-row{
   grid-template-columns:13px minmax(0, 1fr);
   gap:0 9px;
-  margin:16px 6px 0;
-  padding-top:14px;
+  margin:12px 0 0;
+  padding:14px 0 0;
   border-top:2px dashed #c5bfb0;
 }
 .user-page .countdown-live{
   width:13px;
   height:13px;
+  flex:0 0 13px;
   border:2px solid #0a0a0a;
   border-radius:50%;
   background:#57e66a;
 }
 .user-page .countdown-live.is-live{ background:var(--red); }
-.user-page .countdown-label{ color:#0a0a0a; font-family:"Inter","Noto Sans JP","Noto Sans SC",sans-serif; font-size:14px; font-weight:800; letter-spacing:.06em; line-height:1; }
+.user-page .countdown-label{
+  padding-left:0;
+  padding-right:0;
+  color:#0a0a0a;
+  font-family:"Inter","Noto Sans JP","Noto Sans SC",sans-serif;
+  font-size:14px;
+  font-weight:800;
+  letter-spacing:.06em;
+  line-height:1;
+}
 .user-page .countdown-value{
   display:flex;
   align-items:center;
   overflow:hidden;
   margin-top:10px;
+  padding-left:0;
+  padding-right:0;
   color:#0a0a0a;
   font-family:"Rubik","Noto Sans JP","Noto Sans SC","Helvetica Neue",sans-serif;
   font-size:clamp(64px, 17vw, 78px);
@@ -764,6 +776,8 @@ main.wrap{
 .user-page .countdown-target{
   overflow:hidden;
   margin-top:10px;
+  padding-left:0;
+  padding-right:0;
   color:#0a0a0a;
   font-family:"Noto Sans JP","Noto Sans SC",sans-serif;
   font-size:17px;
@@ -777,7 +791,7 @@ main.wrap{
   flex-wrap:nowrap;
   align-items:center;
   gap:10px;
-  margin:20px -16px 0;
+  margin:20px -22px 0;
   padding:8px 14px 24px;
   border:0;
   border-radius:0;
@@ -878,6 +892,7 @@ main.wrap{
 }
 .user-page .class-tab[aria-selected="true"]{ background:#ccff00; }
 @media (max-width:360px){
+  .user-page .countdown-value{ font-size:clamp(44px, 15.5vw, 64px); }
   .user-page .countdown-target{ font-size:14.5px; }
   .user-page .mode-strip{ gap:8px; padding:8px 10px 24px; }
   .user-page .mode-identity{ gap:1px; padding:0 3px; }
