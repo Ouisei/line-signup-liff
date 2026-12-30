@@ -23,7 +23,7 @@ globalThis.document = {
 let destination = '';
 globalThis.window = { location: { assign(url) { destination = url; } } };
 
-const { renderHeader } = await import('../assets/ui.js?v=20261229a');
+const { renderHeader, updateHeaderCountdown } = await import('../assets/ui.js?v=20261229a');
 const { t, LANG_KEY } = await import('../assets/i18n.js?v=20261229a');
 
 test('basketball retains its compact proportions and larger touch target', async () => {
@@ -85,9 +85,49 @@ test('user ticket retains editable identity controls without rendering refresh',
   renderHeader('admin');
 
   assert.match(html, /class="user-ticket">\s*<header id="siteHeader"><\/header>\s*<div id="classNav"><\/div>/);
-  assert.match(css, /\.user-ticket\s*\{[^}]*border:2\.5px solid #000;[^}]*background-color:#FAF8F3;[^}]*box-shadow:0 3\.5px 0 #000;/);
+  assert.match(css, /\.user-ticket::before,\s*\.user-ticket::after\s*\{[^}]*clip-path:polygon\(12px 0/);
+  assert.match(css, /\.user-ticket::before\s*\{[^}]*inset:0 0 -3\.5px;[^}]*background:#000;/);
+  assert.match(css, /\.user-ticket::after\s*\{[^}]*inset:2\.5px;[^}]*background-color:#FAF8F3;/);
   assert.match(css, /\.user-page \.top-card::before,\s*\.user-page \.top-card::after\s*\{[^}]*border-radius:50%;/);
+  assert.match(css, /\.user-page \.class-tab\s*\{[^}]*flex-basis:calc\(\(100% - 18px\) \/ 4\);/);
   assert.match(css, /\.user-page \.class-tab\[aria-selected="true"\]\s*\{\s*background:#D4FF00;/);
-  assert.match(css, /\.user-page \.mode-strip \.btn\s*\{[^}]*background:#000;[^}]*color:#D4FF00 !important;[^}]*-webkit-text-fill-color:#D4FF00;/);
+  assert.match(css, /\.user-page \.mode-strip \.btn\s*\{[^}]*border:2px solid #000;[^}]*background:#FAF8F3;[^}]*box-shadow:0 3px 0 #000;[^}]*color:#000 !important;/);
   assert.match(css, /\.user-page \.countdown-target\s*\{[^}]*white-space:nowrap;[^}]*text-overflow:ellipsis;/);
+});
+
+test('ticket countdown renders both a numeric countdown and LIVE NOW', async () => {
+  const { state } = await import('../assets/config.js?v=20261227p');
+  const originalGetElementById = document.getElementById;
+  const originalDb = state.db;
+  const originalClassId = state.currentClassId;
+  const originalNow = Date.now;
+  const classes = new Set();
+  const elements = {
+    countdownValue: { textContent: '' },
+    countdownTarget: { textContent: '' },
+    countdownLive: { classList: { add: value => classes.add(value), remove: value => classes.delete(value) } }
+  };
+  try {
+    Date.now = () => 1_800_000_000_000;
+    document.getElementById = id => elements[id] || null;
+    state.currentClassId = 'c1';
+    state.db = {
+      now: '2027-01-15 16:00:00',
+      acts: [{ classId: 'c1', startTime: '2027-01-15 19:00:00', endTime: '2027-01-15 21:00:00', location: 'Gym' }]
+    };
+    updateHeaderCountdown();
+    assert.equal(elements.countdownValue.textContent, '03:00:00');
+    assert.match(elements.countdownTarget.textContent, /19:00.*Gym/);
+    assert.equal(classes.has('is-live'), false);
+
+    state.db.now = '2027-01-15 19:30:00';
+    updateHeaderCountdown();
+    assert.equal(elements.countdownValue.textContent, t('header.liveNow'));
+    assert.equal(classes.has('is-live'), true);
+  } finally {
+    document.getElementById = originalGetElementById;
+    Date.now = originalNow;
+    state.db = originalDb;
+    state.currentClassId = originalClassId;
+  }
 });

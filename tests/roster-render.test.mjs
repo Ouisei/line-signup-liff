@@ -11,11 +11,11 @@ globalThis.localStorage = {
 };
 
 const { CONFIG, state } = await import('../assets/config.js?v=20261227p');
-const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230s');
+const { escapeHtml, getActivityDatePart, normalizeLocationNumbering, normalizeVenueNumbering, formatOpenChatTitle } = await import('../assets/format.js?v=20261230t');
 const { t, LANG_KEY, localizePresetNote } = await import('../assets/i18n.js?v=20261229a');
 const { occupied, statusBadge, waitlistPosition, getCapacityBand } = await import('../assets/ui.js?v=20261229a');
 const { sortParticipants, renderRosterPanel, renderRosterCell } = await import('../assets/roster.js?v=20261229a');
-const { isMinimumEnabled, getActivityState, getActivityPhase, getActivityCutoffDate, getActivityMinCapacity, hasActivityStarted, isActivityInProgress } = await import('../assets/activity.js?v=20261230s');
+const { isMinimumEnabled, getActivityState, getActivityPhase, getActivityCutoffDate, getActivityMinCapacity, hasActivityStarted, isActivityInProgress } = await import('../assets/activity.js?v=20261230t');
 
 test('activity titles render one location number marker on user and admin screens', () => {
   localStorage.setItem(LANG_KEY, 'ja');
