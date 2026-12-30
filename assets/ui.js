@@ -1,11 +1,10 @@
 import { CONFIG, state } from './config.js?v=20261227p';
-import { parse, nowDate, escapeHtml, normalizeVenueNumbering } from './format.js?v=20261230aa';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261230aa';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261230aa';
+import { parse, nowDate, escapeHtml, normalizeVenueNumbering } from './format.js?v=20261230y';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261230y';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261230y';
 
 const ICON = {
-  ball: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`,
-  ticketBall: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 2v20M2 12h20M5 5c4 3 4 11 0 14M19 5c-4 3-4 11 0 14"/></svg>`
+  ball: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`
 };
 
 let toastTimer = null;
@@ -23,7 +22,7 @@ function formatCountdown(ms) {
 
 function setCountdownText(element, text) {
   element.textContent = text;
-  element.classList.toggle('is-long', text.length > 9);
+  element.classList.toggle('is-long', text.length > 8);
 }
 
 function formatCountdownTarget(act) {
@@ -209,74 +208,63 @@ export function renderHeader(pageName, headerOptions = {}){
   const nextLang = SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(lang) + 1) % SUPPORTED_LANGS.length];
 
   const isAdmin = pageName === 'admin';
-  const isUser = pageName === 'user';
   const modeTitle = t(isAdmin ? 'header.switchToUser' : 'header.switchToAdmin');
 
   const demoOn = isDemoEnabled();
-  const barClass = isUser ? 'ticket-footer' : 'mode-strip';
-  const identityClass = isUser ? 'demo-strip' : 'mode-identity';
-  const switchClass = isUser ? 'switch-btn' : 'btn';
-  const actionOpen = isUser ? '<div class="footer-actions">' : '';
-  const actionClose = isUser ? '</div>' : '';
   const modeBar = opts.showDemoSwitcher
     ? demoOn
-      ? `<div class="${barClass}">
-          <div class="${identityClass}">
+      ? `<div class="mode-strip">
+          <div class="mode-identity">
             <label class="mode-label" for="demoUserInput">${escapeHtml(t('header.demoRoster'))}</label>
             <span class="mode-input-wrap"><input id="demoUserInput" value="${escapeHtml(state.currentUser || '')}"
                    placeholder="${escapeHtml(t('header.demoUserPlaceholder'))}"></span>
           </div>
-          ${actionOpen}<button class="${switchClass}" id="btnDemoSwitch" type="button">
+          <button class="btn" id="btnDemoSwitch" type="button">
             ${escapeHtml(t('header.demoSwitchBtn'))}
-          </button>${actionClose}
+          </button>
         </div>`
-      : `<div class="${barClass}">
-          <div class="${identityClass}">
+      : `<div class="mode-strip">
+          <div class="mode-identity">
             <label class="mode-label" for="playerInput">${escapeHtml(t('header.player'))}</label>
             <span class="mode-input-wrap"><input id="playerInput" value="${escapeHtml(state.currentName || state.currentUser || '')}"
                    placeholder="${escapeHtml(t('header.playerPlaceholder'))}"></span>
           </div>
-          ${actionOpen}<button class="${switchClass}" id="btnPlayerChange" type="button">
+          <button class="btn" id="btnPlayerChange" type="button">
             ${escapeHtml(t('header.change'))}
-          </button>${actionClose}
+          </button>
         </div>`
     : '';
 
-  const modeButton = `<button class="${isUser ? 'ball-icon' : `ball${isAdmin ? ' is-active' : ''}`}" id="btnModeSwitch" type="button"
-                  aria-pressed="${isAdmin}" aria-label="${escapeHtml(t('header.adminMode'))}"
-                  title="${escapeHtml(modeTitle)}">${isUser ? ICON.ticketBall : ICON.ball}</button>`;
-  const langButton = `<button class="lang-badge" id="btnLangSwitch" type="button"
-                aria-label="${escapeHtml(t('lang.label'))}"
-                title="${escapeHtml(t('lang.label'))}">
-          ${escapeHtml(lang.toUpperCase())}
-        </button>`;
-  host.innerHTML = isUser ? `<section class="ticket-card">
-    <header class="ticket-head">
-      <div class="brand">${modeButton}<span class="brand-title">${escapeHtml(t('nav.brandPlain'))}</span></div>
-      ${langButton}
-    </header>
-    <div class="perforation" aria-hidden="true">
-      <span class="notch notch-left"></span><span class="dash-line"></span><span class="notch notch-right"></span>
-    </div>
-    <section class="countdown-area">
-      <div class="tip-label"><span class="tip-dot" id="countdownLive"></span><span>${escapeHtml(t('header.nextTipOff'))}</span></div>
-      <strong class="countdown" id="countdownValue">--:--:--</strong>
-      <div class="event-meta" id="countdownTarget">${escapeHtml(t('header.noUpcoming'))}</div>
-    </section>
-    ${modeBar}
-    <div class="stub-step" aria-hidden="true"></div>
-  </section>` : `<header class="top-card">
+  const countdownHtml = pageName === 'user'
+    ? `<div class="countdown-row">
+        <span class="countdown-live" id="countdownLive"></span>
+        <span class="countdown-label">${escapeHtml(t('header.nextTipOff'))}</span>
+        <strong class="countdown-value" id="countdownValue">--:--:--</strong>
+        <span class="countdown-target" id="countdownTarget">${escapeHtml(t('header.noUpcoming'))}</span>
+      </div>`
+    : '';
+
+  host.innerHTML = `<header class="top-card">
     <div class="top-row">
       <div>
         <div class="brand">
-          ${modeButton}
+          <button class="ball${isAdmin ? ' is-active' : ''}" id="btnModeSwitch" type="button"
+                  aria-pressed="${isAdmin}" aria-label="${escapeHtml(t('header.adminMode'))}"
+                  title="${escapeHtml(modeTitle)}">${ICON.ball}</button>
           <span>${escapeHtml(t('nav.brandPlain'))}</span>
         </div>
       </div>
       <div class="top-controls">
-        ${langButton}
+        <button class="lang-badge" id="btnLangSwitch" type="button"
+                aria-label="${escapeHtml(t('lang.label'))}"
+                title="${escapeHtml(t('lang.label'))}">
+          ${escapeHtml(lang.toUpperCase())}
+        </button>
       </div>
     </div>
+
+    ${countdownHtml}
+
     ${modeBar}
   </header>`;
 

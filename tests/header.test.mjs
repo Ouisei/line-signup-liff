@@ -42,13 +42,12 @@ for (const lang of ['zh', 'ja', 'en']) {
   test(`basketball toggles user/admin views and countdown label is shared (${lang})`, () => {
     localStorage.setItem(LANG_KEY, lang);
     renderHeader('user');
-    assert.match(host.innerHTML, /class="ball-icon" id="btnModeSwitch"/);
-    if (lang === 'zh') assert.ok(host.innerHTML.includes('<span class="brand-title">报名Bot</span>'));
-    if (lang === 'ja') assert.ok(host.innerHTML.includes('<span class="brand-title">申込Bot</span>'));
+    assert.match(host.innerHTML, /class="ball" id="btnModeSwitch"/);
+    if (lang === 'zh') assert.ok(host.innerHTML.includes('<span>报名Bot</span>'));
     assert.match(host.innerHTML, /aria-pressed="false"/);
     assert.ok(host.innerHTML.includes(`aria-label="${t('header.adminMode')}"`));
     assert.ok(host.innerHTML.includes(`title="${t('header.switchToAdmin')}"`));
-    assert.ok(host.innerHTML.includes('<span>NEXT TIP-OFF</span>'));
+    assert.ok(host.innerHTML.includes('class="countdown-label">NEXT TIP-OFF</span>'));
     assert.doesNotMatch(host.innerHTML, /mode-switch|>Adm<\/a>|>Usr<\/a>/);
     handlers.get('#btnModeSwitch:click')({ stopPropagation() {} });
     assert.equal(destination, 'admin.html');
@@ -57,7 +56,7 @@ for (const lang of ['zh', 'ja', 'en']) {
     assert.match(host.innerHTML, /class="ball is-active" id="btnModeSwitch"/);
     assert.match(host.innerHTML, /aria-pressed="true"/);
     assert.ok(host.innerHTML.includes(`title="${t('header.switchToUser')}"`));
-    assert.doesNotMatch(host.innerHTML, /class="countdown"/);
+    assert.doesNotMatch(host.innerHTML, /class="countdown-label"/);
     handlers.get('#btnModeSwitch:click')({ stopPropagation() {} });
     assert.equal(destination, 'index.html');
   });
@@ -74,40 +73,39 @@ test('user ticket retains editable identity controls without rendering refresh',
   renderHeader('user', { showDemoSwitcher: true });
   assert.match(host.innerHTML, /<label class="mode-label" for="demoUserInput">DEMO ROSTER<\/label>/);
   assert.match(host.innerHTML, /id="demoUserInput" value="U1"/);
-  assert.match(host.innerHTML, /class="switch-btn" id="btnDemoSwitch"/);
-  assert.match(host.innerHTML, /class="ticket-card"/);
-  assert.match(host.innerHTML, /class="perforation" aria-hidden="true"/);
-  assert.match(host.innerHTML, /class="stub-step" aria-hidden="true"/);
+  assert.match(host.innerHTML, /id="btnDemoSwitch"/);
   assert.doesNotMatch(host.innerHTML, /btnRefresh|refresh-btn/);
-  assert.doesNotMatch(app, /btnRefresh/);
+  assert.match(app, /closest\('#btnRefresh'\)[\s\S]*?await loadState\(\);[\s\S]*?await onReady\('refresh'\)/);
 
   localStorage.removeItem('signup_bot_demo_enabled_v1');
   state.currentName = 'Player';
   renderHeader('user', { showDemoSwitcher: true });
   assert.match(host.innerHTML, /<label class="mode-label" for="playerInput">/);
   assert.match(host.innerHTML, /id="playerInput" value="Player"/);
-  assert.match(host.innerHTML, /class="switch-btn" id="btnPlayerChange"/);
+  assert.match(host.innerHTML, /id="btnPlayerChange"/);
   renderHeader('admin');
 
-  assert.match(html, /class="hoops-shell">\s*<div id="siteHeader"><\/div>\s*<div id="classNav"><\/div>/);
-  assert.match(css, /\.ticket-card\s*\{[^}]*border:3px solid var\(--ticket-ink\);[^}]*border-radius:20px;[^}]*box-shadow:0 6px 0 #050505;/);
-  assert.match(css, /\.hoops-shell \.stub-tab\s*\{[^}]*height:46px;[^}]*border:3px solid var\(--ticket-ink\);[^}]*box-shadow:0 4px 0 #050505;/);
-  assert.match(css, /\.hoops-shell \.stub-tab\[aria-selected="true"\]\s*\{\s*background:var\(--ticket-lime\);/);
-  assert.match(css, /\.switch-btn\s*\{[^}]*height:44px;[^}]*border:2\.5px solid var\(--ticket-ink\);[^}]*box-shadow:0 4px 0 #050505;/);
+  assert.match(html, /class="user-ticket">\s*<header id="siteHeader"><\/header>\s*<div id="classNav"><\/div>/);
+  assert.match(css, /\.user-page \.top-card::before,\s*\.user-page \.top-card::after\s*\{[^}]*clip-path:polygon\([^}]*55% 100%[^}]*mask-image:[^}]*radial-gradient\([^}]*radial-gradient\([^}]*mask-composite:intersect;/);
+  assert.match(css, /\.user-page \.top-card::before\s*\{[^}]*--notch-radius:11px;[^}]*--notch-y:77px;[^}]*inset:0 0 -6px;[^}]*background:#050505;/);
+  assert.match(css, /\.user-page \.top-card::after\s*\{[^}]*--notch-radius:14px;[^}]*--notch-y:74px;[^}]*inset:3px;[^}]*background-color:#f7f3e6;/);
+  assert.match(css, /\.user-page #classNav\s*\{[^}]*margin:-8px 12px 0;/);
+  assert.doesNotMatch(css, /\.user-page #classNav::before/);
+  assert.match(css, /\.user-page \.class-tab\s*\{[^}]*flex-basis:calc\(\(100% - 24px\) \/ 4\);[^}]*min-height:60px;[^}]*border:3px solid #0a0a0a;[^}]*box-shadow:0 5px 0 #050505;/);
+  assert.match(css, /\.user-page \.class-tab\[aria-selected="true"\]\s*\{\s*background:#ccff00;/);
+  assert.match(css, /\.user-page \.mode-strip \.btn\s*\{[^}]*border:3px solid #0a0a0a;[^}]*background:#f7f3e6;[^}]*box-shadow:0 5px 0 #050505;[^}]*color:#0a0a0a !important;/);
+  assert.match(css, /\.user-page \.countdown-target\s*\{[^}]*white-space:nowrap;[^}]*text-overflow:ellipsis;/);
 });
 
-test('street ticket uses rounded upright countdown typography', async () => {
+test('street ticket uses mesh, paper and a circular countdown indicator', async () => {
   const css = await readFile(new URL('../assets/style.css', import.meta.url), 'utf8');
-  assert.match(css, /body\.user-page\s*\{[^}]*background-color:#101214;[^}]*linear-gradient\(45deg/);
-  assert.match(css, /\.tip-dot\s*\{[^}]*border-radius:50%;[^}]*background:#74f23c;/);
-  const countdown = css.match(/\.countdown\s*\{([^}]*)\}/)?.[1] || '';
-  assert.match(countdown, /font-family:"Rubik"/);
-  assert.match(countdown, /font-weight:900/);
-  assert.match(countdown, /font-style:normal/);
-  assert.match(countdown, /transform:none/);
-  assert.doesNotMatch(countdown, /scale[XY]/);
-  assert.match(css, /\.countdown\.is-long\s*\{\s*font-size:clamp\(44px,/);
-  assert.match(css, /\.event-meta\s*\{[^}]*font-size:clamp\(14px, 4vw, 17px\);[^}]*font-weight:800;/);
+  assert.match(css, /body\s*\{[^}]*background-color:#121212;[^}]*repeating-linear-gradient\(45deg[^}]*repeating-linear-gradient\(-45deg/);
+  assert.doesNotMatch(css, /background-image:radial-gradient\((?:var\(--dot\)|#332454)/);
+  assert.match(css, /\.user-page \.brand \.ball\s*\{[^}]*width:44px;[^}]*height:44px;[^}]*background:#ccff00;[^}]*border:3px solid #0a0a0a;/);
+  assert.match(css, /\.user-page \.lang-badge\s*\{[^}]*background:#f7f3e6;[^}]*border:3px solid #0a0a0a;/);
+  assert.match(css, /\.user-page \.countdown-live\s*\{[^}]*width:11px;[^}]*height:11px;[^}]*border:2px solid #0a0a0a;[^}]*border-radius:50%;[^}]*background:#7cf53a;/);
+  assert.match(css, /\.user-page \.countdown-value\s*\{[^}]*font-family:"Rubik"[^}]*font-style:normal;[^}]*font-weight:900;[^}]*transform:none;/);
+  assert.match(css, /\.user-page \.countdown-target\s*\{[^}]*color:#0b0b0b;[^}]*font-family:var\(--font-display\);[^}]*font-size:18px;[^}]*font-weight:800;/);
 });
 
 test('ticket countdown renders both a numeric countdown and LIVE NOW', async () => {
@@ -131,29 +129,18 @@ test('ticket countdown renders both a numeric countdown and LIVE NOW', async () 
     state.currentClassId = 'c1';
     state.db = {
       now: '2027-01-15 16:00:00',
-      acts: [{ classId: 'c1', startTime: '2027-01-15 19:00:00', endTime: '2027-01-15 21:00:00', location: '蕨市立東中学校 #5' }]
+      acts: [{ classId: 'c1', startTime: '2027-01-15 19:00:00', endTime: '2027-01-15 21:00:00', location: 'Gym' }]
     };
     updateHeaderCountdown();
     assert.equal(elements.countdownValue.textContent, '03:00:00');
-    assert.equal(elements.countdownTarget.textContent, '01/15(五) 19:00 · 蕨市立東中学校 #5');
+    assert.equal(elements.countdownTarget.textContent, '01/15(五) 19:00 · Gym');
     assert.equal(classes.has('is-live'), false);
     assert.equal(valueClasses.has('is-long'), false);
-
-    localStorage.setItem(LANG_KEY, 'ja');
-    updateHeaderCountdown();
-    assert.equal(elements.countdownTarget.textContent, '01/15(金) 19:00 · 蕨市立東中学校 #5');
-    localStorage.setItem(LANG_KEY, 'zh');
 
     state.db.acts[0].startTime = '2027-01-22 16:00:00';
     state.db.acts[0].endTime = '2027-01-22 18:00:00';
     updateHeaderCountdown();
     assert.equal(elements.countdownValue.textContent, '168:00:00');
-    assert.equal(valueClasses.has('is-long'), false);
-
-    state.db.acts[0].startTime = '2027-02-26 08:00:00';
-    state.db.acts[0].endTime = '2027-02-26 10:00:00';
-    updateHeaderCountdown();
-    assert.equal(elements.countdownValue.textContent, '1000:00:00');
     assert.equal(valueClasses.has('is-long'), true);
 
     state.db.acts[0].startTime = '2027-01-15 19:00:00';

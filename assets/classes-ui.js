@@ -1,11 +1,11 @@
 import { state } from './config.js?v=20261227p';
-import { escapeHtml } from './format.js?v=20261230aa';
-import { api } from './api.js?v=20261230aa';
-import { getActivityPhase } from './activity.js?v=20261230aa';
-import { isDemoEnabled } from './demo.js?v=20261230aa';
-import { applyServerState } from './sync.js?v=20261230aa';
-import { t } from './i18n.js?v=20261230aa';
-import { toast, updateHeaderCountdown } from './ui.js?v=20261230aa';
+import { escapeHtml } from './format.js?v=20261230y';
+import { api } from './api.js?v=20261230y';
+import { getActivityPhase } from './activity.js?v=20261230y';
+import { isDemoEnabled } from './demo.js?v=20261230y';
+import { applyServerState } from './sync.js?v=20261230y';
+import { t } from './i18n.js?v=20261230y';
+import { toast, updateHeaderCountdown } from './ui.js?v=20261230y';
 
 let selectedClassId = '';
 let admin = false;
@@ -86,8 +86,8 @@ export function renderClassTabs() {
     selectedClassId = classes[0]?.classId || '';
   }
   state.currentClassId = selectedClassId;
-  host.innerHTML = `${classes.length ? `<div class="class-tabs${admin ? '' : ' stub-tabs'}" role="tablist" aria-label="${escapeHtml(t('class.tabs'))}">
-    ${classes.map(item => `<button type="button" class="class-tab${admin ? '' : ' stub-tab'}" role="tab" data-class-id="${escapeHtml(item.classId)}" aria-selected="${item.classId === selectedClassId}" aria-controls="app" tabindex="${item.classId === selectedClassId ? '0' : '-1'}">${escapeHtml(item.name)}</button>`).join('')}
+  host.innerHTML = `${classes.length ? `<div class="class-tabs" role="tablist" aria-label="${escapeHtml(t('class.tabs'))}">
+    ${classes.map(item => `<button type="button" class="class-tab" role="tab" data-class-id="${escapeHtml(item.classId)}" aria-selected="${item.classId === selectedClassId}" aria-controls="app" tabindex="${item.classId === selectedClassId ? '0' : '-1'}">${escapeHtml(item.name)}</button>`).join('')}
   </div>` : ''}`;
 
   if (admin) {

@@ -317,7 +317,7 @@ const ja = {
   'common.close': '閉じる',
 
   'nav.brand': '申込 Bot',
-  'nav.brandPlain': '申込Bot',
+  'nav.brandPlain': '申込 Bot',
   'nav.user': 'イベント申込',
   'nav.admin': '管理画面',
 
