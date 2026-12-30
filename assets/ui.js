@@ -1,7 +1,7 @@
 import { CONFIG, state } from './config.js?v=20261227p';
-import { parse, nowDate, escapeHtml, normalizeVenueNumbering } from './format.js?v=20261230x';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261230x';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261230x';
+import { parse, nowDate, escapeHtml, normalizeVenueNumbering } from './format.js?v=20261230y';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261230y';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261230y';
 
 const ICON = {
   ball: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`
@@ -18,6 +18,11 @@ function formatCountdown(ms) {
   const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
   const s = String(total % 60).padStart(2, '0');
   return `${h}:${m}:${s}`;
+}
+
+function setCountdownText(element, text) {
+  element.textContent = text;
+  element.classList.toggle('is-long', text.length > 8);
 }
 
 function formatCountdownTarget(act) {
@@ -61,7 +66,7 @@ export function updateHeaderCountdown() {
     nowMs >= start.getTime() && (isNaN(end) || nowMs < end.getTime())
   );
   if (live) {
-    valueEl.textContent = t('header.liveNow');
+    setCountdownText(valueEl, t('header.liveNow'));
     targetEl.textContent = formatCountdownTarget(live.act);
     liveEl?.classList.add('is-live');
     return;
@@ -71,13 +76,13 @@ export function updateHeaderCountdown() {
     .filter(({ start }) => start.getTime() > nowMs)
     .sort((a, b) => a.start - b.start)[0];
   if (!next) {
-    valueEl.textContent = '--:--:--';
+    setCountdownText(valueEl, '--:--:--');
     targetEl.textContent = t('header.noUpcoming');
     liveEl?.classList.remove('is-live');
     return;
   }
 
-  valueEl.textContent = formatCountdown(next.start.getTime() - nowMs);
+  setCountdownText(valueEl, formatCountdown(next.start.getTime() - nowMs));
   targetEl.textContent = formatCountdownTarget(next.act);
   liveEl?.classList.remove('is-live');
 }

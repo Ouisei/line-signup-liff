@@ -17,7 +17,7 @@ const zh = {
   'common.close': '关闭',
 
   'nav.brand': '报名 Bot',
-  'nav.brandPlain': '报名 Bot',
+  'nav.brandPlain': '报名Bot',
   'nav.user': '活动报名',
   'nav.admin': '管理员后台',
 

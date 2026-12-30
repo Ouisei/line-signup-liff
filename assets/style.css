@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+JP:wght@600;700;900&family=Outfit:wght@600;700;800;900&family=Space+Grotesk:wght@600;700;800;900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+JP:wght@600;700;900&family=Outfit:wght@600;700;800;900&family=Rubik:wght@700;800;900&family=Space+Grotesk:wght@600;700;800;900&display=swap");
 
 :root{
   --ink:#14151A;
@@ -70,10 +70,10 @@ body{
   color:var(--ink);
   font-family:var(--font-display);
   font-variant-numeric:tabular-nums;
-  background-color:#101316;
+  background-color:#121212;
   background-image:
-    repeating-linear-gradient(45deg, transparent 0 18px, rgba(152,168,173,.18) 18px 19px, transparent 19px 36px),
-    repeating-linear-gradient(-45deg, transparent 0 18px, rgba(152,168,173,.18) 18px 19px, transparent 19px 36px),
+    repeating-linear-gradient(45deg, transparent 0 18px, rgba(160,160,160,.14) 18px 19px, transparent 19px 36px),
+    repeating-linear-gradient(-45deg, transparent 0 18px, rgba(160,160,160,.14) 18px 19px, transparent 19px 36px),
     radial-gradient(ellipse at 50% 25%, transparent 20%, rgba(0,0,0,.4) 100%),
     var(--grain);
   background-size:auto, auto, 100% 100%, 160px 160px;
@@ -646,7 +646,7 @@ main.wrap{
   --notch-right:100%;
   --notch-y:77px;
   z-index:-2;
-  inset:0 0 -8px;
+  inset:0 0 -6px;
   background:#050505;
   filter:drop-shadow(0 6px 11px rgba(0,0,0,.45));
 }
@@ -661,7 +661,7 @@ main.wrap{
   background-image:var(--grain);
 }
 .user-page .top-row{ align-items:center; }
-.user-page .brand{ color:#0a0a0a; font-size:28px; font-weight:900; letter-spacing:-.5px; }
+.user-page .brand{ color:#0a0a0a; font-family:"Rubik","Noto Sans JP",sans-serif; font-size:28px; font-style:normal; font-weight:900; letter-spacing:-.5px; }
 .user-page .brand .ball{
   width:44px;
   height:44px;
@@ -680,29 +680,31 @@ main.wrap{
   font-weight:800;
 }
 .user-page .countdown-row{
-  grid-template-columns:10px minmax(0, 1fr);
+  grid-template-columns:11px minmax(0, 1fr);
   gap:5px 8px;
   margin-top:16px;
   padding-top:14px;
   border-top:2px dashed #c5bfb0;
 }
 .user-page .countdown-live{
-  width:10px;
-  height:10px;
+  width:11px;
+  height:11px;
   border:2px solid #0a0a0a;
   border-radius:50%;
-  background:#ccff00;
+  background:#7cf53a;
 }
 .user-page .countdown-live.is-live{ background:var(--red); }
-.user-page .countdown-label{ color:#0a0a0a; font-family:var(--font-display); font-size:13px; font-weight:800; }
+.user-page .countdown-label{ color:#0a0a0a; font-family:var(--font-display); font-size:13px; font-weight:800; letter-spacing:1px; }
 .user-page .countdown-value{
   overflow:hidden;
   color:#0a0a0a;
-  font-family:var(--font-display);
+  font-family:"Rubik","Arial Rounded MT Bold","Noto Sans JP",sans-serif;
   font-size:clamp(46px, 17vw, 76px);
+  font-style:normal;
   font-weight:900;
-  line-height:1;
-  letter-spacing:-2px;
+  line-height:.95;
+  letter-spacing:-1.5px;
+  transform:none;
   white-space:nowrap;
   text-overflow:ellipsis;
 }
@@ -711,7 +713,7 @@ main.wrap{
   color:#0b0b0b;
   font-family:var(--font-display);
   font-size:18px;
-  font-weight:900;
+  font-weight:800;
   white-space:nowrap;
   text-overflow:ellipsis;
 }
@@ -729,14 +731,14 @@ main.wrap{
   position:relative;
   isolation:isolate;
   display:flex;
-  flex:0 1 185px;
+  flex:0 0 clamp(170px, calc(100vw - 175px), 200px);
   align-items:center;
   gap:4px;
   min-width:0;
   min-height:44px;
   margin-left:-8px;
-  padding:0 6px;
-  transform:translateY(15px) rotate(-2deg);
+  padding:0 9px 0 6px;
+  transform:rotate(-2.5deg);
 }
 .user-page .mode-identity::before,
 .user-page .mode-identity::after{
@@ -745,7 +747,7 @@ main.wrap{
   pointer-events:none;
   clip-path:polygon(0 0, 100% 0, 98% 8%, 100% 16%, 98% 24%, 100% 32%, 98% 40%, 100% 48%, 98% 56%, 100% 64%, 98% 72%, 100% 80%, 98% 88%, 100% 96%, 98% 100%, 2% 100%, 0 96%, 2% 88%, 0 80%, 2% 72%, 0 64%, 2% 56%, 0 48%, 2% 40%, 0 32%, 2% 24%, 0 16%, 2% 8%);
 }
-.user-page .mode-identity::before{ z-index:-2; inset:0 -4px -4px 0; background:#000; }
+.user-page .mode-identity::before{ z-index:-2; inset:0 -4px -4px 0; background:#050505; }
 .user-page .mode-identity::after{
   z-index:-1;
   inset:3px;
@@ -757,7 +759,7 @@ main.wrap{
   flex:0 1 auto;
   align-items:center;
   min-width:0;
-  max-width:55%;
+  max-width:60%;
   font:700 12px var(--font-mono);
 }
 .user-page .mode-input-wrap::before{ content:"["; }
@@ -780,8 +782,8 @@ main.wrap{
 }
 .user-page .mode-strip .btn{
   position:relative;
-  top:4px;
-  flex:1 1 0;
+  flex:0 1 132px;
+  margin-left:auto;
   min-width:90px;
   width:auto;
   min-height:46px;
@@ -789,7 +791,7 @@ main.wrap{
   border:3px solid #0a0a0a;
   border-radius:10px;
   background:#f7f3e6;
-  box-shadow:0 5px 0 #0a0a0a;
+  box-shadow:0 5px 0 #050505;
   color:#0a0a0a !important;
   -webkit-text-fill-color:#0a0a0a;
   font-size:16px;
@@ -809,21 +811,24 @@ main.wrap{
 .user-page .class-tabs{ gap:8px; padding:0 3px 7px; }
 .user-page .class-tab{
   flex-basis:calc((100% - 24px) / 4);
-  min-height:44px;
-  padding:20px 2px 2px;
+  min-height:60px;
+  padding:16px 2px 2px;
   border:3px solid #0a0a0a;
   border-radius:10px;
-  background:#f7f3e6;
-  box-shadow:0 5px 0 #0a0a0a;
+  background:#f6f1e4;
+  box-shadow:0 5px 0 #050505;
   color:#0a0a0a;
-  font-size:clamp(11px, 3vw, 15px);
+  font-size:clamp(15px, 3.5vw, 16px);
 }
 .user-page .class-tab[aria-selected="true"]{ background:#ccff00; }
 @media (max-width:360px){
   .user-page .countdown-value{ font-size:clamp(44px, 16.5vw, 76px); }
   .user-page .mode-strip{ gap:8px; padding:8px 10px 24px; }
-  .user-page .mode-strip .btn{ padding:6px; font-size:14px; }
+  .user-page .mode-identity{ gap:1px; padding:0 3px; }
+  .user-page .mode-label{ font-size:10px; letter-spacing:-.25px; }
+  .user-page .mode-strip .btn{ padding:6px; }
 }
+.user-page .countdown-value.is-long{ font-size:clamp(38px, 14.5vw, 70px); }
 
 /* ---------- 卡片（3px 描边 + 6px 硬阴影） ---------- */
 .card{
