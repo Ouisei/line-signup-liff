@@ -767,7 +767,7 @@ main.wrap{
   height:1em;
   display:flex;
   align-items:center;
-  justify-content:space-between;
+  justify-content:flex-start;
   margin-top:10px;
   font-family:var(--font-clock);
   font-size:1em;
@@ -792,9 +792,18 @@ main.wrap{
   font-variant-numeric:tabular-nums lining-nums;
   font-feature-settings:"tnum" 1, "lnum" 1;
 }
-.user-page .clock.is-live-text{
-  justify-content:flex-start;
+/* 长倒计时 / 空状态：缩放外层容器，保持左缘对齐与居中 */
+.user-page .clock.is-live-text,
+.user-page .clock.is-long{
+  font-size:1em;
+}
+.user-page .countdown-inner.is-live-text,
+.user-page .countdown-inner:has(.clock.is-live-text){
   font-size:clamp(30px, 8vw, 42px);
+}
+.user-page .countdown-inner.is-long,
+.user-page .countdown-inner:has(.clock.is-long){
+  font-size:clamp(38px, 14.5vw, 70px);
 }
 .user-page .clock .colon{
   width:.22em;
@@ -968,7 +977,6 @@ main.wrap{
   .user-page .mode-label{ font-size:10.5px; letter-spacing:0; }
   .user-page .mode-strip .btn{ padding:6px; font-size:15px; }
 }
-.user-page .clock.is-long{ font-size:clamp(38px, 14.5vw, 70px); }
 
 /* ---------- 卡片（3px 描边 + 6px 硬阴影） ---------- */
 .card{
