@@ -1,7 +1,7 @@
 import { CONFIG, state } from './config.js?v=20261227p';
-import { parse, nowDate, escapeHtml, normalizeVenueNumbering } from './format.js?v=20261230y';
-import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261230y';
-import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261230y';
+import { parse, nowDate, escapeHtml, normalizeVenueNumbering } from './format.js?v=20261230z';
+import { t, getLang, setLang, SUPPORTED_LANGS } from './i18n.js?v=20261230z';
+import { createOrSwitchDemoUser, isDemoEnabled } from './demo.js?v=20261230z';
 
 const ICON = {
   ball: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M0 12h24M12 0v24M4 0C8 5 8 19 4 24M20 0C16 5 16 19 20 24"/></svg>`
@@ -21,7 +21,7 @@ function formatCountdown(ms) {
 }
 
 function setCountdownText(element, text) {
-  element.textContent = text;
+  element.innerHTML = text.split(':').map(escapeHtml).join('<span class="countdown-colon">:</span>');
   element.classList.toggle('is-long', text.length > 8);
 }
 
@@ -267,6 +267,14 @@ export function renderHeader(pageName, headerOptions = {}){
 
     ${modeBar}
   </header>`;
+
+  if (pageName === 'user' && document.fonts) {
+    const countdownValue = host.querySelector('#countdownValue');
+    document.fonts.load('700 16px Oswald').then(
+      fonts => countdownValue?.classList.toggle('has-condensed-font', fonts.length > 0),
+      error => console.warn('Countdown font could not be loaded; using fallback.', error)
+    );
+  }
 
   host.querySelector('#btnLangSwitch')?.addEventListener('click', (event) => {
     event.stopPropagation();

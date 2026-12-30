@@ -62,6 +62,30 @@ for (const lang of ['zh', 'ja', 'en']) {
   });
 }
 
+test('countdown uses its condensed font only when it is available', async () => {
+  const originalQuerySelector = host.querySelector;
+  const toggles = [];
+  const countdownValue = { classList: { toggle: (name, enabled) => toggles.push([name, enabled]) } };
+  host.querySelector = selector => selector === '#countdownValue'
+    ? countdownValue
+    : originalQuerySelector.call(host, selector);
+  try {
+    document.fonts = { load: async () => [] };
+    renderHeader('user');
+    await Promise.resolve();
+    assert.deepEqual(toggles.pop(), ['has-condensed-font', false]);
+
+    document.fonts.load = async () => [{}];
+    renderHeader('user');
+    await Promise.resolve();
+    assert.deepEqual(toggles.pop(), ['has-condensed-font', true]);
+  } finally {
+    delete document.fonts;
+    host.querySelector = originalQuerySelector;
+    renderHeader('admin');
+  }
+});
+
 test('user ticket retains editable identity controls without rendering refresh', async () => {
   const { state } = await import('../assets/config.js?v=20261227p');
   const app = await readFile(new URL('../assets/app.js', import.meta.url), 'utf8');
@@ -89,11 +113,12 @@ test('user ticket retains editable identity controls without rendering refresh',
   assert.match(css, /\.user-page \.top-card::before,\s*\.user-page \.top-card::after\s*\{[^}]*clip-path:polygon\([^}]*55% 100%[^}]*mask-image:[^}]*radial-gradient\([^}]*radial-gradient\([^}]*mask-composite:intersect;/);
   assert.match(css, /\.user-page \.top-card::before\s*\{[^}]*--notch-radius:11px;[^}]*--notch-y:77px;[^}]*inset:0 0 -6px;[^}]*background:#050505;/);
   assert.match(css, /\.user-page \.top-card::after\s*\{[^}]*--notch-radius:14px;[^}]*--notch-y:74px;[^}]*inset:3px;[^}]*background-color:#f7f3e6;/);
-  assert.match(css, /\.user-page #classNav\s*\{[^}]*margin:-8px 12px 0;/);
+  assert.match(css, /\.user-page #classNav\s*\{[^}]*margin:0 12px;/);
   assert.doesNotMatch(css, /\.user-page #classNav::before/);
-  assert.match(css, /\.user-page \.class-tab\s*\{[^}]*flex-basis:calc\(\(100% - 24px\) \/ 4\);[^}]*min-height:60px;[^}]*border:3px solid #0a0a0a;[^}]*box-shadow:0 5px 0 #050505;/);
+  assert.match(css, /\.user-page \.mode-strip::before\s*\{[^}]*border-top:1px solid #d5cdbc;[^}]*background:#fbf8ed;[^}]*clip-path:polygon/);
+  assert.match(css, /\.user-page \.class-tab\s*\{[^}]*flex-basis:calc\(\(100% - 24px\) \/ 4\);[^}]*min-height:48px;[^}]*border:3px solid #0a0a0a;[^}]*box-shadow:0 5px 0 #050505;/);
   assert.match(css, /\.user-page \.class-tab\[aria-selected="true"\]\s*\{\s*background:#ccff00;/);
-  assert.match(css, /\.user-page \.mode-strip \.btn\s*\{[^}]*border:3px solid #0a0a0a;[^}]*background:#f7f3e6;[^}]*box-shadow:0 5px 0 #050505;[^}]*color:#0a0a0a !important;/);
+  assert.match(css, /\.user-page \.mode-strip \.btn\s*\{[^}]*border:3px solid #0a0a0a;[^}]*background:#f7f3e6;[^}]*box-shadow:0 4px 0 #050505;[^}]*color:#0a0a0a !important;/);
   assert.match(css, /\.user-page \.countdown-target\s*\{[^}]*white-space:nowrap;[^}]*text-overflow:ellipsis;/);
 });
 
@@ -102,9 +127,11 @@ test('street ticket uses mesh, paper and a circular countdown indicator', async 
   assert.match(css, /body\s*\{[^}]*background-color:#121212;[^}]*repeating-linear-gradient\(45deg[^}]*repeating-linear-gradient\(-45deg/);
   assert.doesNotMatch(css, /background-image:radial-gradient\((?:var\(--dot\)|#332454)/);
   assert.match(css, /\.user-page \.brand \.ball\s*\{[^}]*width:44px;[^}]*height:44px;[^}]*background:#ccff00;[^}]*border:3px solid #0a0a0a;/);
-  assert.match(css, /\.user-page \.lang-badge\s*\{[^}]*background:#f7f3e6;[^}]*border:3px solid #0a0a0a;/);
+  assert.match(css, /\.user-page \.lang-badge\s*\{[^}]*background:#f7f3e6;[^}]*border:2\.5px solid #0a0a0a;/);
   assert.match(css, /\.user-page \.countdown-live\s*\{[^}]*width:11px;[^}]*height:11px;[^}]*border:2px solid #0a0a0a;[^}]*border-radius:50%;[^}]*background:#7cf53a;/);
-  assert.match(css, /\.user-page \.countdown-value\s*\{[^}]*font-family:"Rubik"[^}]*font-style:normal;[^}]*font-weight:900;[^}]*transform:none;/);
+  assert.match(css, /\.user-page \.countdown-value\s*\{[^}]*font-family:"Oswald"[^}]*font-style:normal;[^}]*font-weight:900;[^}]*transform:scaleX\(\.84\) scaleY\(1\.12\);/);
+  assert.match(css, /\.user-page \.countdown-value\.has-condensed-font\s*\{[^}]*transform:none;/);
+  assert.match(css, /\.user-page \.countdown-colon::before,\s*\.user-page \.countdown-colon::after\s*\{[^}]*border-radius:50%;/);
   assert.match(css, /\.user-page \.countdown-target\s*\{[^}]*color:#0b0b0b;[^}]*font-family:var\(--font-display\);[^}]*font-size:18px;[^}]*font-weight:800;/);
 });
 
@@ -118,7 +145,12 @@ test('ticket countdown renders both a numeric countdown and LIVE NOW', async () 
   const classes = new Set();
   const valueClasses = new Set();
   const elements = {
-    countdownValue: { textContent: '', classList: { toggle: (value, enabled) => enabled ? valueClasses.add(value) : valueClasses.delete(value) } },
+    countdownValue: {
+      html: '',
+      set innerHTML(value) { this.html = value; },
+      get textContent() { return this.html.replace(/<[^>]*>/g, ''); },
+      classList: { toggle: (value, enabled) => enabled ? valueClasses.add(value) : valueClasses.delete(value) }
+    },
     countdownTarget: { textContent: '' },
     countdownLive: { classList: { add: value => classes.add(value), remove: value => classes.delete(value) } }
   };
@@ -133,6 +165,7 @@ test('ticket countdown renders both a numeric countdown and LIVE NOW', async () 
     };
     updateHeaderCountdown();
     assert.equal(elements.countdownValue.textContent, '03:00:00');
+    assert.equal(elements.countdownValue.html, '03<span class="countdown-colon">:</span>00<span class="countdown-colon">:</span>00');
     assert.equal(elements.countdownTarget.textContent, '01/15(五) 19:00 · Gym');
     assert.equal(classes.has('is-live'), false);
     assert.equal(valueClasses.has('is-long'), false);
