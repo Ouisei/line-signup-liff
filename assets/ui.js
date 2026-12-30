@@ -30,7 +30,7 @@ function formatCountdown(ms) {
 }
 
 function countdownMarkup(text) {
-  return text.split(':').map(part => `<span aria-hidden="true">${escapeHtml(part)}</span>`)
+  return text.split(':').map(part => `<span class="countdown-unit" aria-hidden="true">${escapeHtml(part)}</span>`)
     .join('<span class="countdown-colon" aria-hidden="true"><i></i><i></i></span>');
 }
 
@@ -265,10 +265,14 @@ export function renderHeader(pageName, headerOptions = {}){
 
   const countdownHtml = pageName === 'user'
     ? `<div class="countdown-row">
-        <span class="countdown-live" id="countdownLive"></span>
-        <span class="countdown-label">${escapeHtml(t('header.nextTipOff'))}</span>
-        <strong class="countdown-value is-empty" id="countdownValue" role="timer" aria-label="--:--:--">${countdownMarkup('--:--:--')}</strong>
-        <span class="countdown-target" id="countdownTarget">${escapeHtml(t('header.noUpcoming'))}</span>
+        <div class="countdown-group">
+          <div class="countdown-tip">
+            <span class="countdown-live" id="countdownLive"></span>
+            <span class="countdown-label">${escapeHtml(t('header.nextTipOff'))}</span>
+          </div>
+          <strong class="countdown-value is-empty" id="countdownValue" role="timer" aria-label="--:--:--">${countdownMarkup('--:--:--')}</strong>
+          <span class="countdown-target" id="countdownTarget">${escapeHtml(t('header.noUpcoming'))}</span>
+        </div>
       </div>`
     : '';
 

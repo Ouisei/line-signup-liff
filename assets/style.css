@@ -715,16 +715,34 @@ main.wrap{
 .user-page .lang-badge:active,
 .user-page .lang-badge:hover{ background:#e2dfd3; box-shadow:inset 0 -2px 0 rgba(0,0,0,.08); }
 .user-page .countdown-row{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  justify-content:center;
-  gap:0 8px;
+  display:block;
   width:100%;
   margin:12px 0 0;
   padding:14px 0 0;
   border-top:2px dashed #c5bfb0;
-  text-align:center;
+}
+.user-page .countdown-group{
+  --clock-size:clamp(54px, 17vw, 76px);
+  --unit-w:1.28em;
+  --colon-w:.26em;
+  --colon-m:.04em;
+  /* 3 个两位数字槽 (3*1.28) + 2 个冒号槽 (2*0.26) + 4 个冒号边距 (4*0.04) = 4.52em */
+  --clock-width:calc(var(--clock-size) * 4.52);
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  width:var(--clock-width);
+  max-width:100%;
+  margin-left:auto;
+  margin-right:auto;
+}
+.user-page .countdown-tip{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:8px;
+  width:100%;
+  text-align:left;
 }
 .user-page .countdown-live{
   width:12px;
@@ -745,51 +763,60 @@ main.wrap{
   font-weight:700;
   letter-spacing:.06em;
   line-height:1;
-  text-align:center;
+  text-align:left;
 }
 .user-page .countdown-value{
   display:flex;
-  flex:0 0 100%;
   align-items:center;
-  justify-content:center;
+  justify-content:flex-start;
   width:100%;
   overflow:hidden;
-  margin:10px auto 0;
+  margin-top:10px;
   padding-left:0;
   padding-right:0;
   color:#0a0a0a;
   font-family:var(--font-clock);
-  font-size:clamp(64px, 17vw, 78px);
+  font-size:var(--clock-size);
   font-style:normal;
   font-weight:700;
   font-variant-numeric:tabular-nums;
+  font-feature-settings:"tnum" 1;
   line-height:.95;
-  letter-spacing:-.01em;
-  text-align:center;
+  letter-spacing:0;
+  text-align:left;
   transform:none;
   white-space:nowrap;
 }
-.user-page .countdown-value > span{ flex:none; }
-.user-page .countdown-value.is-empty{
+.user-page .countdown-value .countdown-unit,
+.user-page .countdown-value > span:not(.countdown-colon){
+  display:inline-flex;
+  align-items:center;
   justify-content:center;
-  font-size:clamp(56px, 15.5vw, 72px);
+  width:var(--unit-w);
+  flex:0 0 var(--unit-w);
   text-align:center;
+  font-variant-numeric:tabular-nums;
+  font-feature-settings:"tnum" 1;
+}
+.user-page .countdown-value.is-empty{
+  justify-content:flex-start;
+  text-align:left;
 }
 .user-page .countdown-value.is-live-text{
-  justify-content:center;
+  justify-content:flex-start;
   font-size:clamp(30px, 8vw, 42px);
-  text-align:center;
+  text-align:left;
 }
 .user-page .countdown-colon{
   display:inline-flex;
-  flex:0 0 auto;
+  flex:0 0 var(--colon-w);
   flex-direction:column;
   justify-content:center;
   align-items:center;
   gap:.16em;
-  width:.26em;
+  width:var(--colon-w);
   height:.9em;
-  margin:0 .05em;
+  margin:0 var(--colon-m);
 }
 .user-page .countdown-colon i{
   display:block;
@@ -799,7 +826,6 @@ main.wrap{
   background:#0a0a0a;
 }
 .user-page .countdown-target{
-  flex:0 0 100%;
   width:100%;
   overflow:hidden;
   margin-top:10px;
@@ -807,11 +833,11 @@ main.wrap{
   padding-right:0;
   color:#0a0a0a;
   font-family:"Noto Sans JP","Noto Sans SC",sans-serif;
-  font-size:17px;
+  font-size:clamp(13.5px, 4vw, 16.5px);
   font-weight:700;
   letter-spacing:.01em;
   line-height:1.3;
-  text-align:center;
+  text-align:left;
   white-space:nowrap;
   text-overflow:ellipsis;
 }
@@ -947,9 +973,8 @@ main.wrap{
 }
 .user-page .class-tab[aria-selected="true"]{ background:#ccff00; }
 @media (max-width:360px){
-  .user-page .countdown-value{ font-size:clamp(44px, 15.5vw, 64px); }
-  .user-page .countdown-value.is-empty{ font-size:clamp(40px, 14vw, 56px); }
-  .user-page .countdown-target{ font-size:14.5px; }
+  .user-page .countdown-group{ --clock-size:clamp(52px, 16vw, 58px); }
+  .user-page .countdown-target{ font-size:clamp(13px, 3.8vw, 14.5px); }
   .user-page .mode-strip{ gap:8px; padding:8px 10px 24px; }
   .user-page .mode-identity{ gap:2px; padding:0 14px 0 16px; }
   .user-page .mode-label{ font-size:10.5px; letter-spacing:0; }
