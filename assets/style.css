@@ -58,7 +58,7 @@
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.07'/%3E%3C/svg%3E");
 }
 *{ box-sizing:border-box; }
-html,body{ margin:0; }
+html,body{ margin:0; overflow-x:clip; }
 html{
   -webkit-text-size-adjust:100%;
   text-size-adjust:100%;
@@ -66,6 +66,7 @@ html{
 }
 :root{ color-scheme:light; }
 body{
+  scrollbar-gutter:stable;
   min-height:100vh;
   min-height:100dvh;
   color:var(--ink);
@@ -727,13 +728,19 @@ main.wrap{
   justify-content:center;
 }
 .user-page .countdown-inner{
-  font-size:clamp(58px, 19vw, 82px);
-  width:4.16em;
-  max-width:100%;
+  --clock-size:82px;
+  font-size:var(--clock-size);
+  width:4.24em;
+  height:calc(var(--clock-size) * 1.08 + 68px);
+  min-height:calc(var(--clock-size) * 1.08 + 68px);
+  max-height:calc(var(--clock-size) * 1.08 + 68px);
+  flex:0 0 auto;
   margin-inline:auto;
   display:flex;
   flex-direction:column;
   align-items:flex-start;
+  contain:layout style;
+  overflow-anchor:none;
 }
 .user-page .tip{
   display:flex;
@@ -741,12 +748,16 @@ main.wrap{
   justify-content:flex-start;
   gap:8px;
   width:100%;
+  height:18px;
+  min-height:18px;
+  max-height:18px;
+  flex:0 0 18px;
   margin-top:8px;
   font-family:var(--font-display);
   font-size:13px;
   font-weight:800;
   letter-spacing:.06em;
-  line-height:1;
+  line-height:18px;
   color:#0a0a0a;
 }
 .user-page .tip-dot{
@@ -763,27 +774,36 @@ main.wrap{
 }
 .user-page .tip-dot.is-live{ background:var(--red); }
 .user-page .clock{
+  position:relative;
   width:100%;
-  height:1em;
+  height:calc(var(--clock-size) * 1.08);
+  min-height:calc(var(--clock-size) * 1.08);
+  max-height:calc(var(--clock-size) * 1.08);
+  flex:0 0 auto;
   display:flex;
   align-items:center;
   justify-content:flex-start;
   margin-top:10px;
   font-family:var(--font-clock);
-  font-size:1em;
+  font-size:var(--clock-size);
   font-weight:700;
   line-height:1;
   color:#0a0a0a;
   font-variant-numeric:tabular-nums lining-nums;
   font-feature-settings:"tnum" 1, "lnum" 1;
+  font-synthesis:none;
   letter-spacing:0;
   white-space:nowrap;
+  overflow:visible;
+  transform:none !important;
 }
 .user-page .clock .unit{
-  width:1.18em;
-  flex:0 0 1.18em;
-  height:1em;
-  display:inline-flex;
+  width:1.20em;
+  flex:0 0 1.20em;
+  height:1.08em;
+  min-height:1.08em;
+  max-height:1.08em;
+  display:flex;
   align-items:center;
   justify-content:center;
   text-align:center;
@@ -791,26 +811,17 @@ main.wrap{
   line-height:1;
   font-variant-numeric:tabular-nums lining-nums;
   font-feature-settings:"tnum" 1, "lnum" 1;
-}
-/* 长倒计时 / 空状态：缩放外层容器，保持左缘对齐与居中 */
-.user-page .clock.is-live-text,
-.user-page .clock.is-long{
-  font-size:1em;
-}
-.user-page .countdown-inner.is-live-text,
-.user-page .countdown-inner:has(.clock.is-live-text){
-  font-size:clamp(30px, 8vw, 42px);
-}
-.user-page .countdown-inner.is-long,
-.user-page .countdown-inner:has(.clock.is-long){
-  font-size:clamp(38px, 14.5vw, 70px);
+  font-synthesis:none;
+  overflow:visible;
 }
 .user-page .clock .colon{
   width:.22em;
   flex:0 0 .22em;
-  height:1em;
-  margin:0 .04em;
-  display:inline-flex;
+  height:1.08em;
+  min-height:1.08em;
+  max-height:1.08em;
+  margin:0 .03em;
+  display:flex;
   flex-direction:column;
   justify-content:center;
   align-items:center;
@@ -823,20 +834,57 @@ main.wrap{
   height:.13em;
   border-radius:50%;
   background:#0a0a0a;
+  flex:0 0 auto;
+}
+.user-page .clock.is-long,
+.user-page .clock.is-live-text,
+.user-page .countdown-inner.is-long,
+.user-page .countdown-inner.is-live-text,
+.user-page .countdown-inner:has(.clock.is-long),
+.user-page .countdown-inner:has(.clock.is-live-text){
+  --clock-size:82px;
+  font-size:var(--clock-size);
+}
+.user-page .clock:has(.clock-live:not([hidden])) > .unit,
+.user-page .clock:has(.clock-live:not([hidden])) > .colon{
+  visibility:hidden;
+}
+.user-page .clock-live:not([hidden]){
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  font-size:.5em;
 }
 .user-page .meta{
   width:100%;
+  height:22px;
+  min-height:22px;
+  max-height:22px;
+  flex:0 0 22px;
   margin-top:10px;
   text-align:left;
   font-family:"Noto Sans JP","Noto Sans SC",sans-serif;
-  font-size:clamp(12.5px, 4vw, 16px);
+  font-size:16px;
   font-weight:700;
   letter-spacing:.01em;
-  line-height:1.3;
+  line-height:22px;
   color:#0a0a0a;
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
+}
+@media (max-width:420px){
+  .user-page .countdown-inner{ --clock-size:76px; }
+  .user-page .meta{ font-size:15.5px; }
+}
+@media (max-width:380px){
+  .user-page .countdown-inner{ --clock-size:70px; }
+  .user-page .meta{ font-size:15px; }
+}
+@media (max-width:350px){
+  .user-page .countdown-inner{ --clock-size:62px; }
+  .user-page .meta{ font-size:14px; height:20px; min-height:20px; max-height:20px; line-height:20px; }
 }
 .user-page .mode-strip{
   flex-wrap:nowrap;
@@ -970,8 +1018,6 @@ main.wrap{
 }
 .user-page .class-tab[aria-selected="true"]{ background:#ccff00; }
 @media (max-width:360px){
-  .user-page .countdown-inner{ font-size:clamp(54px, 16vw, 62px); }
-  .user-page .meta{ font-size:clamp(12.5px, 3.8vw, 14.5px); }
   .user-page .mode-strip{ gap:8px; padding:8px 10px 24px; }
   .user-page .mode-identity{ gap:2px; padding:0 14px 0 16px; }
   .user-page .mode-label{ font-size:10.5px; letter-spacing:0; }

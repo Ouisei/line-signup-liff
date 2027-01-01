@@ -144,19 +144,17 @@ test('ticket countdown renders both a numeric countdown and LIVE NOW', async () 
   const originalDb = state.db;
   const originalClassId = state.currentClassId;
   const originalNow = Date.now;
-  const originalGetComputedStyle = globalThis.getComputedStyle;
   const originalLang = localStorage.getItem(LANG_KEY);
   const classes = new Set();
-  const valueClasses = new Set();
   const valueAttributes = new Map();
+  const units = Array.from({ length: 3 }, () => ({ textContent: '--' }));
+  const liveText = { hidden: true };
   const elements = {
     countdownValue: {
-      textContent: '',
-      innerHTML: '',
-      style: {},
+      querySelectorAll: selector => selector === '.unit' ? units : [],
+      querySelector: selector => selector === '.clock-live' ? liveText : null,
+      getAttribute: name => valueAttributes.get(name),
       setAttribute: (name, value) => valueAttributes.set(name, value),
-      removeAttribute: name => valueAttributes.delete(name),
-      classList: { toggle: (value, enabled) => enabled ? valueClasses.add(value) : valueClasses.delete(value) }
     },
     countdownTarget: { textContent: '' },
     countdownLive: { classList: { add: value => classes.add(value), remove: value => classes.delete(value) } }
@@ -170,38 +168,33 @@ test('ticket countdown renders both a numeric countdown and LIVE NOW', async () 
       now: '2027-01-15 16:00:00',
       acts: [{ classId: 'c1', startTime: '2027-01-15 19:00:00', endTime: '2027-01-15 21:00:00', location: 'Gym' }]
     };
-    elements.countdownValue.clientWidth = 100;
-    elements.countdownValue.scrollWidth = 120;
-    globalThis.getComputedStyle = () => ({ fontSize: '68px' });
     updateHeaderCountdown();
     assert.equal(valueAttributes.get('aria-label'), '03:00:00');
-    assert.equal((elements.countdownValue.innerHTML.match(/class="countdown-colon"/g) || []).length, 2);
-    assert.equal(elements.countdownValue.style.fontSize, '56.1px');
-    elements.countdownValue.scrollWidth = 100;
+    assert.deepEqual(units.map(unit => unit.textContent), ['03', '00', '00']);
+    assert.equal(liveText.hidden, true);
     assert.equal(elements.countdownTarget.textContent, '01/15(五) 19:00 · Gym');
     assert.equal(classes.has('is-live'), false);
-    assert.equal(valueClasses.has('is-long'), false);
 
     state.db.acts[0].startTime = '2027-01-22 16:00:00';
     state.db.acts[0].endTime = '2027-01-22 18:00:00';
     updateHeaderCountdown();
     assert.equal(valueAttributes.get('aria-label'), '168:00:00');
-    assert.equal(valueClasses.has('is-long'), true);
-    assert.equal(elements.countdownValue.style.fontSize, '');
+    assert.deepEqual(units.map(unit => unit.textContent), ['168', '00', '00']);
 
     state.db.acts[0].startTime = '2027-01-15 19:00:00';
     state.db.acts[0].endTime = '2027-01-15 21:00:00';
     state.db.now = '2027-01-15 19:30:00';
     updateHeaderCountdown();
-    assert.equal(elements.countdownValue.textContent, t('header.liveNow'));
-    assert.equal(valueAttributes.has('aria-label'), false);
+    assert.equal(valueAttributes.get('aria-label'), t('header.liveNow'));
+    assert.deepEqual(units.map(unit => unit.textContent), ['--', '--', '--']);
+    assert.equal(liveText.hidden, false);
     assert.equal(classes.has('is-live'), true);
-    assert.equal(valueClasses.has('is-long'), false);
 
     state.db.acts = [];
     updateHeaderCountdown();
     assert.equal(valueAttributes.get('aria-label'), '--:--:--');
-    assert.equal(valueClasses.has('is-empty'), true);
+    assert.deepEqual(units.map(unit => unit.textContent), ['--', '--', '--']);
+    assert.equal(liveText.hidden, true);
     assert.equal(elements.countdownTarget.textContent, '暂无比赛');
     localStorage.setItem(LANG_KEY, 'ja');
     updateHeaderCountdown();
@@ -209,7 +202,6 @@ test('ticket countdown renders both a numeric countdown and LIVE NOW', async () 
   } finally {
     document.getElementById = originalGetElementById;
     Date.now = originalNow;
-    globalThis.getComputedStyle = originalGetComputedStyle;
     state.db = originalDb;
     state.currentClassId = originalClassId;
     if (originalLang === null) localStorage.removeItem(LANG_KEY);

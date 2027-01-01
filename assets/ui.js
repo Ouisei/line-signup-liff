@@ -34,23 +34,14 @@ function countdownMarkup(text) {
     .join('<span class="colon" aria-hidden="true"><i></i><i></i></span>');
 }
 
-function setCountdownText(element, text) {
-  const isClock = /^(?:\d+|--):(?:\d{2}|--):(?:\d{2}|--)$/.test(text);
-  if (isClock) {
-    element.innerHTML = countdownMarkup(text);
-    element.setAttribute('aria-label', text);
-  } else {
-    element.textContent = text;
-    element.removeAttribute('aria-label');
-  }
-  element.classList.toggle('is-empty', text === '--:--:--');
-  element.classList.toggle('is-long', text.length > 8);
-  element.classList.toggle('is-live-text', !isClock);
-  element.style.fontSize = '';
-  if (element.clientWidth && element.scrollWidth > element.clientWidth) {
-    const fontSize = parseFloat(getComputedStyle(element).fontSize);
-    element.style.fontSize = `${fontSize * (element.clientWidth - 1) / element.scrollWidth}px`;
-  }
+function setCountdownText(element, text, isLive = false) {
+  const parts = (isLive ? '--:--:--' : text).split(':');
+  element.querySelectorAll('.unit').forEach((unit, index) => {
+    if (unit.textContent !== parts[index]) unit.textContent = parts[index];
+  });
+  const liveText = element.querySelector('.clock-live');
+  if (liveText.hidden === isLive) liveText.hidden = !isLive;
+  if (element.getAttribute('aria-label') !== text) element.setAttribute('aria-label', text);
 }
 
 function formatCountdownTarget(act) {
@@ -94,7 +85,7 @@ export function updateHeaderCountdown() {
     nowMs >= start.getTime() && (isNaN(end) || nowMs < end.getTime())
   );
   if (live) {
-    setCountdownText(valueEl, t('header.liveNow'));
+    setCountdownText(valueEl, t('header.liveNow'), true);
     targetEl.textContent = formatCountdownTarget(live.act);
     liveEl?.classList.add('is-live');
     return;
@@ -271,7 +262,7 @@ export function renderHeader(pageName, headerOptions = {}){
               <span class="tip-dot" id="countdownLive"></span>
               <span>${escapeHtml(t('header.nextTipOff'))}</span>
             </div>
-            <div class="clock is-empty" id="countdownValue" role="timer" aria-live="polite" aria-label="--:--:--">${countdownMarkup('--:--:--')}</div>
+            <div class="clock" id="countdownValue" role="timer" aria-live="polite" aria-label="--:--:--">${countdownMarkup('--:--:--')}<span class="clock-live" aria-hidden="true" hidden>${escapeHtml(t('header.liveNow'))}</span></div>
             <div class="meta" id="countdownTarget">${escapeHtml(t('header.noUpcoming'))}</div>
           </div>
         </div>

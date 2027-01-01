@@ -1,6 +1,6 @@
 import { CONFIG, state } from './config.js?v=20261227p';
 import { parse, nowDate, escapeHtml, displayUserName, formatOpenChatTitle, getActivityDatePart } from './format.js?v=20261230clock3';
-import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml, renderHeader } from './ui.js?v=20261231wrap1';
+import { toast, statusBadge, occupied, waitlistCount, waitlistPosition, blacklistActive, quotaHtml, renderHeader } from './ui.js?v=20261231fixedclock3';
 import { liffAutoLogin, ensureAdminAuth } from './auth.js?v=20261230clock3';
 import { api, loadState, copyOpenChatSummary, setApiTransport } from './api.js?v=20261230clock3';
 import { isDemoEnabled, demoApi } from './demo.js?v=20261230clock3';
